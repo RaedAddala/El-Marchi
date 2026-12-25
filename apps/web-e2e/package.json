@@ -1,0 +1,12 @@
+{
+  "name": "@el-marchi/web-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end tests that drive the running web app and API in a browser.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "eslint-plugin",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/eslint-plugin/src",
+  "tags": ["type:tool"]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@el-marchi/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "El-Marchi HTTP API.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@el-marchi/contracts": "workspace:*",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "catalog:"
+  },
+  "devDependencies": {
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2"
+  }
+}

@@ -1,0 +1,11 @@
+<main>
+  <h1>El-Marchi</h1>
+  <p>
+    <code>GET /api/v1/health</code>
+    @if (health.hasValue()) {
+      <output data-testid="api-status">{{ health.value().status }}</output>
+    } @else if (health.error()) {
+      <output data-testid="api-status">error</output>
+    }
+  </p>
+</main>

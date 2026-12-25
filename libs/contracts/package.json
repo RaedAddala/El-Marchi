@@ -1,0 +1,20 @@
+{
+  "name": "@el-marchi/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zod schemas and types shared by the API and the web app.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@el-marchi/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

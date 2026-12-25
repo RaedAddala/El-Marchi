@@ -1,0 +1,31 @@
+packages:
+  - apps/*
+  - libs/*
+  - tools/*
+
+# One version for every dependency that more than one package declares.
+catalog:
+  '@playwright/test': ^1.66.1
+  '@types/node': ^26.6.12
+  express: ^5.3.0
+  rxjs: ^7.8.2
+  # Held below 6.1: Angular 22, typescript-eslint 8 and Nx 24 do not accept a newer line yet.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+# A version must be public for a day before it can be installed.
+minimumReleaseAge: 1440
+
+# Dependency install scripts run only for the packages allowed here. Every
+# package that has one is listed, so a new one fails the install until reviewed.
+allowBuilds:
+  # Opens a funding notice; nothing is built.
+  '@nestjs/core': false
+  # These ship prebuilt binaries as optional dependencies; their scripts are
+  # only a source-build fallback.
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
+  nx: true

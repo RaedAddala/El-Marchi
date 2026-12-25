@@ -1,0 +1,31 @@
+{
+  "name": "@el-marchi/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "El-Marchi web app, server-rendered.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "@angular/ssr": "^22.3.2",
+    "@el-marchi/contracts": "workspace:*",
+    "express": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "jsdom": "^31.3.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
