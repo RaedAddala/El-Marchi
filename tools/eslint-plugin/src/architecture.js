@@ -29,10 +29,10 @@ export const WEB_LAYER_DEPENDENCIES = {
 
 const API_SOURCE = '/apps/api/src/';
 const WEB_SOURCE = '/apps/web/src/app/';
-const MODULE_ENTRY = /^(index(\.[jt]s)?)?$/;
+const MODULE_ENTRY = /^(?:index(?:\.[jt]s)?)?$/;
 const CONTROLLER_FILE = /\.controller\.ts$/;
-const DATA_ACCESS_FILE = /\.(queries|schema)(\.[jt]s)?$/;
-const DATA_ACCESS_PACKAGE = /^((node:)?fs(\/.*)?|drizzle-orm(\/.*)?|pg)$/;
+const DATA_ACCESS_FILE = /\.(?:queries|schema)(?:\.[jt]s)?$/;
+const DATA_ACCESS_PACKAGE = /^(?:(?:node:)?fs(?:\/.*)?|drizzle-orm(?:\/.*)?|pg)$/;
 
 /**
  * @typedef {{ app: 'api', layer: 'root' | 'platform' }
@@ -113,6 +113,18 @@ function checkWeb(from, to) {
   return { messageId: 'webLayer', data: { from: from.layer, to: to.layer } };
 }
 
+/**
+ * An import from one app into the other is not this rule's to judge.
+ * @param {Place} from
+ * @param {Place} to
+ * @returns {{ messageId: string, data?: Record<string, string> } | undefined}
+ */
+function checkPlaces(from, to) {
+  if (from.app === 'api' && to.app === 'api') return checkApi(from, to);
+  if (from.app === 'web' && to.app === 'web') return checkWeb(from, to);
+  return undefined;
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 export const architecture = {
   meta: {
@@ -162,12 +174,7 @@ export const architecture = {
 
       const to = locate(path.resolve(path.dirname(filename), specifier));
       if (!to) return;
-      const problem =
-        from.app === 'api' && to.app === 'api'
-          ? checkApi(from, to)
-          : from.app === 'web' && to.app === 'web'
-            ? checkWeb(from, to)
-            : undefined;
+      const problem = checkPlaces(from, to);
       if (problem) context.report({ node: source, ...problem });
     }
 

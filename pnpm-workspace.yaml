@@ -25,7 +25,17 @@ allowBuilds:
   # These ship prebuilt binaries as optional dependencies; their scripts are
   # only a source-build fallback.
   '@parcel/watcher': false
+  # Optional native speed-ups under testcontainers' SSH client; the JavaScript
+  # fallbacks are enough for tests.
+  cpu-features: false
   esbuild: false
   lmdb: false
   msgpackr-extract: false
   nx: true
+  # Only checks for a newer version of itself (under testcontainers).
+  protobufjs: false
+  ssh2: false
+
+permissions:
+  drizzle-kit:
+    skills: false

@@ -7,14 +7,37 @@
   "type": "module",
   "dependencies": {
     "@el-marchi/contracts": "workspace:*",
+    "@el-marchi/i18n": "workspace:*",
+    "@nestjs-cls/transactional": "^4.0.4",
+    "@nestjs-cls/transactional-adapter-drizzle-orm": "^2.0.4",
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/terminus": "^12.2.1",
+    "@nestjs/throttler": "^6.8.0",
+    "@scalar/nestjs-api-reference": "^1.2.51",
+    "drizzle-orm": "1.0.0-rc.6",
+    "express": "catalog:",
+    "helmet": "^9.0.0",
+    "nestjs-cls": "^7.1.0",
+    "nestjs-pino": "^5.3.2",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "catalog:"
+    "rxjs": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@nestjs/testing": "^12.7.6",
+    "@redocly/cli": "^2.99.0",
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "drizzle-kit": "1.0.0-rc.6",
+    "oxc-parser": "^0.157.0",
+    "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2"
   }
 }

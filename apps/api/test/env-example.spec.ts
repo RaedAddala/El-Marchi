@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ENV_VARIABLES } from '../src/platform/config/env.schema.js';
+
+/** Set by the way the API is started, never in `.env`; see the comment in `.env.example`. */
+const SET_BY_THE_LAUNCHER = ['NODE_ENV'];
+
+/** Read by the database container, the web server and the development proxy, not by the API. */
+const READ_ELSEWHERE = [
+  'POSTGRES_USER',
+  'POSTGRES_PASSWORD',
+  'POSTGRES_DB',
+  'POSTGRES_PORT',
+  'API_INTERNAL_URL',
+  'WEB_PORT',
+  'NG_ALLOWED_HOSTS',
+];
+
+const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+const listed = [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]);
+
+describe('.env.example', () => {
+  it('lists every variable the API reads', () => {
+    const expected = ENV_VARIABLES.filter((name) => !SET_BY_THE_LAUNCHER.includes(name));
+
+    expect(listed).toEqual(expect.arrayContaining(expected));
+  });
+
+  it('lists nothing that nothing reads', () => {
+    const known: string[] = [...ENV_VARIABLES, ...READ_ELSEWHERE];
+
+    expect(listed.filter((name) => !known.includes(String(name)))).toEqual([]);
+  });
+
+  it('lists each variable once', () => {
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  it('holds no secret', () => {
+    expect(example).toMatch(/^POSTGRES_PASSWORD=$/m);
+    expect(example).toMatch(/^SMTP_URL=$/m);
+  });
+});

@@ -8,6 +8,9 @@
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/eslint.config.js",
       "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/.env.example",
+      "{workspaceRoot}/infra/compose.yaml",
       "{workspaceRoot}/tools/eslint-plugin/src/**/*"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],

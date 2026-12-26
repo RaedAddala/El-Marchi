@@ -1,30 +1,54 @@
-import { healthSchema } from '@el-marchi/contracts';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
+import { healthSchema, PROBLEM_CODES, problemSchema } from '@el-marchi/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/bootstrap.js';
+import { startTestApp, type TestApp } from './support/app.js';
 
 describe('GET /api/v1/health', () => {
-  let app: NestExpressApplication;
+  let api: TestApp;
 
   beforeAll(async () => {
-    app = await createApp();
-    await app.init();
+    api = await startTestApp();
   });
 
   afterAll(async () => {
-    await app.close();
+    await api.close();
   });
 
-  it('answers ok and forbids caching', async () => {
-    const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+  it('answers ok when the database answers, and forbids caching', async () => {
+    const response = await api.http.get('/api/v1/health').expect(200);
 
     expect(healthSchema.parse(response.body)).toEqual({ status: 'ok' });
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
   it('exists only under the versioned prefix', async () => {
-    await request(app.getHttpServer()).get('/api/health').expect(404);
-    await request(app.getHttpServer()).get('/health').expect(404);
+    await api.http.get('/api/health').expect(404);
+    await api.http.get('/health').expect(404);
+  });
+
+  it('is not rate limited, so a probe is never turned away', async () => {
+    const response = await api.http.get('/api/v1/health').expect(200);
+
+    expect(response.headers['x-ratelimit-limit']).toBeUndefined();
+  });
+});
+
+describe('GET /api/v1/health without a database', () => {
+  let api: TestApp;
+
+  beforeAll(async () => {
+    // Port 9 is the discard port: nothing answers there.
+    api = await startTestApp({ env: { DATABASE_URL: 'postgres://nobody@127.0.0.1:9/nothing' } });
+  });
+
+  afterAll(async () => {
+    await api.close();
+  });
+
+  it('starts all the same, and answers 503 without saying why', async () => {
+    const response = await api.http.get('/api/v1/health').expect(503);
+
+    const problem = problemSchema.parse(response.body);
+    expect(problem.code).toBe(PROBLEM_CODES.serviceUnavailable);
+    expect(JSON.stringify(response.body)).not.toMatch(/database|ECONNREFUSED|127\.0\.0\.1/i);
   });
 });

@@ -1,0 +1,107 @@
+# Rules for `openapi.json`, checked by `pnpm openapi:check`.
+#
+# The description is generated, so most of what a linter looks for cannot go
+# wrong by hand. These rules hold what the generator does not decide: that the
+# document stays uniform as routes are added. Each rule is named here, never
+# taken from the `all` preset, so that an upgrade of the linter cannot change
+# the rule set without a change to this file; `openapi-check` refuses a name
+# the linter does not know. `test/api-lint.spec.ts` lints a description broken
+# on purpose and expects each rule that carries a choice of ours to report it.
+extends:
+  - recommended-strict
+
+# The linter reports each run to its maker unless told not to.
+telemetry: off
+
+rules:
+  # Every error is an RFC 9457 problem.
+  operation-4xx-problem-details-rfc7807: error
+  # One tag for each route, declared with its description, in a stable order.
+  operation-singular-tag: error
+  operation-tag-defined: error
+  tags-alphabetical: error
+  # Paths: kebab-case nouns, the method is the verb.
+  paths-kebab-case: error
+  no-http-verbs-in-paths: error
+  path-http-verbs-order:
+    severity: error
+    order: [get, post, patch, delete]
+  # Components and references. Two contracts whose names differ only in case
+  # would be one file to a generated client.
+  component-name-unique:
+    severity: error
+    ignoreCase: true
+  spec-strict-refs: error
+  # Parameters say what they are for.
+  parameter-description: error
+  array-parameter-serialization: error
+  # JSON in, JSON or a problem out.
+  request-mime-type:
+    severity: error
+    allowedValues:
+      - application/json
+  response-mime-type:
+    severity: error
+    allowedValues:
+      - application/json
+      - application/problem+json
+
+  # Our own naming rules.
+  rule/operation-id-camel-case:
+    subject:
+      type: Operation
+      property: operationId
+    assertions:
+      casing: camelCase
+    message: An operation id is camelCase, a verb and what it acts on, as in `listProducts`.
+    severity: error
+  rule/property-camel-case:
+    subject:
+      type: SchemaProperties
+    assertions:
+      casing: camelCase
+    message: A field of a contract is named in camelCase.
+    severity: error
+  rule/schema-pascal-case:
+    subject:
+      type: NamedSchemas
+    assertions:
+      casing: PascalCase
+    message: A contract is named in PascalCase, as in `ProductSummary`.
+    severity: error
+  rule/enum-lower-snake-case:
+    subject:
+      type: Schema
+      property: enum
+    assertions:
+      casing: snake_case
+    message: An enum value is lower snake case, as in `in_stock`.
+    severity: error
+  rule/no-put:
+    subject:
+      type: PathItem
+      property: put
+    assertions:
+      defined: false
+    message: This API has no PUT. An edit is a PATCH that changes only the fields sent.
+    severity: error
+
+  # Part of the preset, and switched off: a resource has `by-slug/{slug}` next
+  # to `{id}/publish` and `{productId}/images`, which this rule calls
+  # ambiguous. Which route answers is decided: the API matches a literal
+  # segment before a parameter (`routeResolutionStrategy` in `bootstrap.ts`),
+  # and an id is never a word.
+  no-ambiguous-paths: off
+
+  # Left off on purpose:
+  # - info-contact: a fork has its own contact.
+  # - operation-description: the summary is the description.
+  # - scalar-property-missing-example, required-string-property-missing-min-length:
+  #   they would be satisfied with filler.
+  # - path-segment-plural: it cannot tell `me`, `by-slug` or the verb of an
+  #   action from a collection; `resource()` takes the plural instead.
+  # - boolean-parameter-prefixes: a filter is named after its field.
+
+  # No route asks who is calling yet. The identity phase adds the session
+  # cookie as the security scheme and removes this line.
+  security-defined: off

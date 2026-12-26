@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ObservabilityModule } from './platform/observability/observability.module.js';
+import { PlatformModule } from './platform/platform.module.js';
 
 @Module({
-  imports: [ObservabilityModule],
+  imports: [PlatformModule],
 })
 export class AppModule {}

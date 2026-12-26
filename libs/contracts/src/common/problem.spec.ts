@@ -21,9 +21,15 @@ describe('problemSchema', () => {
       detail: 'pageSize must be at most 100',
       instance: '/api/v1/products',
       params: { max: 100 },
-      errors: [{ path: 'pageSize', code: 'too_big', params: { max: 100 } }],
+      requestId: '0199c0de-0000-7000-8000-000000000000',
+      errors: [{ path: 'pageSize', in: 'query', code: 'too_big', params: { maximum: 100 } }],
     };
     expect(problemSchema.parse(problem)).toEqual(problem);
+  });
+
+  it('requires a field error to say where the field was sent', () => {
+    const errors = [{ path: 'pageSize', code: 'too_big' }];
+    expect(problemSchema.safeParse({ ...minimal, errors }).success).toBe(false);
   });
 
   it('requires a code', () => {

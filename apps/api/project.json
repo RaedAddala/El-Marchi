@@ -21,7 +21,60 @@
           "tsc --build tsconfig.app.json --watch --preserveWatchOutput",
           "node --watch --watch-preserve-output --enable-source-maps dist/main.js"
         ],
-        "parallel": true
+        "parallel": true,
+        "env": {
+          "NODE_ENV": "development"
+        }
+      }
+    },
+    "db-generate": {
+      "command": "drizzle-kit generate",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-migrate": {
+      "command": "node dist/migrate.js",
+      "dependsOn": ["build"],
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-studio": {
+      "command": "drizzle-kit studio",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-check": {
+      "command": "node scripts/check-migrations.ts",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "openapi-generate": {
+      "command": "node scripts/openapi.ts",
+      "dependsOn": ["build"],
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "openapi-check": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "commands": [
+          "node scripts/openapi.ts --check",
+          "redocly lint --lint-config=error openapi.json"
+        ],
+        "parallel": false
+      }
+    },
+    "openapi-breaking": {
+      "command": "node scripts/openapi-breaking.ts",
+      "options": {
+        "cwd": "{projectRoot}"
       }
     }
   }

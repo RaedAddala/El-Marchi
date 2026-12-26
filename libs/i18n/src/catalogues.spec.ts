@@ -25,16 +25,16 @@ function readCatalogue(kind: string, code: string): Record<string, unknown> {
 
 describe.each(['web', 'mail'])('%s catalogues', (kind) => {
   it('has exactly one file per registered locale', () => {
-    expect(readdirSync(join(messagesRoot, kind)).sort()).toEqual(
-      codes.map((code) => `${code}.json`).sort(),
+    expect(new Set(readdirSync(join(messagesRoot, kind)))).toEqual(
+      new Set(codes.map((code) => `${code}.json`)),
     );
   });
 
   it.each(codes)('%s has the same keys as every other locale', (code) => {
-    const keys = Object.keys(readCatalogue(kind, code)).sort();
+    const keys = new Set(Object.keys(readCatalogue(kind, code)));
     for (const other of codes) {
       expect(keys, `${kind}/${code}.json compared with ${kind}/${other}.json`).toEqual(
-        Object.keys(readCatalogue(kind, other)).sort(),
+        new Set(Object.keys(readCatalogue(kind, other))),
       );
     }
   });

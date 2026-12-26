@@ -18,6 +18,7 @@ permissions:
 jobs:
   check:
     name: Format, lint, typecheck, test, build
+    # The API's integration tests start PostgreSQL in a container; the runner's Docker is enough.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -39,10 +40,17 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=lint,typecheck,test,build
+        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=lint,typecheck,test,build,db-check,openapi-check
       - name: Lint, typecheck, test, build (all)
         if: github.event_name != 'pull_request'
-        run: pnpm nx run-many --targets=lint,typecheck,test,build
+        run: pnpm nx run-many --targets=lint,typecheck,test,build,db-check,openapi-check
+      # A route or a field that clients rely on may not disappear or change its
+      # meaning within a version; additions pass. Runs oasdiff from its image.
+      - name: API description breaks no client of the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: pnpm openapi:breaking --against="origin/$BASE_REF"
 
   e2e:
     name: End-to-end
@@ -59,6 +67,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The password only protects a database that lives as long as this job.
+      - name: Environment
+        run: |
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-password/' .env
+      - name: Database
+        run: pnpm db:up && pnpm db:migrate
       # Installs Chromium and its system packages first, then starts the API and the web app itself.
       - name: End-to-end tests (affected)
         if: github.event_name == 'pull_request'
