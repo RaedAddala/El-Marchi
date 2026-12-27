@@ -1,6 +1,6 @@
 @if (session.account(); as account) {
   <section>
-    <h2 class="pb-3 text-[1.75rem]">{{ 'security.emailTitle' | transloco }}</h2>
+    <h2 class="pb-3 text-part">{{ 'security.emailTitle' | transloco }}</h2>
     <p class="flex flex-wrap items-center gap-3 pb-5">
       <bdi class="font-medium">{{ account.email }}</bdi>
       @if (account.emailVerified) {
@@ -17,17 +17,18 @@
     } @else if (pending(); as email) {
       <app-notice kind="success">{{ 'security.emailPending' | transloco: { email } }}</app-notice>
     } @else {
-      <form novalidate (submit)="changeEmail($event)" class="flex max-w-md flex-col gap-5">
+      <form
+        method="post"
+        novalidate
+        (submit)="changeEmail($event)"
+        class="flex max-w-md flex-col gap-5"
+      >
         @if (emailProblem(); as text) {
           <app-notice kind="danger">{{ text }}</app-notice>
         }
-        <app-text-field
-          type="email"
-          autocomplete="email"
-          direction="ltr"
-          [label]="'security.newEmail' | transloco"
-          [formField]="emailForm.newEmail"
-        />
+        <app-field [label]="'security.newEmail' | transloco">
+          <input type="email" autocomplete="email" dir="ltr" [formField]="emailForm.newEmail" />
+        </app-field>
         <button
           appButton="secondary"
           type="submit"
@@ -41,20 +42,40 @@
   </section>
 
   <section class="mt-12 border-t border-line pt-10">
-    <h2 class="pb-3 text-[1.75rem]">{{ 'security.passwordTitle' | transloco }}</h2>
+    <h2 class="pb-3 text-part">{{ 'security.passwordTitle' | transloco }}</h2>
     <p class="pb-5 text-quiet">{{ 'security.passwordNote' | transloco }}</p>
-    <form novalidate (submit)="changePassword($event)" class="flex max-w-md flex-col gap-5">
+    <form
+      method="post"
+      novalidate
+      (submit)="changePassword($event)"
+      class="flex max-w-md flex-col gap-5"
+    >
+      <!-- For password managers: whose password this is. -->
+      <input
+        type="email"
+        name="email"
+        autocomplete="username"
+        [value]="account.email"
+        readonly
+        hidden
+      />
       @if (passwordProblem(); as text) {
         <app-notice kind="danger">{{ text }}</app-notice>
       }
-      <app-text-field
-        type="password"
-        autocomplete="new-password"
-        direction="ltr"
+      <app-field
         [label]="'fields.newPassword' | transloco"
         [hint]="'fields.passwordHint' | transloco"
-        [formField]="passwordForm.newPassword"
-      />
+      >
+        <input
+          #secret
+          type="password"
+          autocomplete="new-password"
+          dir="ltr"
+          [formField]="passwordForm.newPassword"
+          class="pe-12"
+        />
+        <app-reveal [field]="secret" />
+      </app-field>
       <button
         appButton="secondary"
         type="submit"
@@ -68,7 +89,7 @@
 
   @if (codes() !== 'unavailable') {
     <section class="mt-12 border-t border-line pt-10">
-      <h2 class="pb-3 text-[1.75rem]">{{ 'security.codesTitle' | transloco }}</h2>
+      <h2 class="pb-3 text-part">{{ 'security.codesTitle' | transloco }}</h2>
       @if (codes() === 'required') {
         <p>{{ 'security.codesRequired' | transloco }}</p>
       } @else {

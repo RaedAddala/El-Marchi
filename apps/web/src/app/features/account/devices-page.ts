@@ -17,7 +17,7 @@ import { DeviceName } from './device-name';
   selector: 'app-devices-page',
   imports: [Badge, Button, DeviceName, Notice, Skeleton, TranslocoPipe],
   template: `
-    <h2 class="pb-4 text-[1.75rem]">{{ 'devices.title' | transloco }}</h2>
+    <h2 class="pb-4 text-part">{{ 'devices.title' | transloco }}</h2>
     @if (devices.error()) {
       <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
     } @else if (devices.value(); as list) {
@@ -30,7 +30,9 @@ import { DeviceName } from './device-name';
               </p>
               <p class="text-sm text-quiet">
                 <bdi>{{ device.address }}</bdi> ·
-                {{ 'devices.lastSeen' | transloco: { when: formats.dateTime(device.lastSeenAt) } }}
+                <time [dateTime]="device.lastSeenAt">{{
+                  'devices.lastSeen' | transloco: { when: formats.dateTime(device.lastSeenAt) }
+                }}</time>
               </p>
             </div>
             @if (device.current) {
@@ -71,10 +73,14 @@ export class DevicesPage {
   private readonly toasts = inject(Toasts);
   protected readonly formats = inject(Formats);
   protected readonly busy = signal<string | undefined>(undefined);
-  protected readonly devices = apiResource(pageSchema(sessionSchema), () => ({
-    path: '/me/sessions',
-    query: { pageSize: 100 },
-  }));
+  protected readonly devices = apiResource(
+    pageSchema(sessionSchema),
+    () => ({
+      path: '/me/sessions',
+      query: { pageSize: 100 },
+    }),
+    { sameWhile: () => true },
+  );
 
   protected async signOut({ id }: Device): Promise<void> {
     await this.work(id, async () => {

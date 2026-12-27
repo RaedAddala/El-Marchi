@@ -9,48 +9,60 @@ import { Head } from '../../core/head';
 import { Language } from '../../core/i18n/language';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Session } from '../../core/session';
+import { Reveal } from '../../core/reveal';
 import { Button } from '../../ui/button';
 import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { TextField } from '../../ui/text-field';
+import { Control, Field } from '../../ui/field';
 import { AuthFrame } from './auth-frame';
 
 @Component({
   selector: 'app-register-page',
-  imports: [AuthFrame, Button, FormField, Link, Notice, RouterLink, TextField, TranslocoPipe],
+  imports: [
+    AuthFrame,
+    Button,
+    FormField,
+    Link,
+    Notice,
+    Reveal,
+    RouterLink,
+    Control,
+    Field,
+    TranslocoPipe,
+  ],
   template: `
     @if (sentTo(); as email) {
       <app-auth-frame [heading]="'register.sentTitle' | transloco">
-        <p role="status" class="text-center">
+        <output class="block text-center">
           {{ 'register.sentText' | transloco: { email } }}
-        </p>
+        </output>
       </app-auth-frame>
     } @else {
       <app-auth-frame [heading]="'register.title' | transloco">
-        <form novalidate (submit)="register($event)" class="flex flex-col gap-5">
+        <form method="post" novalidate (submit)="register($event)" class="flex flex-col gap-5">
           @if (problem(); as text) {
             <app-notice kind="danger">{{ text }}</app-notice>
           }
-          <app-text-field
-            autocomplete="name"
-            [label]="'fields.name' | transloco"
-            [formField]="form.name"
-          />
-          <app-text-field
-            type="email"
-            autocomplete="username"
-            direction="ltr"
-            [label]="'fields.email' | transloco"
-            [formField]="form.email"
-          />
-          <app-text-field
-            type="password"
-            autocomplete="new-password"
-            direction="ltr"
+          <app-field [label]="'fields.name' | transloco">
+            <input autocomplete="name" [formField]="form.name" />
+          </app-field>
+          <app-field [label]="'fields.email' | transloco">
+            <input type="email" autocomplete="username" dir="ltr" [formField]="form.email" />
+          </app-field>
+          <app-field
             [label]="'fields.password' | transloco"
             [hint]="'fields.passwordHint' | transloco"
-            [formField]="form.password"
-          />
+          >
+            <input
+              #secret
+              type="password"
+              autocomplete="new-password"
+              dir="ltr"
+              [formField]="form.password"
+              class="pe-12"
+            />
+            <app-reveal [field]="secret" />
+          </app-field>
           <button appButton type="submit" [busy]="form().submitting()">
             {{ 'register.submit' | transloco }}
           </button>
@@ -74,9 +86,13 @@ export class RegisterPage {
 
   protected readonly sentTo = signal('');
   protected readonly problem = signal('');
-  protected readonly form = form(signal({ name: '', email: '', password: '' }), (path) => {
-    validateStandardSchema(path, signUpSchema);
-  });
+  protected readonly form = form(
+    signal({ name: '', email: '', password: '' }),
+    (path) => {
+      validateStandardSchema(path, signUpSchema);
+    },
+    { name: 'register' },
+  );
 
   constructor() {
     inject(Head).setTitle('register.title');

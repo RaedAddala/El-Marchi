@@ -8,16 +8,17 @@ import { sendForm } from '../../core/forms';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Session } from '../../core/session';
 import { StoreConfigStore } from '../../core/store-config';
+import { Reveal } from '../../core/reveal';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Switch } from '../../ui/switch';
-import { TextField } from '../../ui/text-field';
+import { Control, Field } from '../../ui/field';
 import { Toasts } from '../../ui/toast';
 
 @Component({
   selector: 'app-security-page',
-  imports: [Badge, Button, FormField, Notice, Switch, TextField, TranslocoPipe],
+  imports: [Badge, Button, FormField, Notice, Reveal, Switch, Control, Field, TranslocoPipe],
   templateUrl: './security-page.html',
 })
 export class SecurityPage {
@@ -39,12 +40,20 @@ export class SecurityPage {
     return twoFactor === 'required' && this.session.isStaff() ? 'required' : 'chosen';
   });
 
-  protected readonly emailForm = form(signal({ newEmail: '' }), (path) => {
-    validateStandardSchema(path, changeEmailSchema);
-  });
-  protected readonly passwordForm = form(signal({ newPassword: '' }), (path) => {
-    validateStandardSchema(path, changePasswordSchema);
-  });
+  protected readonly emailForm = form(
+    signal({ newEmail: '' }),
+    (path) => {
+      validateStandardSchema(path, changeEmailSchema);
+    },
+    { name: 'email' },
+  );
+  protected readonly passwordForm = form(
+    signal({ newPassword: '' }),
+    (path) => {
+      validateStandardSchema(path, changePasswordSchema);
+    },
+    { name: 'password' },
+  );
 
   protected async changeEmail(event: Event): Promise<void> {
     event.preventDefault();

@@ -50,7 +50,7 @@ describe('stopping the application', () => {
     expect(await response.json()).toEqual({ ok: true });
 
     await stopped;
-    await expect(fetch(`${origin}/api/v1/health`)).rejects.toThrow();
+    await expect(fetch(`${origin}/api/v1/health/ready`)).rejects.toThrow();
     await expect(db.tx.execute(sql`select 1`)).rejects.toThrow();
     const connections = await runSql<{ open: number }>(
       api.database.url,

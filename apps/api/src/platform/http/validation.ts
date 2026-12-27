@@ -15,7 +15,7 @@ import {
   type PipeTransform,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import type * as z from 'zod';
+import * as z from 'zod';
 import { ProblemException } from './problem.js';
 
 type Source = FieldError['in'];
@@ -41,12 +41,12 @@ function toFieldError(issue: z.core.$ZodIssue, source: Source): FieldError {
 
 class ZodValidationPipe implements PipeTransform {
   constructor(
-    private readonly schema: z.ZodType,
+    private readonly schema: z.core.$ZodType,
     private readonly source: Source,
   ) {}
 
   transform(value: unknown): unknown {
-    const result = this.schema.safeParse(value);
+    const result = z.safeParse(this.schema, value);
     if (result.success) return result.data;
     throw new ProblemException(400, PROBLEM_CODES.validationFailed, {
       errors: result.error.issues.map((issue) => toFieldError(issue, this.source)),
@@ -54,8 +54,9 @@ class ZodValidationPipe implements PipeTransform {
   }
 }
 
-export const ValidBody = (schema: z.ZodType) => Body(new ZodValidationPipe(schema, 'body'));
-export const ValidQuery = (schema: z.ZodType) => Query(new ZodValidationPipe(schema, 'query'));
+export const ValidBody = (schema: z.core.$ZodType) => Body(new ZodValidationPipe(schema, 'body'));
+export const ValidQuery = (schema: z.core.$ZodType) =>
+  Query(new ZodValidationPipe(schema, 'query'));
 
 class IdPipe implements PipeTransform {
   constructor(private readonly name: string) {}

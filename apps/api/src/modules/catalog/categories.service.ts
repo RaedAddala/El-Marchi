@@ -11,6 +11,7 @@ import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
 import { databaseFailure, PG_ERROR } from '../../platform/db/errors.js';
 import { ProblemException } from '../../platform/http/problem.js';
+import { CatalogCache } from './catalog.cache.js';
 import {
   deleteCategoryAt,
   findCategory,
@@ -32,19 +33,24 @@ const refused = (code: string): ProblemException => new ProblemException(409, co
 export class CategoriesService {
   constructor(
     private readonly db: Db,
+    private readonly cache: CatalogCache,
     private readonly images: ImagesService,
     @InjectConfig() private readonly config: Config,
   ) {}
 
   async tree(locale: string): Promise<CategoryTree> {
-    const rows = await selectCategoryNodes(this.db.tx, {
-      requested: locale,
-      fallback: this.config.store.defaultLocale,
+    return this.cache.read(`categories ${locale}`, async () => {
+      const rows = await selectCategoryNodes(this.db.tx, {
+        requested: locale,
+        fallback: this.config.store.defaultLocale,
+      });
+      return {
+        items: rows.map(({ picture, ...row }) => ({
+          ...row,
+          image: this.images.describe(picture),
+        })),
+      };
     });
-    const images = await this.images.resolve(rows.flatMap(({ image }) => image ?? []));
-    return {
-      items: rows.map((row) => ({ ...row, image: images.get(row.image?.id ?? '') ?? null })),
-    };
   }
 
   async read(id: string): Promise<Category> {
@@ -63,7 +69,7 @@ export class CategoriesService {
 
   async create({ names, ...category }: CreateCategory): Promise<Category> {
     requireLocales(this.config, 'names', names);
-    return this.db.transaction(async () => {
+    return this.cache.change(async () => {
       await lockTree(this.db.tx);
       if (category.parentId !== null) await this.requireTopLevel(category.parentId);
       const id = await insertCategory(this.db.tx, category, names);
@@ -76,7 +82,7 @@ export class CategoriesService {
     const { names, ...fields } = change;
     const { parentId } = fields;
     if (names) requireLocales(this.config, 'names', names);
-    return this.db.transaction(async () => {
+    return this.cache.change(async () => {
       await lockTree(this.db.tx);
       await this.find(id);
       if (typeof parentId === 'string') {
@@ -94,7 +100,7 @@ export class CategoriesService {
   }
 
   async delete(id: string, version: number): Promise<void> {
-    await this.db.transaction(async () => {
+    await this.cache.change(async () => {
       await this.find(id);
       if (!(await this.attempt(() => deleteCategoryAt(this.db.tx, id, version)))) {
         throw new ProblemException(412, PROBLEM_CODES.preconditionFailed);

@@ -22,7 +22,7 @@ const KINDS: Readonly<Record<ButtonKind, string>> = {
 };
 
 @Directive({
-  selector: 'button[appButton], a[appButton]',
+  selector: 'button[appButton], a[appButton], summary[appButton]',
   host: {
     '[class]': 'classes()',
     '[attr.aria-busy]': 'busy() || null',

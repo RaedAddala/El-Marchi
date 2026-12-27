@@ -1,6 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Service, signal } from '@angular/core';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class StepUp {
   private readonly asked = signal(false);
   readonly isAsked = this.asked.asReadonly();

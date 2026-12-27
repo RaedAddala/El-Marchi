@@ -20,6 +20,7 @@ const PLATES = [
 ] as const;
 
 const SHOWN = 8;
+const LASTING = { sameWhile: () => true, isRemembered: true };
 
 @Component({
   selector: 'app-home-page',
@@ -30,14 +31,22 @@ export class HomePage {
   protected readonly categories = inject(Categories);
   protected readonly language = inject(Language);
   private readonly page = pageSchema(productSummarySchema);
-  protected readonly newest = apiResource(this.page, () => ({
-    path: '/products',
-    query: { sort: 'created_at', pageSize: SHOWN },
-  }));
-  protected readonly featured = apiResource(this.page, () => ({
-    path: '/products',
-    query: { featured: true, pageSize: SHOWN },
-  }));
+  protected readonly newest = apiResource(
+    this.page,
+    () => ({
+      path: '/products',
+      query: { sort: 'created_at', pageSize: SHOWN },
+    }),
+    LASTING,
+  );
+  protected readonly featured = apiResource(
+    this.page,
+    () => ({
+      path: '/products',
+      query: { featured: true, pageSize: SHOWN },
+    }),
+    LASTING,
+  );
 
   protected readonly plateOf = (index: number): string => PLATES[index % PLATES.length] ?? '';
 

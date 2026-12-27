@@ -1,15 +1,12 @@
 import {
   type CategoryNode,
   categoryTreeSchema,
-  type ProductSummary,
   pageSchema,
-  productSummarySchema,
+  slugSchema,
   storeConfigSchema,
 } from '@el-marchi/contracts';
-import type * as z from 'zod';
+import * as z from 'zod/mini';
 import { API_ADDRESS } from './settings';
-
-const PRODUCTS_IN_A_FILE = 100;
 
 export function robots(origin: string): string {
   return [
@@ -28,7 +25,7 @@ export async function siteMap(
   name: string | undefined,
   visitor = '',
 ): Promise<string | undefined> {
-  const ask = async <Schema extends z.ZodType>(
+  const ask = async <Schema extends z.core.$ZodType>(
     path: string,
     schema: Schema,
   ): Promise<z.output<Schema>> => {
@@ -37,14 +34,13 @@ export async function siteMap(
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-    return schema.parse(await response.json());
+    return z.parse(schema, await response.json());
   };
-  const products = (page: number) =>
-    ask(`/products?pageSize=${PRODUCTS_IN_A_FILE}&page=${page}`, pageSchema(productSummarySchema));
+  const products = (page: number) => ask(`/products/slugs?page=${page}`, pageSchema(slugSchema));
 
   if (name === undefined) {
-    const { total } = await products(1);
-    const files = Math.ceil(total / PRODUCTS_IN_A_FILE);
+    const { total, pageSize } = await products(1);
+    const files = Math.ceil(total / pageSize);
     const names = ['pages', ...Array.from({ length: files }, (_, index) => String(index + 1))];
     const entries = names.map((file) => {
       const address = escape(`${origin}/sitemap-${file}.xml`);
@@ -70,7 +66,7 @@ export async function siteMap(
   if (!Number.isInteger(page) || page < 1 || page > 10_000) return undefined;
   const { items } = await products(page);
   if (items.length === 0) return undefined;
-  const paths = items.map(({ slug }: ProductSummary) => `/products/${slug}`);
+  const paths = items.map((slug) => `/products/${slug}`);
   return document(
     'urlset',
     paths.flatMap((path) => entriesFor(origin, path, locales)),

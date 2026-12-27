@@ -6,7 +6,7 @@ import { booleanAttribute, Component, input } from '@angular/core';
   template: `
     <div aria-hidden="true" class="mb-2 h-24 w-16 rounded-t-arch border-2 border-line"></div>
     @if (isPage()) {
-      <h1 class="text-[clamp(1.75rem,4vw,2.875rem)]">{{ heading() }}</h1>
+      <h1 class="text-page">{{ heading() }}</h1>
     } @else {
       <h2 class="text-2xl">{{ heading() }}</h2>
     }

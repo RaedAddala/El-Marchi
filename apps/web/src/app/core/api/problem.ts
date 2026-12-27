@@ -10,7 +10,13 @@ export class ApiProblem extends Error {
   readonly params: NonNullable<Problem['params']>;
   readonly fields: readonly FieldError[];
 
-  constructor(status: number, problem?: Problem, options?: ErrorOptions) {
+  constructor(
+    status: number,
+    problem?: Problem,
+    options?: ErrorOptions,
+    /** Seconds, when the API says how long to wait. */
+    readonly retryAfter?: number,
+  ) {
     super(problem?.code ?? UNREACHABLE, options);
     this.code = problem?.code ?? UNREACHABLE;
     this.status = status;
@@ -29,7 +35,8 @@ export function problemOf(error: unknown): ApiProblem {
   const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
   if (cause instanceof HttpErrorResponse) {
     const problem = problemSchema.safeParse(cause.error);
-    return new ApiProblem(cause.status, problem.data, { cause });
+    const wait = Number(cause.headers.get('Retry-After') ?? 0);
+    return new ApiProblem(cause.status, problem.data, { cause }, wait > 0 ? wait : undefined);
   }
   return new ApiProblem(0, undefined, { cause: error });
 }

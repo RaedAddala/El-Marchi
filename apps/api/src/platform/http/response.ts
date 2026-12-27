@@ -8,19 +8,19 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { map, type Observable } from 'rxjs';
-import type * as z from 'zod';
+import * as z from 'zod';
 import { applyPublicCache } from './caching.js';
 import { describeRoute, routeContractOf, type Awaitable, type RouteDecorator } from './contract.js';
 import { versionTag } from './preconditions.js';
 
-export function Returns<Schema extends z.ZodType>(
+export function Returns<Schema extends z.core.$ZodType>(
   schema: Schema,
   status = 200,
 ): RouteDecorator<(...parameters: never[]) => Awaitable<z.input<Schema>>> {
   return applyDecorators(describeRoute({ response: { schema } }), HttpCode(status));
 }
 
-export function Creates<Schema extends z.ZodType<{ id: string }>>(
+export function Creates<Schema extends z.core.$ZodType<{ id: string }>>(
   schema: Schema,
 ): RouteDecorator<(...parameters: never[]) => Awaitable<z.input<Schema>>> {
   return applyDecorators(describeRoute({ response: { schema, location: true } }), HttpCode(201));
@@ -41,7 +41,7 @@ export class ResponseContractInterceptor implements NestInterceptor {
       map((value: unknown) => {
         if (!declared.schema) return undefined;
 
-        const result = declared.schema.safeParse(value);
+        const result = z.safeParse(declared.schema, value);
         if (!result.success) {
           const fields = result.error.issues.map(({ path, code }) => `${path.join('.')}: ${code}`);
           const name = `${context.getClass().name}.${handler.name}`;

@@ -1,13 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import {
-  computed,
-  DOCUMENT,
-  inject,
-  Injectable,
-  PLATFORM_ID,
-  REQUEST,
-  signal,
-} from '@angular/core';
+import { computed, DOCUMENT, inject, Service, PLATFORM_ID, REQUEST, signal } from '@angular/core';
 import { findLocale, type Locale, LOCALE_COOKIE, LOCALES, negotiateLocale } from '@el-marchi/i18n';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +11,7 @@ function cookieFrom(cookies: string, name: string): string | undefined {
   return pair?.slice(name.length + 1);
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Language {
   private readonly texts = inject(TranslocoService);
   private readonly document = inject(DOCUMENT);

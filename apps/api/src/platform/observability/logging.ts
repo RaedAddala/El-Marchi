@@ -56,7 +56,7 @@ function loggerOptions(config: Config): Options {
     },
     // Health probes arrive every few seconds and say nothing when they succeed.
     autoLogging: {
-      ignore: (request) => request.url === '/api/v1/health' && request.method === 'GET',
+      ignore: (request) => request.url?.startsWith('/api/v1/health/') ?? false,
     },
     ...(config.env === 'development' && {
       transport: { target: 'pino-pretty', options: { singleLine: true } },

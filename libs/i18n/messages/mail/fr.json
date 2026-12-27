@@ -30,6 +30,10 @@
     "subject": "Votre code de connexion",
     "body": "Saisissez ce code pour terminer la connexion. Il est valable {minutes, plural, one {# minute} other {# minutes}}. Ne le donnez à personne : {store} ne vous le demandera jamais."
   },
+  "account_deleted": {
+    "subject": "Votre compte est supprimé",
+    "body": "Votre compte chez {store} et ce qui en faisait partie sont supprimés, comme vous l’avez demandé. Si ce n’était pas vous, écrivez-nous."
+  },
   "new_device": {
     "subject": "Nouvelle connexion à votre compte",
     "body": "Votre compte a été ouvert depuis une adresse d’où il n’avait jamais été utilisé."

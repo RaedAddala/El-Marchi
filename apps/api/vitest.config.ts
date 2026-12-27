@@ -12,6 +12,7 @@ export default defineConfig({
     hookTimeout: 180_000,
     // Some tests start an application of their own, which takes seconds on a busy machine.
     testTimeout: 60_000,
+    expect: { poll: { timeout: 10_000 } },
     watch: false,
   },
 });

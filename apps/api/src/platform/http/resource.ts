@@ -7,16 +7,16 @@ import { IfMatch, Versioned } from './preconditions.js';
 import { Creates, Returns, ReturnsNothing } from './response.js';
 import { IdempotencyKey, IdParam, ValidBody, ValidQuery } from './validation.js';
 
-type ResourceSchema = z.ZodType<{ id: string }>;
+type ResourceSchema = z.core.$ZodType<{ id: string }>;
 
-type VersionedOption<Schema extends z.ZodType, Flag extends boolean> =
+type VersionedOption<Schema extends z.core.$ZodType, Flag extends boolean> =
   z.output<Schema> extends { version: number }
     ? { readonly versioned?: Flag }
     : { readonly versioned?: never };
 
 type When<Flag extends boolean, Parameters extends unknown[]> = Flag extends true ? Parameters : [];
 
-type BodyOf<Body extends z.ZodType | undefined> = Body extends z.ZodType
+type BodyOf<Body extends z.core.$ZodType | undefined> = Body extends z.core.$ZodType
   ? [body: z.output<Body>]
   : [];
 
@@ -33,12 +33,12 @@ interface ResourceDefinition<Schema extends ResourceSchema, ParentId extends str
 interface Resource<Schema extends ResourceSchema, Parent extends unknown[]> {
   readonly path: string;
 
-  List<Query extends z.ZodType, Item extends z.ZodType = Schema>(options: {
+  List<Query extends z.core.$ZodType, Item extends z.core.$ZodType = Schema>(options: {
     readonly query: Query;
     readonly item?: Item;
   }): Row<[...Parent, query: z.output<Query>], Page<z.input<Item>>>;
 
-  Create<Body extends z.ZodType, Idempotent extends boolean = false>(options: {
+  Create<Body extends z.core.$ZodType, Idempotent extends boolean = false>(options: {
     readonly body: Body;
     readonly idempotent?: Idempotent;
   }): Row<[...Parent, body: z.output<Body>, ...When<Idempotent, [key: string]>], z.input<Schema>>;
@@ -47,7 +47,7 @@ interface Resource<Schema extends ResourceSchema, Parent extends unknown[]> {
     options?: VersionedOption<Schema, Flag>,
   ): Row<[...Parent, id: string], z.input<Schema>>;
 
-  Update<Body extends z.ZodType, Flag extends boolean = false>(
+  Update<Body extends z.core.$ZodType, Flag extends boolean = false>(
     options: { readonly body: Body } & VersionedOption<Schema, Flag>,
   ): Row<
     [...Parent, id: string, body: z.output<Body>, ...When<Flag, [version: number]>],
@@ -58,7 +58,7 @@ interface Resource<Schema extends ResourceSchema, Parent extends unknown[]> {
     options?: VersionedOption<Schema, Flag>,
   ): Row<[...Parent, id: string, ...When<Flag, [version: number]>], unknown>;
 
-  Action<Body extends z.ZodType | undefined = undefined, Idempotent extends boolean = false>(
+  Action<Body extends z.core.$ZodType | undefined = undefined, Idempotent extends boolean = false>(
     verb: string,
     options?: { readonly body?: Body; readonly idempotent?: Idempotent },
   ): Row<

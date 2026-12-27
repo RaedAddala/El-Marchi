@@ -12,11 +12,11 @@ export interface Crumb {
   imports: [Icon, RouterLink],
   template: `
     <nav [attr.aria-label]="label()">
-      <ol class="flex flex-wrap items-center gap-x-1 text-[0.9375rem]">
+      <ol class="flex flex-wrap items-center gap-x-1 text-note">
         @for (crumb of crumbs(); track $index) {
           <li class="flex items-center gap-1">
             @if ($index > 0) {
-              <app-icon name="chevron" class="size-4! text-quiet rtl:-scale-x-100" />
+              <app-icon name="chevron" class="size-4 text-quiet rtl:-scale-x-100" />
             }
             @if (crumb.link) {
               <a [routerLink]="crumb.link" class="py-2 text-quiet hover:text-action">{{

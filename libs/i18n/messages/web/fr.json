@@ -11,6 +11,8 @@
   },
   "header": {
     "search": "Rechercher dans le marché",
+    "suggestions": "Suggestions",
+    "nothingFound": "Rien trouvé. Regardez dans les rayons :",
     "submitSearch": "Rechercher",
     "signIn": "Se connecter",
     "departments": "Rayons",
@@ -47,12 +49,16 @@
     "resultsFor": "Résultats pour « {q} »",
     "from": "Vendus par {seller}",
     "count": "{count, plural, =0 {Aucun produit} one {# produit} other {# produits}}",
+    "countCapped": "{count, plural, other {Plus de # produits}}",
     "filters": "Filtres",
     "categories": "Catégorie",
     "all": "Tout",
     "price": "Prix, {currency}",
     "priceFrom": "De",
     "priceTo": "À",
+    "seller": "Vendeur",
+    "everySeller": "Tous les vendeurs",
+    "inStock": "En stock seulement",
     "apply": "Appliquer",
     "clear": "Effacer les filtres",
     "sort": "Trier par",
@@ -65,7 +71,10 @@
     },
     "empty": "Rien sur cette étagère",
     "emptyText": "Essayez avec moins de filtres, ou un autre mot.",
-    "description": "{name} chez {store} : de nombreux vendeurs dans un seul marché."
+    "description": "{name} chez {store} : de nombreux vendeurs dans un seul marché.",
+    "beyond": "Cette page n’existe pas",
+    "beyondText": "La liste a raccourci, ou l’adresse est fausse.",
+    "firstPage": "Vers la première page"
   },
   "pages": {
     "label": "Pages",
@@ -80,7 +89,25 @@
     "brand": "Marque",
     "related": "Sur la même étagère",
     "pictures": "Photos",
-    "picture": "Photo {number}"
+    "picture": "Photo {number}",
+    "enlarge": "Agrandir l’image {number}"
+  },
+  "cart": {
+    "title": "Votre panier",
+    "link": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}",
+    "add": "Ajouter au panier",
+    "addNamed": "Ajouter au panier : {name}",
+    "added": "Dans votre panier : {name}",
+    "empty": "Encore rien dedans",
+    "emptyText": "Ce que vous ajoutez y reste 30 jours.",
+    "browse": "Voir tous les produits",
+    "less": "Un de moins : {name}",
+    "more": "Un de plus : {name}",
+    "remove": "Retirer : {name}",
+    "gone": "N’est plus en vente. Il ne compte pas.",
+    "onlyLeft": "{count, plural, one {Il n’en reste que #} other {Il n’en reste que #}}",
+    "priceWas": "au lieu de",
+    "total": "Total"
   },
   "fields": {
     "email": "Adresse e-mail",
@@ -93,7 +120,9 @@
     "birthDate": "Date de naissance",
     "birthDateHint": "Facultatif.",
     "language": "Langue de nos e-mails",
-    "code": "Code"
+    "code": "Code",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe"
   },
   "fieldErrors": {
     "required": "Remplissez ce champ.",
@@ -153,6 +182,16 @@
   },
   "profile": {
     "title": "Votre profil"
+  },
+  "privacy": {
+    "title": "Vos données",
+    "text": "Prenez une copie de tout ce que cette boutique sait de vous, ou fermez votre compte.",
+    "download": "Télécharger mes données",
+    "delete": "Supprimer mon compte",
+    "deleteTitle": "Supprimer votre compte ?",
+    "deleteText": "Votre profil, vos sessions et votre panier disparaissent pour toujours. Personne ne peut les faire revenir, pas même la boutique.",
+    "deleteForGood": "Supprimer pour toujours",
+    "deleted": "Votre compte est supprimé."
   },
   "security": {
     "emailTitle": "Votre adresse e-mail",
@@ -234,6 +273,13 @@
     "invalid_code": "Ce n’est pas le code envoyé. Relisez l’e-mail.",
     "challenge_expired": "Le délai est dépassé. Reconnectez-vous pour recevoir un nouveau code.",
     "two_factor_unavailable": "Cette boutique n’utilise pas de codes de connexion.",
-    "two_factor_required": "La boutique exige un code pour ce compte. Il ne peut pas être désactivé."
+    "two_factor_required": "La boutique exige un code pour ce compte. Il ne peut pas être désactivé.",
+    "not_on_sale": "Ce produit n’est plus en vente.",
+    "not_enough_stock": "{available, plural, one {Il n’en reste qu’un.} other {Il n’en reste que #.}}",
+    "cart_full": "Le panier est plein. Retirez d’abord quelque chose.",
+    "last_admin": "C’est le seul compte administrateur. Nommez-en d’abord un autre.",
+    "owns_shop": "Votre boutique a d’abord besoin d’un autre propriétaire. Écrivez au magasin.",
+    "waitSeconds": "{count, plural, one {Réessayez dans # seconde.} other {Réessayez dans # secondes.}}",
+    "waitMinutes": "{count, plural, one {Réessayez dans # minute.} other {Réessayez dans # minutes.}}"
   }
 }

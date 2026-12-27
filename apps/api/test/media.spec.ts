@@ -1,10 +1,15 @@
 import { MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from '@el-marchi/contracts';
+import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as z from 'zod';
 import { Db } from '../src/platform/db/db.js';
 import { ProblemException } from '../src/platform/http/problem.js';
+import { defineJob } from '../src/platform/jobs/job.js';
+import { Jobs } from '../src/platform/jobs/jobs.service.js';
 import { MediaService, type Media } from '../src/platform/storage/media.service.js';
+import { media as storedMedia } from '../src/platform/storage/media.schema.js';
 import { StorageService } from '../src/platform/storage/storage.service.js';
 import { startTestApp, type TestApp } from './support/app.js';
 import {
@@ -36,6 +41,8 @@ describe.each(DRIVERS)('images on the $name driver', (driver) => {
       const [row] = await runSql(api.database.url, `select * from media where id = '${media.id}'`);
       return row;
     };
+    const rowsOf = ({ id }: Media) =>
+      db.tx.select({ id: storedMedia.id }).from(storedMedia).where(eq(storedMedia.id, id));
     const rowCount = async () => {
       const [row] = await runSql<{ count: number }>(
         api.database.url,
@@ -82,6 +89,29 @@ describe.each(DRIVERS)('images on the $name driver', (driver) => {
           expect(variant.url.startsWith(`${driver.publicBase}/`)).toBe(true);
         }
         await images.delete(media.id);
+      });
+
+      it('adds the same picture as AVIF a little later, and deletes both', async () => {
+        const media = await images.create({ bytes: await picture(300, 200), ownerId: null });
+        expect(media.variants.map(({ avifUrl }) => avifUrl)).toEqual([null, null]);
+
+        const described = async () => {
+          const [row] = await db.tx.select().from(storedMedia).where(eq(storedMedia.id, media.id));
+          if (!row) throw new Error('The row is gone');
+          return images.describe(row).variants.map(({ avifUrl }) => avifUrl);
+        };
+        await expect.poll(described, { timeout: 10_000 }).not.toContain(null);
+        const keys = (await described()).map((url) => files.keyOf({ url: url ?? '' }));
+        const made = await Promise.all(keys.map(async (key) => inspect(await files.read(key))));
+        expect(made).toMatchObject([
+          { format: 'heif', width: 160, hasMetadata: false },
+          { format: 'heif', width: 300, hasMetadata: false },
+        ]);
+
+        await images.delete(media.id);
+        await expect
+          .poll(() => Promise.all(keys.map((key) => files.exists(key))))
+          .toEqual([false, false]);
       });
 
       it('records what was uploaded: its size in pixels, its checksum, its owner', async () => {
@@ -232,8 +262,35 @@ describe.each(DRIVERS)('images on the $name driver', (driver) => {
 
         await images.delete(media.id);
 
-        expect((await images.findMany([media.id])).size).toBe(0);
+        expect(await rowsOf(media)).toEqual([]);
         await expect.poll(() => allExist(media)).toEqual([false, false, false]);
+      });
+
+      it('removes files that no row knows of, once they are a day old, and nothing else', async () => {
+        const storage = api.app.get(StorageService);
+        const lost = `ab/${'c'.repeat(32)}-${'d'.repeat(16)}-160.webp`;
+        const fresh = lost.replace('ab/', 'ac/');
+        const foreign = 'ab/of-somebody-else.webp';
+        const kept = await images.create({ bytes: await picture(200, 200), ownerId: null });
+        for (const key of [lost, fresh, foreign]) {
+          await storage.put(key, await picture(10, 10, 'webp'), 'image/webp');
+        }
+        const now = new Date();
+        vi.spyOn(storage, 'writtenAt').mockImplementation((key) =>
+          Promise.resolve(key === fresh ? now : new Date(0)),
+        );
+
+        await api.app.get(Jobs).send(defineJob('media_sweep', z.object({})), {});
+
+        await expect.poll(() => files.exists(lost)).toBe(false);
+        expect(await Promise.all([fresh, foreign].map((key) => files.exists(key)))).toEqual([
+          true,
+          true,
+        ]);
+        expect(await allExist(kept)).toEqual([true, true]);
+        vi.restoreAllMocks();
+        await Promise.all([fresh, foreign].map((key) => storage.delete(key)));
+        await images.delete(kept.id);
       });
 
       it('does not mind an image that is not there', async () => {
@@ -245,7 +302,7 @@ describe.each(DRIVERS)('images on the $name driver', (driver) => {
 
         await db.transaction(async () => {
           await images.delete(media.id);
-          expect((await images.findMany([media.id])).size).toBe(0);
+          expect(await rowsOf(media)).toEqual([]);
           expect(await allExist(media)).toEqual([true, true]);
         });
 
@@ -262,7 +319,7 @@ describe.each(DRIVERS)('images on the $name driver', (driver) => {
           }),
         ).rejects.toThrow('the rest of the change failed');
 
-        expect((await images.findMany([media.id])).get(media.id)).toEqual(media);
+        expect(await rowsOf(media)).toHaveLength(1);
         expect(await allExist(media)).toEqual([true, true]);
         await images.delete(media.id);
       });

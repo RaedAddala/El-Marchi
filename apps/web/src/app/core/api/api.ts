@@ -1,14 +1,25 @@
-import { HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import {
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  Service,
+  signal,
+  type Signal,
+  untracked,
+} from '@angular/core';
 import { CSRF_HEADER, CSRF_HEADER_VALUE, PROBLEM_CODES } from '@el-marchi/contracts';
 import { LOCALE_HEADER } from '@el-marchi/i18n';
-import { firstValueFrom, Subject } from 'rxjs';
-import type * as z from 'zod';
+import { firstValueFrom } from 'rxjs';
+import * as z from 'zod/mini';
 import { Language } from '../i18n/language';
+import { Memory } from './memory';
 import { ApiProblem, problemOf } from './problem';
 import { StepUp } from './step-up';
 
 const API_ROOT = '/api/v1';
+const LONGEST_WAIT_MS = 15_000;
 
 type ApiPath = `/${string}`;
 
@@ -19,29 +30,35 @@ function present(query: Query = {}): Record<string, string | number | boolean> {
   return Object.fromEntries(entries) as Record<string, string | number | boolean>;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Api {
   private readonly http = inject(HttpClient);
   private readonly language = inject(Language);
   private readonly stepUp = inject(StepUp);
-  private readonly signedOut = new Subject<void>();
-  readonly onSignedOut = this.signedOut.asObservable();
+  private readonly refused = signal(0);
+  /** Goes up each time the API says that nobody is signed in. */
+  readonly refusals = this.refused.asReadonly();
 
-  async get<Schema extends z.ZodType>(
+  /** For every answer that failed, whoever asked. */
+  notice(problem: ApiProblem): void {
+    if (problem.code === PROBLEM_CODES.unauthenticated) this.refused.update((times) => times + 1);
+  }
+
+  async get<Schema extends z.core.$ZodType>(
     path: ApiPath,
     schema: Schema,
     query?: Query,
   ): Promise<z.output<Schema>> {
-    return schema.parse(await this.request('GET', path, { params: query }));
+    return z.parse(schema, await this.request('GET', path, { params: query }));
   }
 
-  async send<Schema extends z.ZodType>(
+  async send<Schema extends z.core.$ZodType>(
     method: 'POST' | 'PATCH' | 'DELETE',
     path: ApiPath,
     body: object | null,
     schema: Schema,
   ): Promise<z.output<Schema>> {
-    return schema.parse(await this.change(method, path, body));
+    return z.parse(schema, await this.change(method, path, body));
   }
 
   async run(
@@ -76,23 +93,42 @@ export class Api {
       body,
       headers,
       params: present(params),
+      timeout: LONGEST_WAIT_MS,
     });
     try {
       return await firstValueFrom(answer);
     } catch (error) {
       const problem = problemOf(error);
-      if (problem.code === PROBLEM_CODES.unauthenticated) this.signedOut.next();
+      this.notice(problem);
       throw problem;
     }
   }
 }
 
-export function apiResource<Schema extends z.ZodType>(
+export interface ApiData<Value> {
+  readonly value: Signal<Value | undefined>;
+  readonly error: Signal<Error | undefined>;
+  readonly isLoading: Signal<boolean>;
+  reload(): void;
+}
+
+interface Keeping {
+  /** What is shown stays until the next answer, for as long as this gives the same. */
+  readonly sameWhile?: () => unknown;
+  /** Coming back within a minute shows the last answer at once, while a new one is fetched. */
+  readonly isRemembered?: boolean;
+}
+
+export function apiResource<Schema extends z.core.$ZodType>(
   schema: Schema,
   request: () => { readonly path: ApiPath; readonly query?: Query } | undefined,
-): HttpResourceRef<z.output<Schema> | undefined> {
+  { sameWhile, isRemembered = false }: Keeping = {},
+): ApiData<z.output<Schema>> {
+  type Value = z.output<Schema>;
   const language = inject(Language);
-  return httpResource(
+  const memory = inject(Memory);
+  const api = inject(Api);
+  const live = httpResource(
     () => {
       const wanted = request();
       return (
@@ -100,9 +136,39 @@ export function apiResource<Schema extends z.ZodType>(
           url: API_ROOT + wanted.path,
           params: present(wanted.query),
           headers: { [LOCALE_HEADER]: language.code() },
+          timeout: LONGEST_WAIT_MS,
         }
       );
     },
-    { parse: (body) => schema.parse(body) },
+    { parse: (body) => z.parse(schema, body) },
   );
+  effect(() => {
+    const error = live.error();
+    if (error) {
+      untracked(() => {
+        api.notice(problemOf(error));
+      });
+    }
+  });
+  const key = computed(() => (isRemembered ? JSON.stringify([language.code(), request()]) : ''));
+  const known = computed(() => {
+    // Reading the value of a request that failed would throw.
+    if (!live.hasValue()) return live.error() ? undefined : (memory.find(key()) as Value);
+    const value = live.value() as Value;
+    if (isRemembered) memory.keep(key(), value);
+    return value;
+  });
+  const value = linkedSignal<{ now: Value | undefined; subject: unknown }, Value | undefined>({
+    source: () => ({ now: known(), subject: sameWhile?.() }),
+    computation: ({ now, subject }, before) =>
+      now ?? (sameWhile && before?.source.subject === subject ? before?.value : undefined),
+  });
+  return {
+    value: value.asReadonly(),
+    error: live.error,
+    isLoading: computed(() => live.isLoading() && known() === undefined),
+    reload: () => {
+      live.reload();
+    },
+  };
 }

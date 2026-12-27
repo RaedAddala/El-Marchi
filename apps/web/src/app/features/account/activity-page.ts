@@ -6,20 +6,25 @@ import { Formats } from '../../core/i18n/formats';
 import { Notice } from '../../ui/notice';
 import { Pagination } from '../../ui/pagination';
 import { Skeleton } from '../../ui/skeleton';
-import { Table } from '../../ui/table';
 import { DeviceName } from './device-name';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-activity-page',
-  imports: [DeviceName, Notice, Pagination, Skeleton, Table, TranslocoPipe],
+  imports: [DeviceName, Notice, Pagination, Skeleton, TranslocoPipe],
   template: `
-    <h2 class="pb-4 text-[1.75rem]">{{ 'activity.title' | transloco }}</h2>
+    <h2 class="pb-4 text-part">{{ 'activity.title' | transloco }}</h2>
     @if (events.error()) {
       <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
     } @else if (events.value(); as list) {
-      <app-table [label]="'activity.title' | transloco">
+      <div
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'activity.title' | transloco"
+        [attr.aria-busy]="events.isLoading()"
+        class="overflow-x-auto transition-opacity aria-busy:opacity-60"
+      >
         <table>
           <thead>
             <tr>
@@ -36,7 +41,9 @@ const PAGE_SIZE = 20;
                   <app-device-name [userAgent]="event.userAgent" />
                   <bdi class="block text-sm text-quiet">{{ event.address }}</bdi>
                 </td>
-                <td>{{ formats.dateTime(event.createdAt) }}</td>
+                <td>
+                  <time [dateTime]="event.createdAt">{{ formats.dateTime(event.createdAt) }}</time>
+                </td>
               </tr>
             } @empty {
               <tr>
@@ -45,7 +52,7 @@ const PAGE_SIZE = 20;
             }
           </tbody>
         </table>
-      </app-table>
+      </div>
       <app-pagination
         [page]="number()"
         [pageSize]="list.pageSize"
@@ -62,8 +69,12 @@ export class ActivityPage {
   readonly page = input<string>();
   protected readonly formats = inject(Formats);
   protected readonly number = computed(() => Math.max(1, Math.trunc(Number(this.page())) || 1));
-  protected readonly events = apiResource(pageSchema(activitySchema), () => ({
-    path: '/me/activity',
-    query: { page: this.number(), pageSize: PAGE_SIZE },
-  }));
+  protected readonly events = apiResource(
+    pageSchema(activitySchema),
+    () => ({
+      path: '/me/activity',
+      query: { page: this.number(), pageSize: PAGE_SIZE },
+    }),
+    { sameWhile: () => true },
+  );
 }

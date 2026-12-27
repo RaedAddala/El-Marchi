@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
+import { CartModule } from './modules/cart/index.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule, SessionsService } from './modules/identity/index.js';
+import { PrivacyModule } from './modules/privacy/index.js';
+import { StoreModule } from './modules/store/index.js';
 import { AuthModule } from './platform/auth/auth.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 
@@ -10,6 +13,9 @@ import { PlatformModule } from './platform/platform.module.js';
     PlatformModule,
     AuthModule.using({ module: IdentityModule, authenticator: SessionsService }),
     CatalogModule,
+    CartModule,
+    PrivacyModule,
+    StoreModule,
   ],
 })
 export class AppModule {}

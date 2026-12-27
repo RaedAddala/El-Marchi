@@ -7,7 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Icon } from './icon';
-import { newFieldId } from './field-errors';
+import { newId } from './new-id';
 
 @Component({
   selector: 'app-dialog',
@@ -16,6 +16,7 @@ import { newFieldId } from './field-errors';
     <dialog
       #dialog
       [attr.aria-labelledby]="id"
+      closedby="any"
       (close)="open.set(false)"
       class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-control border border-line bg-ground p-0 text-ink backdrop:bg-[rgb(16_24_41/0.6)]"
     >
@@ -42,7 +43,7 @@ export class Dialog {
   readonly open = model(false);
   readonly heading = input.required<string>();
   readonly closeLabel = input.required<string>();
-  protected readonly id = newFieldId();
+  protected readonly id = newId();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {

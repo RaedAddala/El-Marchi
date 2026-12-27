@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8804f53c-412c-45d4-a10b-5a879e94ac77",
+  "prevIds": ["e0e421cf-efdb-4335-b924-e2b7e087254b"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "media", "has_avif"],
+      "writes": [
+        "s|col|public.media.has_avif",
+        "n|col|public.media.has_avif",
+        "e|col|public.media.has_avif"
+      ],
+      "reads": ["n|tbl|public.media", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "media",
+        "name": "has_avif",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

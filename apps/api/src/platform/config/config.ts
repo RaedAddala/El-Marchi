@@ -40,6 +40,7 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
       name: env.STORE_NAME,
       currency: env.STORE_CURRENCY,
       country: env.STORE_COUNTRY,
+      timeZone: env.STORE_TIME_ZONE,
       locales: env.STORE_LOCALES,
       defaultLocale: env.STORE_DEFAULT_LOCALE,
     },

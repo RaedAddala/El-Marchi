@@ -27,6 +27,7 @@ export const routes: Routes = [
       },
       {
         path: 'products',
+        data: { isNext: true },
         loadComponent: () => import('./features/catalog/list-page').then((m) => m.ListPage),
       },
       {
@@ -35,7 +36,12 @@ export const routes: Routes = [
       },
       {
         path: 'products/:slug',
+        data: { isNext: true },
         loadComponent: () => import('./features/catalog/product-page').then((m) => m.ProductPage),
+      },
+      {
+        path: 'cart',
+        loadComponent: () => import('./features/cart/cart-page').then((m) => m.CartPage),
       },
       {
         path: 'account',

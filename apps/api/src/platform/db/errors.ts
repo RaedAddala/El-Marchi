@@ -3,6 +3,7 @@ export const PG_ERROR = {
   restrictViolation: '23001',
   foreignKeyViolation: '23503',
   invalidTextRepresentation: '22P02',
+  queryCanceled: '57014',
 } as const;
 
 interface DatabaseFailure {

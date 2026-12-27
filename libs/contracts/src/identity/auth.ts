@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 import { accountSchema } from './account.js';
 import { personNameSchema, emailSchema, givenPasswordSchema, newPasswordSchema } from './fields.js';
 
@@ -24,7 +24,7 @@ export type ChangePassword = z.infer<typeof changePasswordSchema>;
 
 export const signInResultSchema = z.object({
   next: z.enum(['done', 'confirm_email', 'enter_code']),
-  account: accountSchema.nullable(),
+  account: z.nullable(accountSchema),
 });
 
 export type SignInResult = z.infer<typeof signInResultSchema>;
@@ -33,7 +33,7 @@ export const requestPasswordResetSchema = z.object({ email: emailSchema });
 
 export type RequestPasswordReset = z.infer<typeof requestPasswordResetSchema>;
 
-const linkTokenSchema = z.string().min(1).max(200);
+const linkTokenSchema = z.string().check(z.minLength(1), z.maxLength(200));
 
 export const resetPasswordSchema = z.object({
   token: linkTokenSchema,
@@ -52,6 +52,6 @@ export type ConfirmEmail = z.infer<typeof confirmEmailSchema>;
 
 export const TWO_FACTOR_CODE_LENGTH = 6;
 
-export const verifyCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+export const verifyCodeSchema = z.object({ code: z.string().check(z.regex(/^\d{6}$/)) });
 
 export type VerifyCode = z.infer<typeof verifyCodeSchema>;

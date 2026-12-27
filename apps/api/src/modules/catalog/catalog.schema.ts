@@ -1,8 +1,9 @@
-import { PRODUCT_STATUSES } from '@el-marchi/contracts';
+import { PRODUCT_STATUSES, SELLER_STATUSES } from '@el-marchi/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   foreignKey,
   index,
   integer,
@@ -14,7 +15,7 @@ import {
   type PgColumn,
 } from 'drizzle-orm/pg-core';
 import { media } from '../../platform/storage/media.schema.js';
-import { userId } from '../identity/index.js';
+import { userId } from '../identity/identity.schema.js';
 
 const id = () =>
   uuid()
@@ -22,16 +23,26 @@ const id = () =>
     .default(sql`uuidv7()`);
 const moment = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
+const searchWords = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
 /**
  * A function of the database, made by the migration: text without case, accents or Arabic vowel
  * signs.
  */
 export const searchText = (value: PgColumn | SQL | string): SQL => sql`search_text(${value})`;
 
-export const searchVector = (name: PgColumn, description: PgColumn, brand?: PgColumn): SQL =>
-  brand
-    ? sql`to_tsvector('simple', search_text(${name} || ' ' || coalesce(${brand}, '') || ' ' || ${description}))`
-    : sql`to_tsvector('simple', search_text(${name} || ' ' || ${description}))`;
+/**
+ * Kept beside the text by the database itself, ready to search: worked out while searching, they
+ * were where all the time went.
+ */
+const forSearch = (words: SQL) => ({
+  searchName: text()
+    .notNull()
+    .generatedAlwaysAs(sql`search_text(name)`),
+  searchWords: searchWords()
+    .notNull()
+    .generatedAlwaysAs(sql`to_tsvector('simple', search_text(${words}))`),
+});
 
 export const sellers = snakeCase.table(
   'sellers',
@@ -40,9 +51,7 @@ export const sellers = snakeCase.table(
     ownerId: uuid().notNull().unique().references(userId, { onDelete: 'restrict' }),
     name: text().notNull(),
     slug: text().notNull().unique(),
-    status: text({ enum: ['active', 'suspended'] })
-      .notNull()
-      .default('active'),
+    status: text({ enum: SELLER_STATUSES }).notNull().default('active'),
     createdAt: moment(),
     updatedAt: moment(),
   },
@@ -102,21 +111,22 @@ export const products = snakeCase.table(
     version: integer().notNull().default(1),
     createdAt: moment(),
     updatedAt: moment(),
+    ...forSearch(sql`name || ' ' || coalesce(brand, '') || ' ' || description`),
   },
   (table) => [
     check('products_status_known', sql`${table.status} in ('draft', 'active', 'archived')`),
     check('products_price_not_negative', sql`${table.priceMinor} >= 0`),
     check('products_stock_not_negative', sql`${table.stock} >= 0`),
     index('products_seller_id').on(table.sellerId),
-    index('products_category_id').on(table.categoryId),
-    index('products_on_sale_created_at')
-      .on(table.createdAt)
+    index('products_on_sale_newest')
+      .on(table.createdAt, table.id)
       .where(sql`status = 'active'`),
+    index('products_in_category').on(table.categoryId, table.createdAt, table.id),
     index('products_on_sale_price')
-      .on(table.priceMinor)
+      .on(table.priceMinor, table.id)
       .where(sql`status = 'active'`),
-    index('products_words').using('gin', searchVector(table.name, table.description, table.brand)),
-    index('products_name_letters').using('gin', sql`search_text(${table.name}) gin_trgm_ops`),
+    index('products_search_words').using('gin', table.searchWords),
+    index('products_search_name').using('gin', table.searchName.op('gin_trgm_ops')),
   ],
 );
 
@@ -129,14 +139,12 @@ export const productTranslations = snakeCase.table(
     locale: text().notNull(),
     name: text().notNull(),
     description: text().notNull(),
+    ...forSearch(sql`name || ' ' || description`),
   },
   (table) => [
     primaryKey({ columns: [table.productId, table.locale] }),
-    index('product_translations_words').using('gin', searchVector(table.name, table.description)),
-    index('product_translations_name_letters').using(
-      'gin',
-      sql`search_text(${table.name}) gin_trgm_ops`,
-    ),
+    index('product_translations_search_words').using('gin', table.searchWords),
+    index('product_translations_search_name').using('gin', table.searchName.op('gin_trgm_ops')),
   ],
 );
 

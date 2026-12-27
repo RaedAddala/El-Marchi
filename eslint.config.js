@@ -407,7 +407,13 @@ export default defineConfig(
             '{projectRoot}/scripts/seed/**/*',
           ],
           // Peers of other packages; no source file imports them.
-          ignoredDependencies: ['reflect-metadata', 'pino', '@aws-sdk/s3-request-presigner'],
+          ignoredDependencies: [
+            'reflect-metadata',
+            'pino',
+            'cache-manager',
+            'keyv',
+            '@aws-sdk/s3-request-presigner',
+          ],
         },
       ],
     },

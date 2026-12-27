@@ -12,5 +12,7 @@ export const IDENTITY_PROBLEM_CODES = {
   twoFactorRequired: 'two_factor_required',
   ownAccount: 'own_account',
   lastAdmin: 'last_admin',
+  /** Their shop is to be handed over first. */
+  ownsShop: 'owns_shop',
   invalidTransition: 'invalid_transition',
 } as const;

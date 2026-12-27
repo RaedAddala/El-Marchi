@@ -11,6 +11,8 @@
   },
   "header": {
     "search": "Search the market",
+    "suggestions": "Suggestions",
+    "nothingFound": "Nothing found. Look in the departments:",
     "submitSearch": "Search",
     "signIn": "Sign in",
     "departments": "Departments",
@@ -47,12 +49,16 @@
     "resultsFor": "Results for “{q}”",
     "from": "Sold by {seller}",
     "count": "{count, plural, =0 {No products} one {# product} other {# products}}",
+    "countCapped": "{count, plural, other {More than # products}}",
     "filters": "Filters",
     "categories": "Category",
     "all": "All",
     "price": "Price, {currency}",
     "priceFrom": "From",
     "priceTo": "To",
+    "seller": "Seller",
+    "everySeller": "All sellers",
+    "inStock": "In stock only",
     "apply": "Apply",
     "clear": "Clear filters",
     "sort": "Sort by",
@@ -65,7 +71,10 @@
     },
     "empty": "Nothing on this shelf",
     "emptyText": "Try fewer filters, or another word.",
-    "description": "{name} at {store}: from many sellers in one market."
+    "description": "{name} at {store}: from many sellers in one market.",
+    "beyond": "There is no such page",
+    "beyondText": "The list has become shorter, or the address is wrong.",
+    "firstPage": "To the first page"
   },
   "pages": {
     "label": "Pages",
@@ -80,7 +89,25 @@
     "brand": "Brand",
     "related": "From the same shelf",
     "pictures": "Pictures",
-    "picture": "Picture {number}"
+    "picture": "Picture {number}",
+    "enlarge": "Enlarge picture {number}"
+  },
+  "cart": {
+    "title": "Your cart",
+    "link": "Cart, {count, plural, =0 {empty} one {# item} other {# items}}",
+    "add": "Add to cart",
+    "addNamed": "Add to cart: {name}",
+    "added": "In your cart: {name}",
+    "empty": "Nothing in it yet",
+    "emptyText": "What you add stays here for 30 days.",
+    "browse": "See all products",
+    "less": "One less: {name}",
+    "more": "One more: {name}",
+    "remove": "Take out: {name}",
+    "gone": "No longer for sale. It does not count.",
+    "onlyLeft": "{count, plural, one {Only # left} other {Only # left}}",
+    "priceWas": "was",
+    "total": "Total"
   },
   "fields": {
     "email": "Email address",
@@ -93,7 +120,9 @@
     "birthDate": "Birth date",
     "birthDateHint": "You may leave it empty.",
     "language": "Language of our mails",
-    "code": "Code"
+    "code": "Code",
+    "showPassword": "Show the password",
+    "hidePassword": "Hide the password"
   },
   "fieldErrors": {
     "required": "Fill this in.",
@@ -153,6 +182,16 @@
   },
   "profile": {
     "title": "Your profile"
+  },
+  "privacy": {
+    "title": "Your data",
+    "text": "Take a copy of everything this store knows of you, or close your account.",
+    "download": "Download my data",
+    "delete": "Delete my account",
+    "deleteTitle": "Delete your account?",
+    "deleteText": "Your profile, your sessions and your cart are gone for good. Nobody can bring them back, not even the store.",
+    "deleteForGood": "Delete for good",
+    "deleted": "Your account is deleted."
   },
   "security": {
     "emailTitle": "Your email address",
@@ -234,6 +273,13 @@
     "invalid_code": "That is not the code we sent. Check the mail again.",
     "challenge_expired": "That took too long. Sign in again to get a new code.",
     "two_factor_unavailable": "This store does not use sign-in codes.",
-    "two_factor_required": "The store asks for a code for this account. It cannot be switched off."
+    "two_factor_required": "The store asks for a code for this account. It cannot be switched off.",
+    "not_on_sale": "This is no longer for sale.",
+    "not_enough_stock": "{available, plural, one {There is only one left.} other {There are only # left.}}",
+    "cart_full": "The cart is full. Take something out first.",
+    "last_admin": "This is the only administrator. Name another one first.",
+    "owns_shop": "Your shop needs another owner first. Write to the store.",
+    "waitSeconds": "{count, plural, one {Try again in # second.} other {Try again in # seconds.}}",
+    "waitMinutes": "{count, plural, one {Try again in # minute.} other {Try again in # minutes.}}"
   }
 }

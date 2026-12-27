@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 import { pageQuerySchema } from './pagination.js';
 
 export const MAX_SEARCH_LENGTH = 100;
@@ -11,9 +11,9 @@ export function listQuerySchema<const Field extends string>(
   sortFields: readonly [Field, ...Field[]],
   defaultOrder: SortOrder = 'asc',
 ) {
-  return pageQuerySchema.extend({
-    sort: z.enum(sortFields).default(sortFields[0]),
-    order: sortOrderSchema.default(defaultOrder),
+  return z.extend(pageQuerySchema, {
+    sort: z._default(z.enum(sortFields), sortFields[0]),
+    order: z._default(sortOrderSchema, defaultOrder),
   });
 }
 
@@ -23,5 +23,5 @@ export interface SortQuery<Field extends string = string> {
 }
 
 export const searchQuerySchema = z.object({
-  q: z.string().trim().min(1).max(MAX_SEARCH_LENGTH).optional(),
+  q: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(MAX_SEARCH_LENGTH))),
 });

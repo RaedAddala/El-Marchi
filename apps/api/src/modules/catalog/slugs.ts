@@ -24,8 +24,8 @@ export function slugFrom(name: string): string {
     .replace(/-$/, '');
 }
 
-export function* slugsFor(name: string): Generator<string> {
+export function* slugsFor(name: string, otherwise: string): Generator<string> {
   const base = slugFrom(name);
   if (base !== '') yield base;
-  for (;;) yield `${base || 'product'}-${randomBytes(3).toString('hex')}`;
+  for (;;) yield `${base || otherwise}-${randomBytes(3).toString('hex')}`;
 }

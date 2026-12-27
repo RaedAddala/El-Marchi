@@ -8,7 +8,7 @@ import { ProblemException } from '../http/problem.js';
 import { abilityOf } from './abilities.js';
 import { RECENT_AUTH_MS } from './access.js';
 import { clientOf } from './client.js';
-import { setCurrentUser } from './current-user.js';
+import { setCurrentUser, type CurrentUser } from './current-user.js';
 import { SessionAuthenticator, type AuthenticatedSession } from './session.authenticator.js';
 import { SessionCookie } from './session-cookie.js';
 
@@ -30,11 +30,15 @@ export class SessionGuard implements CanActivate {
       this.logger.error({ route }, 'A route says neither @Public nor @Require; it is refused');
       throw new ProblemException(403, PROBLEM_CODES.forbidden);
     }
-    if (access.kind === 'public') return true;
-
     const http = context.switchToHttp();
     const request = http.getRequest<Request>();
-    const session = await this.signedIn(request, http.getResponse<Response>());
+    if (access.kind === 'public') {
+      const found = access.knowsUser && (await this.find(request, http.getResponse<Response>()));
+      if (found) setCurrentUser(request, toUser(found));
+      return true;
+    }
+    const session = await this.find(request, http.getResponse<Response>());
+    if (!session) throw new ProblemException(401, PROBLEM_CODES.unauthenticated);
     if (!abilityOf(session.roles).can(access.action, access.subject)) {
       throw new ProblemException(403, PROBLEM_CODES.forbidden);
     }
@@ -42,26 +46,31 @@ export class SessionGuard implements CanActivate {
       throw new ProblemException(403, PROBLEM_CODES.recentAuthRequired);
     }
 
-    setCurrentUser(request, {
-      id: session.userId,
-      roles: session.roles,
-      emailVerified: session.emailVerified,
-      sessionId: session.sessionId,
-    });
+    setCurrentUser(request, toUser(session));
     return true;
   }
 
-  private async signedIn(request: Request, response: Response): Promise<AuthenticatedSession> {
+  private async find(
+    request: Request,
+    response: Response,
+  ): Promise<AuthenticatedSession | undefined> {
     const cookie = new SessionCookie(request, response, this.config);
     const token = cookie.read();
-    if (!token) throw new ProblemException(401, PROBLEM_CODES.unauthenticated);
+    if (!token) return undefined;
 
     const session = await this.sessions.authenticate(token, clientOf(request));
     if (!session) {
       cookie.clear();
-      throw new ProblemException(401, PROBLEM_CODES.unauthenticated);
+      return undefined;
     }
     if (session.renewedToken !== undefined) cookie.write(session.renewedToken, session.expiresAt);
     return session;
   }
 }
+
+const toUser = (session: AuthenticatedSession): CurrentUser => ({
+  id: session.userId,
+  roles: session.roles,
+  emailVerified: session.emailVerified,
+  sessionId: session.sessionId,
+});

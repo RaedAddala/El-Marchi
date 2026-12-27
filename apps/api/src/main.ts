@@ -1,3 +1,4 @@
+import './threads.js';
 import { Logger } from '@nestjs/common';
 import { createApp } from './bootstrap.js';
 import {
@@ -8,6 +9,8 @@ import {
 } from './platform/config/config.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
+/** Longer than any proxy keeps one: it would send a request into a connection just closed. */
+const KEEP_ALIVE_MS = 65_000;
 
 try {
   // First, so that a wrong environment is reported in a few plain lines.
@@ -27,6 +30,7 @@ try {
     });
   }
 
+  app.getHttpServer().keepAliveTimeout = KEEP_ALIVE_MS;
   await app.listen(app.get<Config>(CONFIG).port);
   Logger.log(`Listening on ${await app.getUrl()}`, 'Bootstrap');
 } catch (error) {

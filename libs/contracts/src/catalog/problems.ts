@@ -3,6 +3,8 @@ export const CATALOG_PROBLEM_CODES = {
   unknownCategory: 'unknown_category',
   unknownSeller: 'unknown_seller',
   noShop: 'no_shop',
+  unknownOwner: 'unknown_owner',
+  ownsAnotherShop: 'owns_another_shop',
   categoryInUse: 'category_in_use',
   invalidParent: 'invalid_parent',
   invalidTransition: 'invalid_transition',

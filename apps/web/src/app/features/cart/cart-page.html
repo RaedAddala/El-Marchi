@@ -1,0 +1,130 @@
+<div class="page pt-10">
+  <h1 class="pb-8 text-page">{{ 'cart.title' | transloco }}</h1>
+
+  @if (cart.lines(); as lines) {
+    @if (lines.length === 0) {
+      <app-state-message [heading]="'cart.empty' | transloco" [text]="'cart.emptyText' | transloco">
+        <a appButton [routerLink]="language.home().concat('products')">{{
+          'cart.browse' | transloco
+        }}</a>
+      </app-state-message>
+    } @else {
+      <div class="gap-x-14 md:grid md:grid-cols-[1fr_18rem]">
+        <div>
+          @for (shop of shops(); track shop.slug) {
+            <section class="pb-10">
+              <h2 class="border-b border-line pb-3 text-lg">
+                {{ 'product.soldBy' | transloco }} <bdi>{{ shop.name }}</bdi>
+              </h2>
+              <ul>
+                @for (line of shop.lines; track line.product.id) {
+                  <li class="flex gap-4 border-b border-line py-5">
+                    <div
+                      class="size-20 shrink-0 rounded-control p-1.5 sm:size-24"
+                      [class]="plateFor(line.product.id)"
+                    >
+                      @if (line.product.image; as image) {
+                        <app-picture
+                          [source]="image"
+                          alt=""
+                          sizes="6rem"
+                          class="on-plate size-full"
+                        />
+                      }
+                    </div>
+                    <div
+                      class="flex min-w-0 grow flex-wrap items-start justify-between gap-x-6 gap-y-2"
+                    >
+                      <div class="min-w-0 basis-52">
+                        <a
+                          [routerLink]="language.home().concat('products', line.product.slug)"
+                          class="font-medium hover:underline"
+                        >
+                          <bdi [attr.lang]="line.product.locale">{{ line.product.name }}</bdi>
+                        </a>
+                        <p class="pt-1 text-sm text-quiet">
+                          <app-price [value]="line.product.price" [locale]="formats.tag()" />
+                          @if (line.previousPrice; as before) {
+                            <span class="ps-2">
+                              {{ 'cart.priceWas' | transloco }}
+                              <app-price [value]="before" [locale]="formats.tag()" />
+                            </span>
+                          }
+                        </p>
+                        @if (!line.isAvailable) {
+                          <p class="pt-1 text-sm text-danger">{{ 'cart.gone' | transloco }}</p>
+                        } @else if (line.quantity > line.product.stock) {
+                          <p class="pt-1 text-sm text-danger">
+                            {{ 'cart.onlyLeft' | transloco: { count: line.product.stock } }}
+                          </p>
+                        }
+                      </div>
+                      <div class="flex items-center gap-1">
+                        @if (line.isAvailable) {
+                          <button
+                            type="button"
+                            class="grid size-11 place-items-center rounded-control hover:bg-tint disabled:text-line"
+                            [disabled]="line.quantity === 1"
+                            [attr.aria-label]="'cart.less' | transloco: { name: line.product.name }"
+                            (click)="cart.set(line.product.id, line.quantity - 1)"
+                          >
+                            <app-icon name="minus" class="size-5" />
+                          </button>
+                          <output class="min-w-8 text-center font-medium tabular-nums">{{
+                            formats.number(line.quantity)
+                          }}</output>
+                          <button
+                            type="button"
+                            class="grid size-11 place-items-center rounded-control hover:bg-tint disabled:text-line"
+                            [disabled]="line.quantity >= most(line.product.stock)"
+                            [attr.aria-label]="'cart.more' | transloco: { name: line.product.name }"
+                            (click)="cart.set(line.product.id, line.quantity + 1)"
+                          >
+                            <app-icon name="plus" class="size-5" />
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="grid size-11 place-items-center rounded-control hover:bg-tint"
+                          [attr.aria-label]="'cart.remove' | transloco: { name: line.product.name }"
+                          (click)="cart.set(line.product.id, 0)"
+                        >
+                          <app-icon name="close" class="size-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+        <aside [attr.aria-label]="'cart.total' | transloco">
+          <dl class="flex items-baseline justify-between border-t-2 border-action pt-4">
+            <dt>{{ 'cart.total' | transloco }}</dt>
+            <dd [class.opacity-50]="!cart.isSettled()">
+              @if (cart.total(); as total) {
+                <app-price [value]="total" [locale]="formats.tag()" class="text-part" />
+              }
+            </dd>
+          </dl>
+        </aside>
+      </div>
+    }
+  } @else if (cart.hasFailed()) {
+    <app-state-message
+      [heading]="'error.title' | transloco"
+      [text]="'problems.internal_error' | transloco"
+    >
+      <button appButton type="button" (click)="cart.load()">
+        {{ 'common.retry' | transloco }}
+      </button>
+    </app-state-message>
+  } @else {
+    <div aria-busy="true" class="flex max-w-2xl flex-col gap-5">
+      @for (place of [1, 2, 3]; track place) {
+        <app-skeleton class="h-24" />
+      }
+    </div>
+  }
+</div>

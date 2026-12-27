@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 
 export const ROLES = ['admin', 'manager', 'seller', 'customer'] as const;
 

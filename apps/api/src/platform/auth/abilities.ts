@@ -1,10 +1,6 @@
 import type { Role } from '@el-marchi/contracts';
 import { AbilityBuilder, createMongoAbility, type MongoAbility } from '@casl/ability';
-
-export type Action = 'read' | 'create' | 'update' | 'delete';
-
-/** `Account` is the signed-in person's own, `User` anybody's, as staff see it. */
-export type Subject = 'Account' | 'User' | 'AuthEvent' | 'Setting' | 'Category' | 'Product';
+import type { Action, Subject } from '../http/contract.js';
 
 type Ability = MongoAbility<[Action | 'manage', Subject | 'all']>;
 
@@ -17,7 +13,7 @@ const RULES: Readonly<Record<Role, Rules>> = {
   },
   manager: (allow) => {
     allow('manage', 'Account');
-    allow('manage', ['Category', 'Product']);
+    allow('manage', ['Category', 'Product', 'Seller']);
     allow('read', 'User');
   },
   seller: (allow) => {

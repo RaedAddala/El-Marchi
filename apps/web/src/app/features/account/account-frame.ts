@@ -18,7 +18,7 @@ const PAGES = [
   host: { class: 'page block pt-10' },
   template: `
     @if (session.account(); as account) {
-      <h1 class="text-[clamp(2rem,4vw,2.875rem)]">{{ 'account.title' | transloco }}</h1>
+      <h1 class="text-page">{{ 'account.title' | transloco }}</h1>
       <p class="pb-8 text-quiet">{{ account.name }}</p>
       <div class="gap-x-14 md:grid md:grid-cols-[14rem_1fr]">
         <nav
@@ -30,10 +30,10 @@ const PAGES = [
               <li>
                 <a
                   [routerLink]="page.link"
-                  routerLinkActive="border-action! font-semibold"
+                  routerLinkActive
                   [routerLinkActiveOptions]="{ exact: true }"
                   ariaCurrentWhenActive="page"
-                  class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action md:border-s-2 md:border-b-0"
+                  class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action aria-[current=page]:border-action aria-[current=page]:font-semibold md:border-s-2 md:border-b-0"
                   >{{ page.text | transloco }}</a
                 >
               </li>
@@ -62,7 +62,9 @@ export class AccountFrame {
     // The session can end while someone looks at the page: here, or on another device.
     effect(() => {
       if (this.session.isSignedIn()) return;
-      void router.navigate(this.language.home().concat('sign-in'));
+      void router.navigate(this.language.home().concat('sign-in'), {
+        queryParams: { returnTo: router.url },
+      });
     });
   }
 }

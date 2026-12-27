@@ -1,12 +1,14 @@
-import { computed, Injectable } from '@angular/core';
+import { computed, Service } from '@angular/core';
 import { type CategoryNode, categoryTreeSchema } from '@el-marchi/contracts';
 import { apiResource } from './api/api';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Categories {
-  private readonly tree = apiResource(categoryTreeSchema, () => ({ path: '/categories' }));
+  private readonly tree = apiResource(categoryTreeSchema, () => ({ path: '/categories' }), {
+    sameWhile: () => true,
+  });
 
-  readonly all = computed(() => (this.tree.hasValue() ? this.tree.value().items : []));
+  readonly all = computed(() => this.tree.value()?.items ?? []);
   readonly departments = computed(() => this.all().filter(({ parentId }) => parentId === null));
 
   within(parent: CategoryNode): CategoryNode[] {

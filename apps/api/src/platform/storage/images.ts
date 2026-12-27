@@ -13,10 +13,13 @@ import { ProblemException } from '../http/problem.js';
 /** Pixels. An image is never enlarged: a narrower one also keeps a file at its own width. */
 const VARIANT_WIDTHS = [160, 480, 1200] as const;
 
-export const STORED_IMAGE_TYPE = 'image/webp';
-export const STORED_IMAGE_EXTENSION = 'webp';
+const WEBP = { quality: 80 } as const;
+/** Chosen by eye: no difference from the WebP is to be seen. More effort takes five times as long for 7% less. */
+const AVIF = { quality: 60, effort: 2 } as const;
 
-const WEBP_QUALITY = 80;
+/** Each takes a processor and up to 200 MB while it is worked on. */
+const AT_ONCE = 2;
+const underWay = new Set<Promise<unknown>>();
 
 /** Longest one file may take to encode. A picture within the limits needs a fraction of it. */
 const ENCODE_WITHIN_SECONDS = 30;
@@ -76,10 +79,17 @@ export async function prepareImage(bytes: Uint8Array): Promise<PreparedImage> {
 
   const widest = Math.min(width, Math.max(...VARIANT_WIDTHS));
   const widths = [...VARIANT_WIDTHS.filter((candidate) => candidate < widest), widest];
+  // eslint-disable-next-line no-await-in-loop -- waits for its turn
+  while (underWay.size >= AT_ONCE) await Promise.race(underWay);
+  const encoding = encodeAll(bytes, widths);
+  const ended = encoding.catch(() => undefined);
+  underWay.add(ended);
   try {
-    return { width, height, variants: await Promise.all(widths.map((w) => encode(bytes, w))) };
+    return { width, height, variants: await encoding };
   } catch (error) {
     throw invalidImage(error);
+  } finally {
+    underWay.delete(ended);
   }
 }
 
@@ -103,12 +113,27 @@ async function dimensionsOf(
   return metadata.autoOrient;
 }
 
-async function encode(bytes: Uint8Array, width: number): Promise<EncodedVariant> {
+/** The upload is decoded once, at the widest; the others are made from that. */
+async function encodeAll(bytes: Uint8Array, widths: readonly number[]): Promise<EncodedVariant[]> {
   const { data, info } = await sharp(bytes, { limitInputPixels: MAX_IMAGE_PIXELS })
     .autoOrient()
-    .resize({ width, withoutEnlargement: true })
-    .webp({ quality: WEBP_QUALITY })
+    .resize({ width: Math.max(...widths), withoutEnlargement: true })
+    .raw()
     .timeout({ seconds: ENCODE_WITHIN_SECONDS })
     .toBuffer({ resolveWithObject: true });
-  return { width: info.width, height: info.height, bytes: data };
+  const { width, height, channels } = info;
+  return Promise.all(
+    widths.map(async (wanted) => {
+      const file = await sharp(data, { raw: { width, height, channels } })
+        .resize({ width: wanted })
+        .webp(WEBP)
+        .timeout({ seconds: ENCODE_WITHIN_SECONDS })
+        .toBuffer({ resolveWithObject: true });
+      return { width: file.info.width, height: file.info.height, bytes: file.data };
+    }),
+  );
+}
+
+export function toAvif(stored: Uint8Array): Promise<Uint8Array> {
+  return sharp(stored).avif(AVIF).timeout({ seconds: ENCODE_WITHIN_SECONDS }).toBuffer();
 }

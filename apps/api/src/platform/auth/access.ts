@@ -1,8 +1,8 @@
-import { describeRoute } from '../http/contract.js';
-import type { Action, Subject } from './abilities.js';
+import { type Action, describeRoute, type Subject } from '../http/contract.js';
 
-export function Public(): MethodDecorator {
-  return describeRoute({ access: { kind: 'public' } });
+/** With `knowsUser`, `@MaybeUser()` says who is signed in, if anybody is. */
+export function Public({ knowsUser = false } = {}): MethodDecorator {
+  return describeRoute({ access: { kind: 'public', ...(knowsUser && { knowsUser }) } });
 }
 
 export function Require(action: Action, subject: Subject): MethodDecorator {

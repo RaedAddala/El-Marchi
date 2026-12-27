@@ -56,10 +56,10 @@ const { MediaService } = (await built(
 )) as typeof import('../../src/platform/storage/media.service.js');
 const { Passwords } = (await built(
   'modules/identity/passwords.js',
-)) as typeof import('../../src/modules/identity/passwords.js');
+)) as typeof import('../../src/modules/identity/auth/passwords.js');
 const { findUserByEmail, insertUser, markEmailVerified } = (await built(
   'modules/identity/users.queries.js',
-)) as typeof import('../../src/modules/identity/users.queries.js');
+)) as typeof import('../../src/modules/identity/users/users.queries.js');
 const { authEvents, users } = (await built(
   'modules/identity/identity.schema.js',
 )) as typeof import('../../src/modules/identity/identity.schema.js');

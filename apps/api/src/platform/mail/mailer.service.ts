@@ -99,7 +99,7 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
                 time: new Intl.DateTimeFormat(locale, {
                   dateStyle: 'long',
                   timeStyle: 'long',
-                  timeZone: 'UTC',
+                  timeZone: store.timeZone,
                 }).format(occasion.at),
                 address: occasion.address ?? '–',
                 browser: occasion.userAgent ?? '–',

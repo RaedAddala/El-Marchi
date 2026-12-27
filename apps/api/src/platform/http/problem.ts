@@ -64,6 +64,8 @@ export function toProblem(error: unknown): Problem {
     case PG_ERROR.uniqueViolation:
     case PG_ERROR.foreignKeyViolation:
       return problem(409, PROBLEM_CODES.conflict);
+    case PG_ERROR.queryCanceled:
+      return problem(503, PROBLEM_CODES.serviceUnavailable);
     case PG_ERROR.invalidTextRepresentation:
       return problem(400, PROBLEM_CODES.badRequest);
     case undefined:

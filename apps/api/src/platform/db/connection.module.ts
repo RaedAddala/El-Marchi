@@ -18,6 +18,11 @@ const POOL = Symbol('POOL');
           connectionString: config.databaseUrl,
           application_name: 'el-marchi-api',
           connectionTimeoutMillis: 5000,
+          keepAlive: true,
+          // A query without an end would hold its connection, and there are ten. Migrations, the
+          // seed and the job queue have connections of their own.
+          statement_timeout: 5000,
+          idle_in_transaction_session_timeout: 10_000,
         });
         // An idle connection that breaks must not take the process down; the pool replaces it.
         pool.on('error', (error) => {

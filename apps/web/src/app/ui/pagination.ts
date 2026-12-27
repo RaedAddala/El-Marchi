@@ -38,7 +38,7 @@ function pagesAround(current: number, last: number): number[] {
                 [attr.aria-label]="text().previous"
                 class="grid size-11 place-items-center rounded-control hover:bg-tint"
               >
-                <app-icon name="chevron" class="size-5! -scale-x-100 rtl:scale-x-100" />
+                <app-icon name="chevron" class="size-5 -scale-x-100 rtl:scale-x-100" />
               </a>
             </li>
           }
@@ -69,7 +69,7 @@ function pagesAround(current: number, last: number): number[] {
                 [attr.aria-label]="text().next"
                 class="grid size-11 place-items-center rounded-control hover:bg-tint"
               >
-                <app-icon name="chevron" class="size-5! rtl:-scale-x-100" />
+                <app-icon name="chevron" class="size-5 rtl:-scale-x-100" />
               </a>
             </li>
           }

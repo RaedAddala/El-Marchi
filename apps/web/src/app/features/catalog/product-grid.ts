@@ -10,7 +10,7 @@ import { ProductCard } from './product-card';
     <ul class="grid grid-cols-2 gap-x-3 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
       @if (products(); as shown) {
         @for (product of shown; track product.id) {
-          <li><app-product-card [product]="product" [priority]="priority() && $index < 2" /></li>
+          <li><app-product-card [product]="product" [priority]="priority() && $index < 4" /></li>
         }
       } @else {
         @for (place of places; track place) {

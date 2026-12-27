@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
 
@@ -30,7 +30,7 @@ const fieldErrorSchema = z.object({
   path: z.string(),
   in: z.enum(['body', 'query', 'path', 'header']),
   code: z.string(),
-  params: problemParamsSchema.optional(),
+  params: z.optional(problemParamsSchema),
 });
 
 export type FieldError = z.infer<typeof fieldErrorSchema>;
@@ -38,13 +38,13 @@ export type FieldError = z.infer<typeof fieldErrorSchema>;
 export const problemSchema = z.object({
   type: z.string(),
   title: z.string(),
-  status: z.int().min(400).max(599),
+  status: z.int().check(z.minimum(400), z.maximum(599)),
   code: z.string(),
-  detail: z.string().optional(),
-  instance: z.string().optional(),
-  requestId: z.string().optional(),
-  params: problemParamsSchema.optional(),
-  errors: z.array(fieldErrorSchema).optional(),
+  detail: z.optional(z.string()),
+  instance: z.optional(z.string()),
+  requestId: z.optional(z.string()),
+  params: z.optional(problemParamsSchema),
+  errors: z.optional(z.array(fieldErrorSchema)),
 });
 
 export type Problem = z.infer<typeof problemSchema>;

@@ -382,6 +382,11 @@ describe('the HTTP platform, seen through sample routes', () => {
       expect(JSON.stringify(response.body)).not.toMatch(/hunter2|postgres|stack|Error:/);
     });
 
+    it('gives up on a query without an end, and says that it may work later', async () => {
+      const response = await api.http.get('/api/v1/samples/endless').expect(503);
+      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.serviceUnavailable);
+    }, 15_000);
+
     it('answers an unknown path under the prefix with a problem that names the whole path', async () => {
       const response = await api.http.get('/api/v1/nothing-here?token=abc').expect(404);
 

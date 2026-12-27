@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { join } from 'node:path';
 
 const isCi = Boolean(process.env['CI']);
+/** `E2E_FIREFOX=on` after `playwright install firefox`; always in CI. */
+const hasFirefox = isCi || process.env['E2E_FIREFOX'] === 'on';
 const webUrl = 'http://localhost:4200';
 
 /**
@@ -24,7 +26,10 @@ export default defineConfig({
     baseURL: webUrl,
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(hasFirefox ? [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }] : []),
+  ],
   // With settings of their own, so `pnpm dev` must not be running. The page answers 503 until
   // the API is there too.
   webServer: {

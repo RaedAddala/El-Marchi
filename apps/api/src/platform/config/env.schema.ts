@@ -34,6 +34,14 @@ const days = z.coerce.number().positive().max(365);
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 
+function isTimeZone(name: string): boolean {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone !== '';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The URL check alone accepts `postgres:shop`, with which the API would start and no query
  * work.
@@ -91,6 +99,11 @@ export const envSchema = z
     STORE_COUNTRY: required(
       text.refine((code) => /^[A-Z]{2}$/.test(code) && regionNames.of(code) !== undefined, {
         error: 'must be an ISO 3166-1 two-letter country code in capitals, such as FR',
+      }),
+    ),
+    STORE_TIME_ZONE: required(
+      text.refine(isTimeZone, {
+        error: 'must be an IANA time zone, such as Europe/Paris',
       }),
     ),
     STORE_LOCALES: required(

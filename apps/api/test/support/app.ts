@@ -24,6 +24,7 @@ export const BASE_ENV = {
   STORE_NAME: 'Test Store',
   STORE_CURRENCY: 'EUR',
   STORE_COUNTRY: 'FR',
+  STORE_TIME_ZONE: 'Europe/Paris',
   STORE_LOCALES: 'ar,fr,en',
   STORE_DEFAULT_LOCALE: 'fr',
 } as const satisfies TestEnv;

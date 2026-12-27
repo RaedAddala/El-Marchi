@@ -2,7 +2,7 @@ import {
   DOCUMENT,
   effect,
   inject,
-  Injectable,
+  Service,
   REQUEST,
   REQUEST_CONTEXT,
   RESPONSE_INIT,
@@ -23,7 +23,7 @@ interface PageHead {
   readonly data?: object;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Head {
   private readonly document = inject(DOCUMENT);
   private readonly title = inject(Title);
@@ -44,7 +44,7 @@ export class Head {
   }
 
   set(page: PageHead): void {
-    const { name, locales, defaultLocale } = this.config.value();
+    const { name, country, locales, defaultLocale } = this.config.value();
     const title = page.title === name ? name : `${page.title} · ${name}`;
     this.title.setTitle(title);
     this.setMeta('name', 'description', page.description);
@@ -53,7 +53,8 @@ export class Head {
     this.setMeta('property', 'og:description', page.description);
     this.setMeta('property', 'og:site_name', name);
     this.setMeta('property', 'og:type', 'website');
-    this.setMeta('property', 'og:locale', this.language.code());
+    this.setMeta('property', 'og:locale', `${this.language.code()}_${country}`);
+    this.setMeta('name', 'twitter:card', page.image ? 'summary_large_image' : 'summary');
     this.setMeta('property', 'og:image', page.image && this.absolute(page.image));
 
     for (const old of this.document.head.querySelectorAll('[data-page]')) old.remove();

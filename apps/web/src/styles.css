@@ -65,7 +65,20 @@
   --breakpoint-lg: 70rem;
   --container-page: 80rem;
 
-  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+  /* Headings, from the largest to the smallest, and small print */
+  --text-hero: clamp(2.5rem, 6vw, 5rem);
+  --text-page: clamp(2rem, 4vw, 2.875rem);
+  --text-section: 2.125rem;
+  --text-part: 1.75rem;
+  --text-note: 0.9375rem;
+
+  /* After 0.3 s: an answer that comes sooner makes nothing flash. */
+  --animate-skeleton: appear 0.2s 0.3s both, pulse-soft 1.6s 0.5s ease-in-out infinite;
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes pulse-soft {
     50% {
       opacity: 0.55;
@@ -109,6 +122,20 @@
   :is(h1, h2, h3):lang(ar) {
     line-height: 1.5;
   }
+  table {
+    width: 100%;
+  }
+  :is(th, td) {
+    padding-block: 0.75rem;
+    padding-inline-end: 1rem;
+    border-block-end: 1px solid var(--color-line);
+    text-align: start;
+  }
+  th {
+    color: var(--color-quiet);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
   button:not(:disabled) {
     cursor: pointer;
   }
@@ -128,6 +155,112 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  app-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  app-skeleton {
+    display: block;
+    border-radius: var(--radius-control);
+    background: var(--color-tint);
+    animation: var(--animate-skeleton);
+  }
+
+  /* A text field or a choice of the browser. */
+  .control {
+    width: 100%;
+    min-height: 3rem;
+    padding-inline: 0.875rem;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    &[aria-invalid] {
+      border: 2px solid var(--color-danger);
+    }
+    &:disabled {
+      color: var(--color-quiet);
+    }
+  }
+
+  [role='switch'] {
+    flex: none;
+    width: 3rem;
+    height: 1.75rem;
+    padding: 0.1875rem;
+    border: 1.5px solid var(--color-edge);
+    border-radius: 999px;
+    background: var(--color-surface);
+    appearance: none;
+    transition: background-color 0.15s;
+    &::before {
+      display: block;
+      height: 100%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--color-edge);
+      content: '';
+      transition: margin 0.15s;
+    }
+    &:checked {
+      border-color: var(--color-action);
+      background: var(--color-action);
+      &::before {
+        margin-inline-start: 1.25rem;
+        background: var(--color-on-action);
+      }
+    }
+  }
+
+  /* Under its button, by the end of the line; without anchors in the corner of the page. */
+  .suggestions {
+    position: absolute;
+    z-index: 10;
+    inset-inline: 0;
+    inset-block-start: calc(100% + 0.25rem);
+    max-height: 70vh;
+    overflow-y: auto;
+    padding-block: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+  .menu {
+    position-area: block-end span-inline-start;
+    min-width: 13rem;
+    margin-block-start: 0.25rem;
+    padding-block: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: inherit;
+    @supports not (position-area: block-end) {
+      inset: 4rem 1rem auto auto;
+    }
+    &:dir(rtl) {
+      @supports not (position-area: block-end) {
+        inset: 4rem auto auto 1rem;
+      }
+    }
+  }
+}
+
+/* Behind a button on a phone, and always open beside a list. Outside of the layers: it takes
+   back what the look of the button says. */
+@media (width >= 52rem) {
+  @supports selector(::details-content) {
+    .filters > summary {
+      display: none;
+    }
+    .filters::details-content {
+      content-visibility: visible;
     }
   }
 }

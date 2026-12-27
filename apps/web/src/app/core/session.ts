@@ -1,10 +1,10 @@
 import {
   computed,
   inject,
-  Injectable,
+  linkedSignal,
+  Service,
   makeStateKey,
   REQUEST,
-  signal,
   TransferState,
 } from '@angular/core';
 import { type Account, accountSchema, isStaff } from '@el-marchi/contracts';
@@ -15,23 +15,21 @@ const HAS_SESSION = /(?:^|;\s*)(?:__Host-)?session=/;
 
 const TRANSFERRED = makeStateKey<Account | null>('session');
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Session {
   private readonly api = inject(Api);
   private readonly transfer = inject(TransferState);
   private readonly request = inject(REQUEST, { optional: true });
-  private readonly known = signal<Account | null>(null);
+  /** The API saying that nobody is signed in ends what is known here. */
+  private readonly known = linkedSignal<number, Account | null>({
+    source: this.api.refusals,
+    computation: () => null,
+  });
   private loading: Promise<void> | undefined;
 
   readonly account = this.known.asReadonly();
   readonly isSignedIn = computed(() => this.known() !== null);
   readonly isStaff = computed(() => isStaff(this.known()?.roles ?? []));
-
-  constructor() {
-    this.api.onSignedOut.subscribe(() => {
-      this.known.set(null);
-    });
-  }
 
   ready(): Promise<void> {
     this.loading ??= this.load();
@@ -42,8 +40,10 @@ export class Session {
     this.known.set(account);
   }
 
-  async signOut(): Promise<void> {
-    await this.api.run('POST', '/auth/logout');
+  /** `leave` comes before the account is forgotten: its pages would ask to sign in again. */
+  async end(path: '/auth/logout' | '/me/delete', leave: () => Promise<unknown>): Promise<void> {
+    await this.api.run('POST', path);
+    await leave();
     this.known.set(null);
   }
 

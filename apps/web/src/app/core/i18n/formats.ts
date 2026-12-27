@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Service } from '@angular/core';
 import { translateSignal, TranslocoService } from '@jsverse/transloco';
 import type { PaginationText } from '../../ui/pagination';
 import { StoreConfigStore } from '../store-config';
@@ -7,7 +7,7 @@ import { Language } from './language';
 /**
  * Arabic in Tunisia uses other digits than Arabic in Egypt, so the country is part of the tag.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class Formats {
   private readonly language = inject(Language);
   private readonly config = inject(StoreConfigStore);
@@ -32,7 +32,14 @@ export class Formats {
   }
 
   dateTime(iso: string): string {
-    const format = new Intl.DateTimeFormat(this.tag(), { dateStyle: 'medium', timeStyle: 'short' });
+    const format = new Intl.DateTimeFormat(this.tag(), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      // CLDR has "5:00 PM" for French in Tunisia, where people write 17:00.
+      hourCycle: 'h23',
+      // The server is elsewhere, and what it writes must not change in the browser.
+      timeZone: this.config.value().timeZone,
+    });
     return format.format(new Date(iso));
   }
 

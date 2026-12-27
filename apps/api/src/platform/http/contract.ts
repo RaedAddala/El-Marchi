@@ -1,18 +1,25 @@
 import type * as z from 'zod';
-import type { Action, Subject } from '../auth/abilities.js';
 
 interface ResponseContract {
-  readonly schema?: z.ZodType;
+  readonly schema?: z.core.$ZodType;
   readonly location?: boolean;
 }
 
 export interface CachePolicy {
   /** Seconds. */
   readonly maxAge: number;
+  /** Seconds after that in which the old answer may be shown while a new one is fetched. */
+  readonly staleFor?: number;
 }
 
+export type Action = 'read' | 'create' | 'update' | 'delete';
+
+/** `Account` is the signed-in person's own, `User` anybody's, as staff see it. */
+export type Subject =
+  'Account' | 'User' | 'AuthEvent' | 'Setting' | 'Job' | 'Category' | 'Product' | 'Seller';
+
 type RouteAccess =
-  | { readonly kind: 'public' }
+  | { readonly kind: 'public'; readonly knowsUser?: boolean }
   | { readonly kind: 'permission'; readonly action: Action; readonly subject: Subject };
 
 export interface RouteContract {

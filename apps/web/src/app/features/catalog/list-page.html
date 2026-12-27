@@ -3,92 +3,123 @@
 } @else {
   <div class="page pt-6">
     <app-breadcrumb [label]="'common.breadcrumb' | transloco" [crumbs]="crumbs()" />
-    <h1 class="pt-3 pb-8 text-[clamp(2rem,4vw,2.875rem)]">
+    <h1 class="pt-3 pb-8 text-page">
       <bdi>{{ heading() }}</bdi>
     </h1>
 
     <div class="gap-x-12 md:grid md:grid-cols-[14rem_1fr]">
       <aside [attr.aria-label]="'list.filters' | transloco">
-        <button
-          appButton="secondary"
-          type="button"
-          [attr.aria-expanded]="areFiltersOpen()"
-          aria-controls="filters"
-          (click)="areFiltersOpen.set(!areFiltersOpen())"
-          class="mb-6 w-full md:hidden!"
-        >
-          <app-icon name="filter" class="size-5!" />
-          {{ 'list.filters' | transloco }}
-        </button>
+        <details #panel class="filters">
+          <summary appButton="secondary" class="mb-6 w-full">
+            <app-icon name="filter" class="size-5" />
+            {{ 'list.filters' | transloco }}
+          </summary>
+          <div class="flex flex-col gap-8 pb-8">
+            <nav [attr.aria-label]="'list.categories' | transloco">
+              <h2 class="pb-1.5 text-lg">
+                {{ department()?.name ?? ('list.categories' | transloco) }}
+              </h2>
+              <ul>
+                @if (department(); as parent) {
+                  <li>
+                    <a
+                      [routerLink]="linkTo(parent.slug)"
+                      [attr.aria-current]="parent === category() ? 'page' : null"
+                      class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                      >{{ 'list.all' | transloco }}</a
+                    >
+                  </li>
+                }
+                @for (choice of choices(); track choice.id) {
+                  <li>
+                    <a
+                      [routerLink]="linkTo(choice.slug)"
+                      [attr.aria-current]="choice === category() ? 'page' : null"
+                      class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                      >{{ choice.name }}</a
+                    >
+                  </li>
+                }
+              </ul>
+            </nav>
 
-        <div
-          id="filters"
-          class="flex-col gap-8 pb-8 md:flex"
-          [class]="areFiltersOpen() ? 'flex' : 'hidden'"
-        >
-          <nav [attr.aria-label]="'list.categories' | transloco">
-            <h2 class="pb-1.5 text-lg">
-              {{ department()?.name ?? ('list.categories' | transloco) }}
-            </h2>
-            <ul>
-              @if (department(); as parent) {
-                <li>
-                  <a
-                    [routerLink]="linkTo(parent.slug)"
-                    [attr.aria-current]="parent === category() ? 'page' : null"
-                    class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-                    >{{ 'list.all' | transloco }}</a
-                  >
-                </li>
+            <!-- A real form with a real address: it also works without scripts. -->
+            <form
+              #form
+              id="filters"
+              method="get"
+              [action]="path()"
+              (submit)="filter($event, form); panel.open = false"
+            >
+              @if (words()) {
+                <input type="hidden" name="q" [value]="words()" />
               }
-              @for (choice of choices(); track choice.id) {
-                <li>
-                  <a
-                    [routerLink]="linkTo(choice.slug)"
-                    [attr.aria-current]="choice === category() ? 'page' : null"
-                    class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-                    >{{ choice.name }}</a
-                  >
-                </li>
-              }
-            </ul>
-          </nav>
-
-          <form (submit)="filterByPrice($event, lowest.value(), highest.value())">
-            <h2 class="pb-3 text-lg">
-              {{ 'list.price' | transloco: { currency: formats.currency() } }}
-            </h2>
-            <div class="flex gap-3">
-              <app-text-field
-                #lowest
-                name="from"
-                inputMode="decimal"
-                direction="ltr"
-                [label]="'list.priceFrom' | transloco"
-                [value]="from() ?? ''"
-              />
-              <app-text-field
-                #highest
-                name="to"
-                inputMode="decimal"
-                direction="ltr"
-                [label]="'list.priceTo' | transloco"
-                [value]="to() ?? ''"
-              />
-            </div>
-            <button appButton="secondary" type="submit" class="mt-4 w-full">
-              {{ 'list.apply' | transloco }}
-            </button>
-          </form>
-          @if (isFiltered()) {
-            <button appButton="quiet" type="button" (click)="filter({ from: null, to: null })">
-              {{ 'list.clear' | transloco }}
-            </button>
-          }
-        </div>
+              <h2 class="pb-3 text-lg">
+                {{ 'list.price' | transloco: { currency: formats.currency() } }}
+              </h2>
+              <div class="flex gap-3">
+                <app-field [label]="'list.priceFrom' | transloco">
+                  <input
+                    name="from"
+                    inputmode="decimal"
+                    dir="ltr"
+                    [value]="from() ?? ''"
+                    class="control"
+                  />
+                </app-field>
+                <app-field [label]="'list.priceTo' | transloco">
+                  <input
+                    name="to"
+                    inputmode="decimal"
+                    dir="ltr"
+                    [value]="to() ?? ''"
+                    class="control"
+                  />
+                </app-field>
+              </div>
+              <app-field [label]="'list.seller' | transloco" class="mt-6">
+                <select name="seller" class="control">
+                  <option value="">{{ 'list.everySeller' | transloco }}</option>
+                  @for (shop of shops.value()?.items; track shop.slug) {
+                    <option [value]="shop.slug" [selected]="shop.slug === seller()">
+                      {{ shop.name }} ({{ shop.products }})
+                    </option>
+                  }
+                </select>
+              </app-field>
+              <label class="mt-4 flex min-h-11 items-center gap-3">
+                <input
+                  type="checkbox"
+                  name="inStock"
+                  value="true"
+                  [checked]="isInStock()"
+                  class="size-5 accent-action"
+                />
+                {{ 'list.inStock' | transloco }}
+              </label>
+              <button appButton="secondary" type="submit" class="mt-4 w-full">
+                {{ 'list.apply' | transloco }}
+              </button>
+            </form>
+            @if (isFiltered()) {
+              <a
+                appButton="quiet"
+                [routerLink]="[]"
+                [queryParams]="{ from: null, to: null, seller: null, inStock: null, page: null }"
+                queryParamsHandling="merge"
+              >
+                {{ 'list.clear' | transloco }}
+              </a>
+            }
+          </div>
+        </details>
       </aside>
 
-      <section [attr.aria-label]="heading()" [attr.aria-busy]="list.isLoading()">
+      <section
+        [attr.aria-label]="heading()"
+        [attr.aria-busy]="list.isLoading()"
+        class="transition-opacity aria-busy:opacity-60"
+      >
         @if (list.error()) {
           <app-state-message
             [heading]="'error.title' | transloco"
@@ -100,20 +131,40 @@
           </app-state-message>
         } @else {
           <div class="flex flex-wrap items-end justify-between gap-4 pb-7">
-            <p role="status" class="py-2.5 text-quiet">
-              @if (list.value(); as found) {
-                {{ 'list.count' | transloco: { count: found.total } }}
-              }
-            </p>
-            <app-select-field
-              [label]="'list.sort' | transloco"
-              [choices]="sorts()"
-              [value]="order()"
-              (valueChange)="filter({ sort: $event })"
-              class="w-56"
-            />
+            <h2 class="py-2.5 font-sans text-base font-normal [word-spacing:normal] text-quiet">
+              <output>
+                @if (list.value(); as found) {
+                  {{
+                    (found.isTotalCapped ? 'list.countCapped' : 'list.count')
+                      | transloco: { count: found.total }
+                  }}
+                }
+              </output>
+            </h2>
+            <app-field [label]="'list.sort' | transloco" class="w-56">
+              <select name="sort" form="filters" (change)="form.requestSubmit()" class="control">
+                @for (choice of sorts(); track choice.value) {
+                  <option [value]="choice.value" [selected]="choice.value === order()">
+                    {{ choice.text }}
+                  </option>
+                }
+              </select>
+            </app-field>
           </div>
-          @if (list.value()?.items?.length === 0) {
+          @if (isBeyond()) {
+            <app-state-message
+              [heading]="'list.beyond' | transloco"
+              [text]="'list.beyondText' | transloco"
+            >
+              <a
+                appButton
+                [routerLink]="[]"
+                [queryParams]="{ page: null }"
+                queryParamsHandling="merge"
+                >{{ 'list.firstPage' | transloco }}</a
+              >
+            </app-state-message>
+          } @else if (list.value()?.items?.length === 0) {
             <app-state-message
               [heading]="'list.empty' | transloco"
               [text]="'list.emptyText' | transloco"

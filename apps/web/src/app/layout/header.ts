@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { CartStore } from '../core/cart';
 import { Categories } from '../core/categories';
 import { Language } from '../core/i18n/language';
 import { ProblemTexts } from '../core/i18n/problem-texts';
@@ -11,13 +12,15 @@ import { Icon } from '../ui/icon';
 import { Menu } from '../ui/menu';
 import { Toasts } from '../ui/toast';
 import { LanguageLinks } from './language-links';
+import { SearchBox } from './search-box';
 
 @Component({
   selector: 'app-header',
-  imports: [Icon, LanguageLinks, Menu, RouterLink, RouterLinkActive, TranslocoPipe],
+  imports: [Icon, LanguageLinks, Menu, RouterLink, RouterLinkActive, SearchBox, TranslocoPipe],
   templateUrl: './header.html',
 })
 export class Header {
+  protected readonly cart = inject(CartStore);
   protected readonly session = inject(Session);
   protected readonly config = inject(StoreConfigStore);
   protected readonly language = inject(Language);
@@ -27,19 +30,10 @@ export class Header {
   private readonly texts = inject(TranslocoService);
   private readonly problems = inject(ProblemTexts);
 
-  protected async search(event: Event, q: string): Promise<void> {
-    event.preventDefault();
-    const words = q.trim();
-    await this.router.navigate([...this.language.home(), 'products'], {
-      queryParams: words === '' ? {} : { q: words },
-    });
-  }
-
   protected async signOut(): Promise<void> {
     try {
-      await this.session.signOut();
+      await this.session.end('/auth/logout', () => this.router.navigate(this.language.home()));
       this.toasts.show('success', this.texts.translate('header.signedOut'));
-      await this.router.navigate(this.language.home());
     } catch (error) {
       this.toasts.show('danger', this.problems.of(problemOf(error)));
     }

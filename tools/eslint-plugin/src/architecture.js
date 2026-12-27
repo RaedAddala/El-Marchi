@@ -2,17 +2,20 @@
 import path from 'node:path';
 
 /**
- * API modules and the modules each may import. A module is always imported
- * through its index file. Arrows point one way so the graph has no cycles;
+ * API modules and the modules each may import. A module is imported through
+ * its index file; only a schema may name the tables of another module's schema
+ * directly, because the whole index would make the two files import each other. Arrows point one way so the graph has no cycles;
  * a module that is not listed here may not take part in any cross-module import.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 const API_MODULE_DEPENDENCIES = {
   identity: [],
+  store: ['identity'],
   catalog: ['identity'],
-  cart: ['catalog'],
+  cart: ['catalog', 'identity'],
   orders: ['cart', 'catalog', 'identity'],
   payments: ['orders'],
+  privacy: ['cart', 'identity'],
 };
 
 /**
@@ -31,6 +34,7 @@ const API_SOURCE = '/apps/api/src/';
 const WEB_SOURCE = '/apps/web/src/app/';
 const MODULE_ENTRY = /^(?:index(?:\.[jt]s)?)?$/;
 const CONTROLLER_FILE = /\.controller\.ts$/;
+const SCHEMA_FILE = /^\w[\w-]*\.schema\.[jt]s$/;
 const DATA_ACCESS_FILE = /\.(?:queries|schema)(?:\.[jt]s)?$/;
 const DATA_ACCESS_PACKAGE = /^(?:(?:node:)?fs(?:\/.*)?|drizzle-orm(?:\/.*)?|pg)$/;
 
@@ -90,7 +94,9 @@ function checkApi(from, to) {
       return { messageId: 'moduleDependency', data: { from: from.name, to: to.name } };
     }
   }
-  if (!MODULE_ENTRY.test(to.inner)) {
+  const isSchemaPair =
+    from.layer === 'module' && SCHEMA_FILE.test(from.inner) && SCHEMA_FILE.test(to.inner);
+  if (!MODULE_ENTRY.test(to.inner) && !isSchemaPair) {
     return { messageId: 'moduleInternals', data: { to: to.name } };
   }
   return undefined;
@@ -139,7 +145,7 @@ export const architecture = {
       moduleDependency:
         'Module "{{from}}" may not import module "{{to}}". The allowed directions are listed in tools/eslint-plugin/src/architecture.js.',
       moduleInternals:
-        'Import module "{{to}}" through its index.ts only; its other files are private to it.',
+        'Import module "{{to}}" through its index.ts only; its other files are private to it. A *.schema.ts may import its *.schema.ts.',
       apiRoot:
         'The files at the top of src/ put the application together. Nothing below them may import them.',
       controllerDataAccess:

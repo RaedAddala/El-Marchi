@@ -1,4 +1,4 @@
-<h1 class="page py-6 text-[2.125rem]">Components</h1>
+<h1 class="page py-6 text-section">Components</h1>
 <div class="grid lg:grid-cols-2">
   @for (setting of settings; track $index) {
     <section
@@ -8,7 +8,7 @@
       [attr.aria-label]="setting.theme + ' ' + setting.dir"
       class="flex flex-col gap-7 bg-ground p-8 text-ink"
     >
-      <h2 class="text-[2.125rem]">{{ setting.words }}</h2>
+      <h2 class="text-section">{{ setting.words }}</h2>
       <app-breadcrumb [label]="'Breadcrumb ' + $index" [crumbs]="crumbs" />
       <div class="flex flex-wrap gap-3">
         <button appButton type="button">{{ setting.words }}</button>
@@ -26,17 +26,20 @@
         <app-icon name="filter" />
         <app-price [value]="price" [locale]="setting.lang + '-TN'" />
       </div>
-      <app-text-field [label]="setting.words" [hint]="setting.words" />
-      <app-text-field [label]="setting.words" [errors]="wrong" [touched]="true" />
-      <app-select-field [label]="setting.words" [choices]="choices" value="one" />
+      <app-field [label]="setting.words">
+        <input value="118" class="control" />
+      </app-field>
+      <app-field [label]="setting.words">
+        <select class="control">
+          <option>{{ setting.words }}</option>
+        </select>
+      </app-field>
       <app-switch [label]="setting.words" [checked]="true" />
       <app-switch [label]="setting.words" />
-      <app-radio-group [label]="setting.words" [choices]="choices" value="one" />
-      <app-quantity [max]="3" [label]="setting.words" fewerLabel="Fewer" moreLabel="More" />
       <app-notice>{{ setting.words }}</app-notice>
       <app-notice kind="success">{{ setting.words }}</app-notice>
       <app-notice kind="danger">{{ setting.words }}</app-notice>
-      <app-table [label]="'Table ' + $index">
+      <div class="overflow-x-auto">
         <table>
           <thead>
             <tr>
@@ -51,7 +54,7 @@
             </tr>
           </tbody>
         </table>
-      </app-table>
+      </div>
       <app-pagination [page]="4" [pageSize]="10" [total]="90" [text]="pagesOf($index)" />
       <app-skeleton class="h-10" />
       <app-menu icon="person" [label]="setting.words">
@@ -62,6 +65,8 @@
         [name]="setting.words"
         label="Pictures"
         [pictureLabel]="pictureLabel"
+        [enlargeLabel]="enlargeLabel"
+        closeLabel="Close"
         class="w-60"
       />
       <app-state-message [heading]="setting.words" [text]="setting.words" />

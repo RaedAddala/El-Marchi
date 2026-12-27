@@ -1,6 +1,11 @@
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
+import { FailedJobsController } from './failed-jobs.controller.js';
+import { FailedJobsService } from './failed-jobs.service.js';
 import { Jobs } from './jobs.service.js';
 
-@Global()
-@Module({ providers: [Jobs], exports: [Jobs] })
+@Module({
+  controllers: [FailedJobsController],
+  providers: [FailedJobsService, Jobs],
+  exports: [Jobs],
+})
 export class JobsModule {}

@@ -1,3 +1,4 @@
+import { failedJobSchema, pageSchema } from '@el-marchi/contracts';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as z from 'zod';
@@ -5,7 +6,7 @@ import { Db } from '../src/platform/db/db.js';
 import { defineJob } from '../src/platform/jobs/job.js';
 import { DEAD_LETTERS, Jobs } from '../src/platform/jobs/jobs.service.js';
 import { startTestApp, type TestApp } from './support/app.js';
-import { addPerson, type Person } from './support/people.js';
+import { addPerson, signedIn, type Person } from './support/people.js';
 import { createTestDatabase, runSql } from './support/postgres.js';
 
 const cleanup = defineJob('identity_cleanup', z.object({}));
@@ -198,6 +199,25 @@ describe('a mail the server does not take', () => {
       .poll(async () => (await jobsOf(api, DEAD_LETTERS)).length, { timeout: 25_000 })
       .toBe(1);
     expect((await mailOf(person))?.state).toBe('failed');
+
+    const admin = await signedIn(api, await addPerson(api, 'admin'));
+    const failed = async () => {
+      const response = await admin.get('/api/v1/jobs/failed').expect(200);
+      return pageSchema(failedJobSchema).parse(response.body);
+    };
+    const { items, total } = await failed();
+    expect(total).toBe(1);
+    expect(items[0]).toMatchObject({ job: 'identity_mail', tries: 8 });
+    expect(items[0]?.reason).toContain('(451)');
+    expect(JSON.stringify(items)).not.toContain('@');
+
+    isAccepting = true;
+    const retried = await admin.post('/api/v1/jobs/failed/retry').send({}).expect(200);
+    expect(retried.body).toEqual({ retried: 1 });
+    await expect.poll(() => taken.some((mail) => mail.includes(person.email))).toBe(true);
+    expect((await failed()).total).toBe(0);
+    await admin.delete(`/api/v1/jobs/failed/${String(items[0]?.id)}`).expect(404);
+    isAccepting = false;
   });
 });
 
@@ -225,7 +245,7 @@ describe('an application that starts before its database', () => {
     url.port = String(port);
     const api = await startTestApp({ database, env: { DATABASE_URL: url.toString() } });
     try {
-      await api.http.get('/api/v1/health').expect(503);
+      await api.http.get('/api/v1/health/ready').expect(503);
 
       await listen(port);
 

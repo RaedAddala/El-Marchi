@@ -5,6 +5,7 @@ import { Badge } from '../../ui/badge';
 import { Breadcrumb } from '../../ui/breadcrumb';
 import { Button } from '../../ui/button';
 import { Dialog } from '../../ui/dialog';
+import { Field } from '../../ui/field';
 import { Gallery } from '../../ui/gallery';
 import { Icon } from '../../ui/icon';
 import { Link } from '../../ui/link';
@@ -12,14 +13,9 @@ import { Menu } from '../../ui/menu';
 import { Notice } from '../../ui/notice';
 import { Pagination, type PaginationText } from '../../ui/pagination';
 import { Price } from '../../ui/price';
-import { Quantity } from '../../ui/quantity';
-import { RadioGroup } from '../../ui/radio-group';
-import { SelectField } from '../../ui/select-field';
 import { Skeleton } from '../../ui/skeleton';
 import { StateMessage } from '../../ui/state-message';
 import { Switch } from '../../ui/switch';
-import { Table } from '../../ui/table';
-import { TextField } from '../../ui/text-field';
 import { Toasts } from '../../ui/toast';
 
 /** In development only, at `/en/gallery`. */
@@ -30,6 +26,7 @@ import { Toasts } from '../../ui/toast';
     Breadcrumb,
     Button,
     Dialog,
+    Field,
     Gallery,
     Icon,
     Link,
@@ -37,14 +34,9 @@ import { Toasts } from '../../ui/toast';
     Notice,
     Pagination,
     Price,
-    Quantity,
-    RadioGroup,
-    SelectField,
     Skeleton,
     StateMessage,
     Switch,
-    Table,
-    TextField,
   ],
   templateUrl: './gallery-page.html',
 })
@@ -57,13 +49,8 @@ export class GalleryPage {
     { theme: 'light', dir: 'rtl', lang: 'ar', words: 'فانوس نحاسي' },
     { theme: 'dark', dir: 'rtl', lang: 'ar', words: 'فانوس نحاسي' },
   ] as const;
-  protected readonly choices = [
-    { value: 'one', text: '1' },
-    { value: 'two', text: '2' },
-  ];
   protected readonly crumbs = [{ text: 'A', link: ['.'] }, { text: 'B' }];
   protected readonly price = { amount: 118_000, currency: 'TND' };
-  protected readonly wrong = [{ kind: 'required' }];
   protected readonly pagesOf = (index: number): PaginationText => ({
     label: `Pages ${index}`,
     previous: 'Previous',
@@ -78,4 +65,5 @@ export class GalleryPage {
     (this.products.value()?.items ?? []).flatMap(({ image }) => image ?? []),
   );
   protected readonly pictureLabel = (number: number): string => `Picture ${number}`;
+  protected readonly enlargeLabel = (number: number): string => `Enlarge picture ${number}`;
 }

@@ -24,7 +24,7 @@ export class CategoriesController {
 
   @Get()
   @Public()
-  @PublicCache({ maxAge: 60 })
+  @PublicCache({ maxAge: 60, staleFor: 300 })
   @Returns(categoryTreeSchema)
   tree(@RequestLocale() locale: string): Promise<CategoryTree> {
     return this.categories.tree(locale);

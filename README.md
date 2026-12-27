@@ -34,21 +34,21 @@ pnpm dev
 
 ## Commands
 
-| Command                      | What it does                                                                                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                   | Database, migrations, API and web app together, reloading on change                                                                                              |
-| `pnpm check`                 | What CI checks on every push, except the browser tests: format, lint, typecheck, tests, build, migrations up to date                                             |
-| `pnpm e2e`                   | End-to-end tests in a browser. Starts the database, the API and the web app itself, so stop `pnpm dev` first. `E2E_MAIL=off pnpm e2e` tests a store without mail |
-| `pnpm format`                | Format every file with Prettier                                                                                                                                  |
-| `pnpm db:up`                 | Start the database and wait until it is healthy                                                                                                                  |
-| `pnpm db:admin`              | Create the first administrator (see "Accounts")                                                                                                                  |
-| `pnpm db:down`               | Stop the database, keeping its data                                                                                                                              |
-| `pnpm db:reset`              | Delete the database's data and start it empty                                                                                                                    |
-| `pnpm db:migrate`            | Apply the migrations the database has not run yet                                                                                                                |
-| `pnpm db:generate --name=x`  | Write a migration for what changed in the `*.schema.ts` files                                                                                                    |
-| `pnpm db:check`              | Fail if the schema files changed without a migration                                                                                                             |
-| `pnpm db:studio`             | Browse the database with Drizzle Studio                                                                                                                          |
-| `pnpm nx <target> <project>` | One task for one project, for example `pnpm nx test api`                                                                                                         |
+| Command                      | What it does                                                                                                                                                                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                   | Database, migrations, API and web app together, reloading on change                                                                                                                                                                                                                 |
+| `pnpm check`                 | What CI checks on every push, except the browser tests: format, lint, typecheck, tests, build, migrations up to date                                                                                                                                                                |
+| `pnpm e2e`                   | End-to-end tests in a browser. Starts the database, the API and the web app itself, so stop `pnpm dev` first. `E2E_MAIL=off` tests a store without mail, `E2E_FIREFOX=on` also uses Firefox (after `pnpm exec playwright install firefox`). Ends with tests of the production build |
+| `pnpm format`                | Format every file with Prettier                                                                                                                                                                                                                                                     |
+| `pnpm db:up`                 | Start the database and wait until it is healthy                                                                                                                                                                                                                                     |
+| `pnpm db:admin`              | Create the first administrator (see "Accounts")                                                                                                                                                                                                                                     |
+| `pnpm db:down`               | Stop the database, keeping its data                                                                                                                                                                                                                                                 |
+| `pnpm db:reset`              | Delete the database's data and start it empty                                                                                                                                                                                                                                       |
+| `pnpm db:migrate`            | Apply the migrations the database has not run yet                                                                                                                                                                                                                                   |
+| `pnpm db:generate --name=x`  | Write a migration for what changed in the `*.schema.ts` files                                                                                                                                                                                                                       |
+| `pnpm db:check`              | Fail if the schema files changed without a migration                                                                                                                                                                                                                                |
+| `pnpm db:studio`             | Browse the database with Drizzle Studio                                                                                                                                                                                                                                             |
+| `pnpm nx <target> <project>` | One task for one project, for example `pnpm nx test api`                                                                                                                                                                                                                            |
 
 Tasks run through [Nx](https://nx.dev), which builds what a task depends on first and caches results.
 
@@ -67,6 +67,8 @@ Each API module keeps its tables in a `*.schema.ts` file next to its code. After
 Anyone can sign up as a customer; the other roles (`seller`, `manager`, `admin`) are given by an administrator. To create the first one, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`, run `pnpm db:admin` (in a deployment, `node dist/create-admin.js`), and empty the password again.
 
 `PUBLIC_ORIGIN` is the address people open the store on. The API accepts a request that changes something only from there: the browser has to say so, the request has to carry the header `X-CSRF-Protection: 1`, and its body has to be JSON. Every route of the API says in the code who may call it; one that does not is refused to everybody, and `pnpm check` fails.
+
+People can take a copy of everything the store knows of them, and delete their account, on their profile page. The last administrator and the owner of a shop cannot be deleted before somebody else has taken over.
 
 ## Mail
 
@@ -113,13 +115,15 @@ Uploaded files are kept in one of two places, chosen by `STORAGE_DRIVER`:
 
 Either way a file is written once and never changed, so every copy may be cached for a year.
 
-An uploaded image must be a JPEG, PNG, WebP or AVIF of at most 8 MB and 50 million pixels; the type is read from the file's content, never from its name. What is stored is never the upload itself: the picture is decoded and written again as WebP at up to three widths (160, 480 and 1200 pixels, never enlarged), which also leaves out the metadata a camera adds, such as where the photograph was taken. The limits are in [`libs/contracts/src/common/media.ts`](libs/contracts/src/common/media.ts).
+Every Monday, files that no database row knows of are deleted once they are a day old. So a folder or bucket belongs to one database: never point a second one, such as a copy for testing, at the same place.
+
+An uploaded image must be a JPEG, PNG, WebP or AVIF of at most 8 MB and 50 million pixels; the type is read from the file's content, never from its name. What is stored is never the upload itself: the picture is decoded and written again as WebP at up to three widths (160, 480 and 1200 pixels, never enlarged), which also leaves out the metadata a camera adds, such as where the photograph was taken. A moment later a job adds each file as AVIF, about a third of the size; browsers take it as soon as it is there. The limits are in [`libs/contracts/src/common/media.ts`](libs/contracts/src/common/media.ts).
 
 The tests run on the local driver. To run them on the S3 driver as well, give them a bucket through variables of their own, so that a test run never writes to the bucket in `.env`: `TEST_S3_BUCKET`, `TEST_S3_ACCESS_KEY_ID`, `TEST_S3_SECRET_ACCESS_KEY`, and `TEST_S3_REGION` and `TEST_S3_ENDPOINT` where the service needs them. Without them those tests are reported as skipped.
 
 ## How the API is written
 
-Every route declares the contracts it takes and answers with: Zod schemas from `libs/contracts`, which the web app uses too. They are checked while the API runs, and the compiler checks each handler against them. A field a contract does not list is never sent.
+Every route declares the contracts it takes and answers with: Zod schemas from `libs/contracts`, which the web app uses too; they are written with `zod/mini`, which keeps the web app small. They are checked while the API runs, and the compiler checks each handler against them. A field a contract does not list is never sent.
 
 A resource declares its routes with `resource()` ([`apps/api/src/platform/http/resource.ts`](apps/api/src/platform/http/resource.ts)), one decorator for each kind of route: `List`, `Create`, `Read`, `Update`, `Delete` and `Action`. A route that is none of these is written from the same parts. Within a version (`/api/v1`) the API only grows; a change that would break a client ships as a new version of that route.
 

@@ -13,7 +13,7 @@ import { LanguageLinks } from './language-links';
     <footer class="mt-20 bg-band-deep text-on-band">
       <div class="page flex flex-wrap justify-between gap-x-16 gap-y-10 py-12">
         <div>
-          <p class="font-display text-[1.75rem] font-semibold">{{ config.value().name }}</p>
+          <p class="font-display text-part font-semibold">{{ config.value().name }}</p>
           <p class="pt-2 text-on-band-quiet">{{ 'footer.tagline' | transloco }}</p>
         </div>
         <nav [attr.aria-labelledby]="'footer-shop'">

@@ -1,38 +1,10 @@
 <header class="border-b border-line">
   <div class="page flex flex-wrap items-center gap-x-3 gap-y-2 pt-3 sm:gap-x-6 pb-1">
-    <a
-      [routerLink]="language.home()"
-      class="font-display text-[1.75rem] font-semibold text-action"
-      >{{ config.value().name }}</a
-    >
+    <a [routerLink]="language.home()" class="font-display text-part font-semibold text-action">{{
+      config.value().name
+    }}</a>
 
-    <!-- A real form with a real address: it also works before the scripts are there. -->
-    <form
-      role="search"
-      method="get"
-      [action]="'/' + language.code() + '/products'"
-      (submit)="search($event, q.value)"
-      class="order-last flex h-12 basis-full overflow-hidden rounded-control border-[1.5px] border-action bg-surface focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-action md:order-none md:basis-80 md:grow"
-    >
-      <label for="search" class="sr-only">{{ 'header.search' | transloco }}</label>
-      <input
-        #q
-        id="search"
-        type="search"
-        name="q"
-        maxlength="100"
-        autocomplete="off"
-        [placeholder]="'header.search' | transloco"
-        class="min-w-0 grow bg-transparent px-4 outline-none"
-      />
-      <button
-        type="submit"
-        [attr.aria-label]="'header.submitSearch' | transloco"
-        class="grid w-13 place-items-center bg-action text-on-action hover:bg-action-strong"
-      >
-        <app-icon name="search" />
-      </button>
-    </form>
+    <app-search-box class="order-last min-w-0 basis-full md:order-none md:basis-80 md:grow" />
 
     <div class="ms-auto flex items-center md:ms-0">
       <app-menu icon="globe" [label]="language.current().name">
@@ -63,6 +35,21 @@
           <span class="max-[26rem]:sr-only">{{ 'header.signIn' | transloco }}</span>
         </a>
       }
+
+      <a
+        [routerLink]="language.home().concat('cart')"
+        class="relative grid size-11 shrink-0 place-items-center rounded-control hover:bg-tint"
+      >
+        <app-icon name="cart" />
+        <span class="sr-only">{{ 'cart.link' | transloco: { count: cart.count() } }}</span>
+        @if (cart.count() > 0) {
+          <span
+            aria-hidden="true"
+            class="absolute inset-e-0 top-0 min-w-5 rounded-full bg-action px-1 text-center text-xs leading-5 font-semibold text-on-action tabular-nums"
+            >{{ cart.count() > 99 ? '99+' : cart.count() }}</span
+          >
+        }
+      </a>
     </div>
   </div>
 
@@ -72,9 +59,9 @@
         <li>
           <a
             [routerLink]="language.home().concat('categories', department.slug)"
-            routerLinkActive="border-action!"
+            routerLinkActive
             ariaCurrentWhenActive="page"
-            class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action"
+            class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action aria-[current=page]:border-action"
             >{{ department.name }}</a
           >
         </li>

@@ -1,11 +1,8 @@
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { codeIn, linkIn, mailTo } from './support/mailbox.js';
-import { expect, open, test } from './support/test.js';
+import { expect, open, test, SEEDED_PASSWORD } from './support/test.js';
 import { type Locale, TEXTS } from './support/texts.js';
-
-// eslint-disable-next-line sonarjs/no-hardcoded-passwords -- the seed prints it, and refuses to run in production
-const SEEDED_PASSWORD = 'souk-of-many-lamps';
 
 const newAddress = (): string => `e2e-${randomUUID()}@example.com`;
 
@@ -41,7 +38,8 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       await page.getByLabel(texts.fields.name).fill('Amina Ben Salah');
       await page.getByLabel(texts.fields.email).fill(email);
       await page.getByLabel(texts.fields.password, { exact: true }).fill('short');
-      await main.getByRole('button', { name: texts.register.submit }).click();
+      // By Enter: the message that appears moves the button from under a click.
+      await page.getByLabel(texts.fields.email).press('Enter');
       await expect(page.getByLabel(texts.fields.password, { exact: true })).toBeFocused();
       await page.getByLabel(texts.fields.password, { exact: true }).fill('correct-horse-lantern');
       await main.getByRole('button', { name: texts.register.submit }).click();
@@ -49,7 +47,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
     });
 
     await test.step('confirm the address', async () => {
-      await page.goto(linkIn(await mailTo(request, email)));
+      await open(page, linkIn(await mailTo(request, email)));
       await expect(page).toHaveURL(`/${locale}/confirm-email`);
       await expect(page.getByText(texts.confirm.done)).toBeVisible();
     });
@@ -80,6 +78,8 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       const response = await page.request.get(`/${locale}`);
       expect(await response.text()).toContain('Amina Trabelsi');
       expect(response.headers()['cache-control']).toBe('private, no-store');
+      const activity = await (await page.request.get(`/${locale}/account/activity`)).text();
+      expect(activity).toContain(texts.activity.events.sign_in_failed);
     });
 
     await test.step('see what happened', async () => {
@@ -95,6 +95,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       await expect(
         page.getByRole('banner').getByRole('link', { name: texts.header.signIn }),
       ).toBeVisible();
+      await expect(page).toHaveURL(`/${locale}`);
       await page.goto(`/${locale}/account`);
       await expect(page).toHaveURL(/sign-in/);
     });
@@ -119,6 +120,20 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       await page.getByLabel(texts.fields.newPassword).fill('a-third-horse-lantern');
       await main.getByRole('button', { name: texts.reset.submit }).click();
       await expect(page.getByRole('heading', { name: texts.confirm.badLink })).toBeVisible();
+    });
+
+    await test.step('take the data and leave', async () => {
+      await open(page, `/${locale}/account`);
+      const download = page.waitForEvent('download');
+      await page.getByRole('link', { name: texts.privacy.download }).click();
+      expect((await download).suggestedFilename()).toBe('el-marchi.json');
+
+      await page.getByRole('button', { name: texts.privacy.delete }).click();
+      await page.getByRole('button', { name: texts.privacy.deleteForGood }).click();
+      await expect(page).toHaveURL(`/${locale}`);
+      await expect(page.getByText(texts.privacy.deleted)).toBeVisible();
+      await signIn(page, locale, email, 'another-horse-lantern');
+      await expect(page.getByRole('alert')).toHaveText(texts.problems.invalid_credentials);
     });
   });
 }
@@ -216,15 +231,17 @@ test('signing in with a code sent by mail', async ({
     const mails = await request.get('http://localhost:8025/api/v1/search', {
       params: { query: `to:"${email}"` },
     });
-    const { messages } = (await mails.json()) as { messages: unknown[] };
+    const { messages_count: before } = (await mails.json()) as { messages_count: number };
     await page.context().clearCookies();
     await signIn(page, 'en', email);
     await page.getByLabel(texts.fields.code).fill('000000');
     await page.getByRole('main').getByRole('button', { name: texts.signIn.submit }).click();
     await expect(page.getByRole('alert')).toHaveText(texts.problems.invalid_code);
+    await page.getByRole('button', { name: texts.signIn.resend }).click();
+    await expect(page.getByText(/^Try again in \d+ seconds\.$/)).toBeVisible();
     await page
       .getByLabel(texts.fields.code)
-      .fill(codeIn(await mailTo(request, email, messages.length + 1)));
+      .fill(codeIn(await mailTo(request, email, before + 1)).replace(/^.../, '$& '));
     await page.getByRole('main').getByRole('button', { name: texts.signIn.submit }).click();
     await expect(page).toHaveURL('/en');
 
@@ -285,4 +302,25 @@ test('a store without mail says so', async ({ page, hasMail }) => {
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(page.getByText(texts.security.noMail)).toBeVisible();
   await expect(page.getByLabel(texts.security.newEmail)).toHaveCount(0);
+});
+
+test('a password can be read while it is typed', async ({ page }) => {
+  const { fields } = TEXTS.en;
+  await open(page, '/en/sign-in');
+  const password = page.getByLabel(fields.password, { exact: true });
+  await password.fill('correct-horse-lantern');
+  await page.getByRole('button', { name: fields.showPassword }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toHaveValue('correct-horse-lantern');
+  await page.getByRole('button', { name: fields.hidePassword }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+});
+
+test('after a session has ended, signing in leads back to the page', async ({ page }) => {
+  await signIn(page, 'en', 'customer2@seed.example');
+  await expect(page).toHaveURL('/en');
+  await open(page, '/en/account/devices');
+  await page.context().clearCookies();
+  await page.getByRole('link', { name: TEXTS.en.account.activity }).click();
+  await expect(page).toHaveURL('/en/sign-in?returnTo=%2Fen%2Faccount%2Factivity');
 });

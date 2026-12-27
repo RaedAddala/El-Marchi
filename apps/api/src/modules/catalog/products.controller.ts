@@ -4,12 +4,14 @@ import {
   listProductsQuerySchema,
   managedProductSchema,
   orderImagesSchema,
+  pageQuerySchema,
   pageSchema,
   productDetailSchema,
   productImageSchema,
   productSchema,
   productSummarySchema,
   relatedProductsSchema,
+  slugSchema,
   updateProductSchema,
   type CreateProduct,
   type ListManagedProductsQuery,
@@ -17,6 +19,7 @@ import {
   type ManagedProduct,
   type OrderImages,
   type Page,
+  type PageQuery,
   type Product,
   type ProductDetail,
   type ProductImage,
@@ -25,6 +28,7 @@ import {
   type UpdateProduct,
 } from '@el-marchi/contracts';
 import { Controller, Get, Post } from '@nestjs/common';
+import * as z from 'zod/mini';
 import { Public, Require } from '../../platform/auth/access.js';
 import { CurrentUser } from '../../platform/auth/current-user.js';
 import { PublicCache } from '../../platform/http/caching.js';
@@ -39,7 +43,8 @@ import { ProductsService } from './products.service.js';
 const products = resource({ path: 'products', schema: productSchema });
 
 /** Short, because a price or the last one in stock may change at any time. */
-const FOR_SHOPPERS = { maxAge: 30 };
+const OF_ONE = { maxAge: 30 };
+const OF_MANY = { maxAge: 30, staleFor: 300 };
 
 @Controller(products.path)
 export class ProductsController {
@@ -53,14 +58,14 @@ export class ProductsController {
     item: productSummarySchema,
   })
   @Public()
-  @PublicCache(FOR_SHOPPERS)
+  @PublicCache(OF_MANY)
   list(query: ListProductsQuery, @RequestLocale() locale: string): Promise<Page<ProductSummary>> {
     return this.products.list(query, locale);
   }
 
   @Get('by-slug/:slug')
   @Public()
-  @PublicCache(FOR_SHOPPERS)
+  @PublicCache(OF_ONE)
   @Returns(productDetailSchema)
   readBySlug(@SlugParam() slug: string, @RequestLocale() locale: string): Promise<ProductDetail> {
     return this.products.readBySlug(slug, locale);
@@ -68,10 +73,21 @@ export class ProductsController {
 
   @Get(':id/related')
   @Public()
-  @PublicCache(FOR_SHOPPERS)
+  @PublicCache(OF_MANY)
   @Returns(relatedProductsSchema)
   related(@IdParam() id: string, @RequestLocale() locale: string): Promise<RelatedProducts> {
     return this.products.related(id, locale);
+  }
+
+  /** For the site map. */
+  @Get('slugs')
+  @Public()
+  @PublicCache({ maxAge: 3600 })
+  @Returns(pageSchema(slugSchema))
+  slugs(
+    @ValidQuery(z.pick(pageQuerySchema, { page: true })) { page }: Pick<PageQuery, 'page'>,
+  ): Promise<Page<string>> {
+    return this.products.slugs(page);
   }
 
   @Get('managed')

@@ -70,15 +70,17 @@ jobs:
         run: pnpm db:up && pnpm db:migrate
       - name: Example data
         run: pnpm seed --count=60
+      - name: Firefox
+        run: pnpm --filter @el-marchi/web-e2e exec playwright install --with-deps firefox
       # Installs Chromium and its system packages first, then starts the API and the web app itself.
       - name: End-to-end tests (affected)
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=e2e
+        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=e2e,e2e-production --parallel=1
       - name: End-to-end tests (all)
         if: github.event_name != 'pull_request'
-        run: pnpm nx run-many --targets=e2e
+        run: pnpm nx run-many --targets=e2e,e2e-production --parallel=1
       - name: End-to-end tests of a store without mail
         env:
           E2E_MAIL: 'off'

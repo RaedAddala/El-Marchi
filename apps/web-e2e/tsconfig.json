@@ -7,7 +7,7 @@
     "lib": ["ES2024", "DOM"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "playwright.config.ts"],
+  "include": ["src/**/*.ts", "production/**/*.ts", "playwright*.config.ts"],
   "references": [
     {
       "path": "../../libs/i18n"

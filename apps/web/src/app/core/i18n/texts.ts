@@ -1,4 +1,10 @@
-import { type EnvironmentProviders, Injectable, isDevMode, type Provider } from '@angular/core';
+import {
+  type EnvironmentProviders,
+  Injectable,
+  Service,
+  isDevMode,
+  type Provider,
+} from '@angular/core';
 import { LOCALES } from '@el-marchi/i18n';
 import {
   provideTransloco,
@@ -10,7 +16,7 @@ import {
 } from '@jsverse/transloco';
 import { IntlMessageFormat } from 'intl-messageformat';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 class CatalogueLoader implements TranslocoLoader {
   async getTranslation(code: string): Promise<Translation> {
     const file = (await import(`../../../../../../libs/i18n/messages/web/${code}.json`)) as {

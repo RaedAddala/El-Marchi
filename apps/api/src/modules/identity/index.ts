@@ -1,4 +1,6 @@
 export { IdentityModule } from './identity.module.js';
-export { userId } from './identity.schema.js';
-export { SessionsService } from './sessions.service.js';
-export { UsersService } from './users.service.js';
+export { AccountService } from './users/account.service.js';
+export { AuthEventsService } from './events/auth-events.service.js';
+export { SessionsService } from './sessions/sessions.service.js';
+export { TwoFactorSetting } from './two-factor/two-factor.setting.js';
+export { UsersService } from './users/users.service.js';

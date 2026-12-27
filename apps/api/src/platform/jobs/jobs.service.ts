@@ -1,7 +1,9 @@
+import type { FailedJob } from '@el-marchi/contracts';
 import { Injectable, type BeforeApplicationShutdown } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
 import { fromDrizzle, PgBoss } from 'pg-boss';
+import * as z from 'zod';
 import { InjectConfig, type Config } from '../config/config.js';
 import { Db } from '../db/db.js';
 import { describeError } from '../http/problem.js';
@@ -22,12 +24,21 @@ const RETRIES = {
   retryDelayMax: 60 * MINUTE,
 } as const;
 
+const KEEP_FAILED = { retentionSeconds: 30 * DAY } as const;
+/** The queue is asked for no more at a time. */
+const MOST_FAILED = 1000;
+
 /** The polling is for what no notice announces: a job whose next try is due. */
 const WORKERS = { batchSize: 1, localConcurrency: 2, notifyPollingIntervalSeconds: 10 } as const;
 
 interface Worker {
   readonly run: (data: unknown) => Promise<void>;
   readonly cron: string | undefined;
+}
+
+function reasonIn(output: object | null): string {
+  const message = output && 'message' in output ? output.message : undefined;
+  return typeof message === 'string' ? message : 'It ran out of time';
 }
 
 @Injectable()
@@ -67,7 +78,7 @@ export class Jobs implements BeforeApplicationShutdown {
   ): void {
     if (this.workers.has(job.name)) throw new Error(`Two handlers for the job "${job.name}".`);
     this.workers.set(job.name, {
-      run: async (data) => work(job.schema.parse(data)),
+      run: async (data) => work(z.parse(job.schema, data)),
       cron: options.cron,
     });
   }
@@ -78,7 +89,7 @@ export class Jobs implements BeforeApplicationShutdown {
     data: Data,
     once?: { readonly key: string; readonly seconds: number },
   ): Promise<void> {
-    await this.boss.send(job.name, job.schema.parse(data), {
+    await this.boss.send(job.name, z.parse(job.schema, data), {
       db: fromDrizzle(this.db.tx, sql),
       ...(once && { singletonKey: once.key, singletonSeconds: once.seconds }),
     });
@@ -105,7 +116,8 @@ export class Jobs implements BeforeApplicationShutdown {
 
   private async open(): Promise<void> {
     await this.boss.start();
-    await this.boss.createQueue(DEAD_LETTERS);
+    await this.boss.createQueue(DEAD_LETTERS, KEEP_FAILED);
+    await this.boss.updateQueue(DEAD_LETTERS, KEEP_FAILED);
     await Promise.all([...this.workers].map(([name, worker]) => this.openQueue(name, worker)));
   }
 
@@ -119,14 +131,40 @@ export class Jobs implements BeforeApplicationShutdown {
       try {
         await run(job.data);
       } catch (error) {
-        this.logger.warn(
-          { job: name, jobId: job.id, attempt: job.retryCount + 1, err: describeError(error) },
-          'A job failed',
-        );
-        throw error;
+        const err = describeError(error);
+        const facts = { job: name, jobId: job.id, attempt: job.retryCount + 1, err };
+        const isLast = job.retryCount >= RETRIES.retryLimit;
+        if (isLast) this.logger.error(facts, 'A job failed for the last time');
+        else this.logger.warn(facts, 'A job failed');
+        // eslint-disable-next-line preserve-caught-error -- what is thrown is stored with the job, and the error itself can hold an address or what was written
+        throw new Error(String(err['message'] ?? err['type']));
       }
     });
     if (cron !== undefined) await this.boss.schedule(name, cron, {}, { tz: 'UTC' });
+  }
+
+  /** The newest first. */
+  async failed(): Promise<FailedJob[]> {
+    const found = await this.boss.findJobs(DEAD_LETTERS, { queued: true, limit: MOST_FAILED });
+    return found
+      .map(({ id, createdOn, sourceName, sourceOutput, sourceRetryCount }) => ({
+        id,
+        job: sourceName ?? 'unknown',
+        reason: reasonIn(sourceOutput),
+        tries: (sourceRetryCount ?? 0) + 1,
+        failedAt: createdOn.toISOString(),
+      }))
+      .reverse();
+  }
+
+  /** Each goes back to where it failed, with all its tries before it. */
+  async retryFailed(ids?: readonly string[]): Promise<number> {
+    return this.boss.redrive(DEAD_LETTERS, ids && { ids: [...ids] });
+  }
+
+  async forgetFailed(id: string): Promise<boolean> {
+    const { affected } = await this.boss.deleteJob(DEAD_LETTERS, id);
+    return affected > 0;
   }
 
   /** Lets the jobs under way finish, while there still is a database to finish them in. */

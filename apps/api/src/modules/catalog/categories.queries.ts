@@ -1,5 +1,7 @@
 import { eq, and, asc, inArray, or, sql } from 'drizzle-orm';
 import type { Changes, Database } from '../../platform/db/database.js';
+import { escaped } from '../../platform/db/listing.js';
+import { media } from '../../platform/storage/media.schema.js';
 import {
   categories,
   categoryTranslations,
@@ -7,6 +9,11 @@ import {
   products,
   sellers,
 } from './catalog.schema.js';
+
+export type PictureRow = Pick<
+  typeof media.$inferSelect,
+  'key' | 'width' | 'height' | 'variants' | 'hasAvif'
+> & { readonly id: string };
 
 export type CategoryRow = typeof categories.$inferSelect;
 
@@ -37,11 +44,15 @@ export async function selectCategoryNodes(tx: Database, languages: Languages) {
       parentId: categories.parentId,
       slug: categories.slug,
       name: nameIn(languages),
-      image: sql<{ id: string; mediaId: string } | null>`(
-        select json_build_object('id', i.id, 'mediaId', i.media_id)
+      picture: sql<PictureRow | null>`(
+        select json_build_object(
+          'id', i.id, 'key', m.key, 'width', m.width, 'height', m.height, 'variants', m.variants,
+          'hasAvif', m.has_avif
+        )
         from ${products} p
         join ${sellers} s on s.id = p.seller_id and s.status = 'active'
         join ${productImages} i on i.product_id = p.id
+        join ${media} m on m.id = i.media_id
         where p.status = 'active'
           and p.category_id in (
             select c.id from ${categories} c
@@ -53,6 +64,27 @@ export async function selectCategoryNodes(tx: Database, languages: Languages) {
     })
     .from(categories)
     .orderBy(asc(categories.position), asc(categories.slug));
+}
+
+export async function selectCategoriesNamed(
+  tx: Database,
+  q: string,
+  limit: number,
+  languages: Languages,
+): Promise<{ slug: string; name: string }[]> {
+  // In front of a word: two letters are inside of nearly every name.
+  const part = sql`' ' || search_text(${escaped(q)}) || '%'`;
+  return tx
+    .select({ slug: categories.slug, name: nameIn(languages) })
+    .from(categories)
+    .where(
+      sql`exists (
+        select from ${categoryTranslations} t
+        where t.category_id = ${categories}.id and ' ' || search_text(t.name) like ${part}
+      )`,
+    )
+    .orderBy(sql`${categories.parentId} is not null`, asc(categories.position))
+    .limit(limit);
 }
 
 export async function selectCategoryPath(

@@ -1,0 +1,528 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4f0e4e7e-a907-48e3-b721-78ff3069df8f",
+  "prevIds": ["8c5536b4-2b3e-46e1-867b-b856dd0660cc"],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "product_translations", "product_translations_words"],
+      "writes": [
+        "s|idx|public.product_translations_words",
+        "n|idx|public.product_translations_words",
+        "e|idx|public.product_translations_words",
+        "n|rel|public.product_translations_words"
+      ],
+      "reads": ["e|tbl|public.product_translations", "n|sch|public"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_translations",
+        "product_translations_name_letters"
+      ],
+      "writes": [
+        "s|idx|public.product_translations_name_letters",
+        "n|idx|public.product_translations_name_letters",
+        "e|idx|public.product_translations_name_letters",
+        "n|rel|public.product_translations_name_letters"
+      ],
+      "reads": ["e|tbl|public.product_translations", "n|sch|public"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "products", "products_category_id"],
+      "writes": [
+        "s|idx|public.products_category_id",
+        "n|idx|public.products_category_id",
+        "e|idx|public.products_category_id",
+        "n|rel|public.products_category_id"
+      ],
+      "reads": ["e|tbl|public.products", "n|sch|public", "e|col|public.products.category_id"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "products", "products_on_sale_created_at"],
+      "writes": [
+        "s|idx|public.products_on_sale_created_at",
+        "n|idx|public.products_on_sale_created_at",
+        "e|idx|public.products_on_sale_created_at",
+        "n|rel|public.products_on_sale_created_at"
+      ],
+      "reads": ["e|tbl|public.products", "n|sch|public", "e|col|public.products.created_at"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "products", "products_words"],
+      "writes": [
+        "s|idx|public.products_words",
+        "n|idx|public.products_words",
+        "e|idx|public.products_words",
+        "n|rel|public.products_words"
+      ],
+      "reads": ["e|tbl|public.products", "n|sch|public"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "products", "products_name_letters"],
+      "writes": [
+        "s|idx|public.products_name_letters",
+        "n|idx|public.products_name_letters",
+        "e|idx|public.products_name_letters",
+        "n|rel|public.products_name_letters"
+      ],
+      "reads": ["e|tbl|public.products", "n|sch|public"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "product_translations", "search_name"],
+      "writes": [
+        "s|col|public.product_translations.search_name",
+        "n|col|public.product_translations.search_name",
+        "e|col|public.product_translations.search_name"
+      ],
+      "reads": ["n|tbl|public.product_translations", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "product_translations", "search_words"],
+      "writes": [
+        "s|col|public.product_translations.search_words",
+        "n|col|public.product_translations.search_words",
+        "e|col|public.product_translations.search_words"
+      ],
+      "reads": ["n|tbl|public.product_translations", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "products", "search_name"],
+      "writes": [
+        "s|col|public.products.search_name",
+        "n|col|public.products.search_name",
+        "e|col|public.products.search_name"
+      ],
+      "reads": ["n|tbl|public.products", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "products", "search_words"],
+      "writes": [
+        "s|col|public.products.search_words",
+        "n|col|public.products.search_words",
+        "e|col|public.products.search_words"
+      ],
+      "reads": ["n|tbl|public.products", "n|sch|public"]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": ["index", "public", "products", "products_on_sale_price"],
+      "writes": [
+        "s|idx|public.products_on_sale_price",
+        "n|idx|public.products_on_sale_price",
+        "e|idx|public.products_on_sale_price",
+        "n|rel|public.products_on_sale_price"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.price_minor",
+        "n|col|public.products.id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "ea5083028be4aaec"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_translations",
+        "product_translations_search_words"
+      ],
+      "writes": [
+        "s|idx|public.product_translations_search_words",
+        "n|idx|public.product_translations_search_words",
+        "e|idx|public.product_translations_search_words",
+        "n|rel|public.product_translations_search_words"
+      ],
+      "reads": [
+        "n|tbl|public.product_translations",
+        "n|sch|public",
+        "n|col|public.product_translations.search_words"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_translations",
+        "product_translations_search_name"
+      ],
+      "writes": [
+        "s|idx|public.product_translations_search_name",
+        "n|idx|public.product_translations_search_name",
+        "e|idx|public.product_translations_search_name",
+        "n|rel|public.product_translations_search_name"
+      ],
+      "reads": [
+        "n|tbl|public.product_translations",
+        "n|sch|public",
+        "n|col|public.product_translations.search_name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "products", "products_on_sale_newest"],
+      "writes": [
+        "s|idx|public.products_on_sale_newest",
+        "n|idx|public.products_on_sale_newest",
+        "e|idx|public.products_on_sale_newest",
+        "n|rel|public.products_on_sale_newest"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.created_at",
+        "n|col|public.products.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "products", "products_in_category"],
+      "writes": [
+        "s|idx|public.products_in_category",
+        "n|idx|public.products_in_category",
+        "e|idx|public.products_in_category",
+        "n|rel|public.products_in_category"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.category_id",
+        "n|col|public.products.created_at",
+        "n|col|public.products.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "products", "products_search_words"],
+      "writes": [
+        "s|idx|public.products_search_words",
+        "n|idx|public.products_search_words",
+        "e|idx|public.products_search_words",
+        "n|rel|public.products_search_words"
+      ],
+      "reads": ["n|tbl|public.products", "n|sch|public", "n|col|public.products.search_words"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "products", "products_search_name"],
+      "writes": [
+        "s|idx|public.products_search_name",
+        "n|idx|public.products_search_name",
+        "e|idx|public.products_search_name",
+        "n|rel|public.products_search_name"
+      ],
+      "reads": ["n|tbl|public.products", "n|sch|public", "n|col|public.products.search_name"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_translations",
+        "name": "search_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "search_text(name)",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_translations",
+        "name": "search_words",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "to_tsvector('simple', search_text(name || ' ' || description))",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "search_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "search_text(name)",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "search_words",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "to_tsvector('simple', search_text(name || ' ' || coalesce(brand, '') || ' ' || description))",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_translations",
+        "name": "product_translations_search_words",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_words",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_translations",
+        "name": "product_translations_search_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_on_sale_newest",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "status = 'active'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_in_category",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "category_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_search_words",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_words",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_search_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "search_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"product_translations_words\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"product_translations_name_letters\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"products_category_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"products_on_sale_created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"products_words\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"products_name_letters\"]"
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"products_on_sale_price\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "price_minor",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}

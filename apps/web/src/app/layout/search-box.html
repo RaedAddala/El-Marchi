@@ -1,0 +1,65 @@
+<!-- A real form with a real address: it also works before the scripts are there. -->
+<search>
+  <form
+    method="get"
+    [action]="'/' + language.code() + '/products'"
+    (submit)="search($event)"
+    class="flex h-12 overflow-hidden rounded-control border-[1.5px] border-action bg-surface focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-action"
+  >
+    <label for="search" class="sr-only">{{ 'header.search' | transloco }}</label>
+    <input
+      #box
+      id="search"
+      type="search"
+      name="q"
+      maxlength="100"
+      autocomplete="off"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="suggestions"
+      [attr.aria-expanded]="isShown()"
+      [attr.aria-activedescendant]="chosen() ? idOf(chosen()!) : null"
+      [value]="text()"
+      (input)="type(box.value)"
+      (keydown)="move($event)"
+      [placeholder]="'header.search' | transloco"
+      class="min-w-0 grow bg-transparent px-4 outline-none"
+    />
+    <button
+      type="submit"
+      [attr.aria-label]="'header.submitSearch' | transloco"
+      class="grid w-13 place-items-center bg-action text-on-action hover:bg-action-strong"
+    >
+      <app-icon name="search" />
+    </button>
+  </form>
+</search>
+
+@if (isShown()) {
+  <!-- The focus stays in the field: a press would take it away before the click. -->
+  <div (mousedown)="$event.preventDefault()" class="suggestions">
+    @if (found()?.products?.length === 0 && found()?.categories?.length === 0) {
+      <p role="status" class="px-4 py-2 text-quiet">{{ 'header.nothingFound' | transloco }}</p>
+    }
+    <div id="suggestions" role="listbox" [attr.aria-label]="'header.suggestions' | transloco">
+      @for (entry of entries(); track entry.id) {
+        <a
+          role="option"
+          tabindex="-1"
+          [id]="idOf(entry)"
+          [routerLink]="entry.link"
+          [attr.aria-selected]="entry.id === chosen()?.id"
+          (click)="leave()"
+          class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-tint aria-selected:bg-tint"
+        >
+          @if (entry.image; as image) {
+            <app-picture [source]="image" alt="" sizes="2.5rem" class="size-10 shrink-0" />
+          } @else {
+            <app-icon [name]="entry.icon" class="mx-2.5 size-5 shrink-0 text-quiet" />
+          }
+          <bdi class="truncate">{{ entry.name }}</bdi>
+        </a>
+      }
+    </div>
+  </div>
+}

@@ -18,6 +18,7 @@ const MAIL_TEMPLATES = [
   'password_reset',
   'confirm_new_email',
   'two_factor_code',
+  'account_deleted',
   ...NOTICES,
 ] as const;
 

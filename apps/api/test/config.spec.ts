@@ -20,6 +20,7 @@ describe('GET /api/v1/config', () => {
       name: 'Test Store',
       currency: 'EUR',
       country: 'FR',
+      timeZone: 'Europe/Paris',
       locales: ['ar', 'fr', 'en'],
       defaultLocale: 'fr',
       mailEnabled: false,
@@ -34,6 +35,7 @@ describe('GET /api/v1/config', () => {
         STORE_NAME: 'متجر',
         STORE_CURRENCY: 'TND',
         STORE_COUNTRY: 'TN',
+        STORE_TIME_ZONE: 'Africa/Tunis',
         STORE_LOCALES: 'en, ar',
         STORE_DEFAULT_LOCALE: 'ar',
         SMTP_URL: 'smtp://localhost:1025',
@@ -48,6 +50,7 @@ describe('GET /api/v1/config', () => {
       name: 'متجر',
       currency: 'TND',
       country: 'TN',
+      timeZone: 'Africa/Tunis',
       locales: ['en', 'ar'],
       defaultLocale: 'ar',
       mailEnabled: true,
@@ -83,6 +86,7 @@ describe('starting the application', () => {
       ...BASE_ENV,
       DATABASE_URL: 'mysql://root:hunter2@localhost/shop',
       STORE_CURRENCY: 'euros',
+      STORE_TIME_ZONE: 'Mars/Olympus',
       STORE_DEFAULT_LOCALE: 'de',
     });
 
@@ -95,7 +99,8 @@ describe('starting the application', () => {
     const { message } = failure as Error;
     expect(message).toContain('DATABASE_URL: must be a postgres:// connection URL');
     expect(message).toContain('STORE_CURRENCY: must be an ISO 4217 currency code');
+    expect(message).toContain('STORE_TIME_ZONE: must be an IANA time zone');
     expect(message).toContain('STORE_DEFAULT_LOCALE: must be one of STORE_LOCALES');
-    expect(message).not.toMatch(/hunter2|mysql|euros/);
+    expect(message).not.toMatch(/hunter2|mysql|euros|Mars/);
   });
 });

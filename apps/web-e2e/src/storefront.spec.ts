@@ -9,7 +9,9 @@ test.describe('what the server sends', () => {
     const html = await response.text();
 
     expect(response.status()).toBe(200);
-    expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=60');
+    expect(response.headers()['cache-control']).toBe(
+      'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
+    );
     expect(html).toContain('ng-server-context="ssr"');
     expect(html).toMatch(/<html[^>]* lang="ar"[^>]* dir="rtl"|<html[^>]* dir="rtl"[^>]* lang="ar"/);
     expect(html).toContain('<h1');
@@ -50,11 +52,19 @@ test.describe('what the server sends', () => {
   test('describes a product to them', async ({ page }) => {
     await open(page, '/en/products/red-onions-37');
     const data = await page.locator('script[type="application/ld+json"]').textContent();
-    expect(JSON.parse(data ?? '')).toMatchObject({
+    const { origin } = new URL(page.url());
+    const [way, product] = JSON.parse(data ?? '') as [{ itemListElement: object[] }, object];
+    expect(way.itemListElement[0]).toMatchObject({
+      name: TEXTS.en.common.home,
+      item: `${origin}/en`,
+    });
+    expect(product).toMatchObject({
       '@type': 'Product',
       name: 'Red Onions',
+      url: `${origin}/en/products/red-onions-37`,
       offers: { price: 1.99, priceCurrency: 'TND' },
     });
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_TN');
   });
 });
 
@@ -69,7 +79,7 @@ test('the name of a product cannot end the data of its page', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   const data = await page.locator('script[type="application/ld+json"]').textContent();
   expect(data).not.toContain('<');
-  expect(JSON.parse(data ?? '')).toMatchObject({ name });
+  expect(JSON.parse(data ?? '')).toMatchObject([{ '@type': 'BreadcrumbList' }, { name }]);
 });
 
 for (const locale of ['fr', 'ar'] satisfies Locale[]) {
@@ -95,7 +105,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
     });
     await expect(furniture).toHaveAttribute('aria-busy', 'false');
     const card = furniture.locator('app-product-card a').first();
-    const name = await card.locator('span').first().textContent();
+    const name = await card.getByRole('heading').textContent();
     await card.click();
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name ?? '');
@@ -131,7 +141,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
 
     await page.reload();
     await expect.poll(prices).toEqual(found);
-    await page.getByRole('button', { name: texts.list.clear }).click();
+    await page.getByRole('link', { name: texts.list.clear }).click();
     await expect(page).not.toHaveURL(/from=/);
 
     const pages = page.getByRole('navigation', { name: texts.pages.label });
@@ -146,7 +156,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
     page,
   }) => {
     await open(page, `/${locale}`);
-    const box = page.getByRole('searchbox', { name: texts.header.search });
+    const box = page.getByRole('combobox', { name: texts.header.search });
     await box.fill('onion');
     await box.press('Enter');
     await expect(page).toHaveURL(`/${locale}/products?q=onion`);
@@ -179,12 +189,82 @@ test('another language turns the page without loading it anew', async ({ page })
   await expect(page).toHaveURL('/ar');
 });
 
+test('a list is narrowed to one seller and to what is in stock', async ({ page }) => {
+  const { list } = TEXTS.en;
+  await open(page, '/en/products');
+  const seller = page.locator('select[name=seller]');
+  const shop = (await seller.locator('option').nth(1).getAttribute('value')) ?? '';
+  await seller.selectOption(shop);
+  await page.getByLabel(list.inStock).check();
+  await page.getByRole('button', { name: list.apply }).click();
+  await expect(page).toHaveURL(`/en/products?seller=${shop}&inStock=true`);
+  const name = (await seller.locator('option:checked').textContent())
+    ?.replace(/\(\d+\)/, '')
+    .trim();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    list.from.replace('{seller}', name ?? ''),
+  );
+
+  await page.reload();
+  await expect(seller).toHaveValue(shop);
+  await expect(page.getByLabel(list.inStock)).toBeChecked();
+  await page.getByRole('link', { name: list.clear }).click();
+  await expect(page).toHaveURL('/en/products');
+  await expect(seller).toHaveValue('');
+});
+
 test('the search works before the scripts do', async ({ browser, visitor }) => {
   const context = await browser.newContext({ extraHTTPHeaders: visitor, javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/en');
-  await page.getByRole('searchbox').fill('onion');
-  await page.getByRole('searchbox').press('Enter');
+  await page.getByRole('combobox').fill('onion');
+  await page.getByRole('combobox').press('Enter');
   await expect(page.locator('app-product-card').first()).toContainText('Red Onions');
   await context.close();
+});
+
+for (const locale of ['en', 'ar'] satisfies Locale[]) {
+  test(`the pictures of a product in ${locale}: from one to the next, and enlarged`, async ({
+    page,
+  }) => {
+    const texts = TEXTS[locale];
+    await open(page, `/${locale}/products/annibale-colombo-bed-11`);
+    const strip = page.getByRole('list', { name: texts.product.pictures }).first();
+    const small = page.getByRole('list', { name: texts.product.pictures }).last();
+    const [first, second, third] = [0, 1, 2].map((index) => small.getByRole('button').nth(index));
+    await expect(first ?? small).toHaveAttribute('aria-pressed', 'true');
+
+    await second?.click();
+    await expect(second ?? small).toHaveAttribute('aria-pressed', 'true');
+    await expect(strip.getByRole('button').nth(1)).toBeInViewport({ ratio: 0.9 });
+
+    // As a finger does it.
+    await strip.evaluate((element) => {
+      element.scrollBy({ left: element.scrollLeft, behavior: 'instant' });
+    });
+    await expect(third ?? small).toHaveAttribute('aria-pressed', 'true');
+
+    const large = page.getByRole('dialog');
+    await strip.getByRole('button').nth(2).click();
+    await expect(large.getByRole('img')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(large).toBeHidden();
+    await expect(strip.getByRole('button').nth(2)).toBeFocused();
+  });
+}
+
+test('the smaller file of a picture is taken where there is one', async ({ page }) => {
+  await page.route('**/api/v1/products/by-slug/red-onions-37', async (route) => {
+    const response = await route.fetch();
+    const product = (await response.json()) as { images: { variants: object[] }[] };
+    const images = product.images.map((image) => ({
+      ...image,
+      variants: image.variants.map((variant) => ({ ...variant, avifUrl: '/media/small.avif' })),
+    }));
+    await route.fulfill({ response, json: { ...product, images } });
+  });
+  await open(page, '/en/products?q=onion');
+  const asked = page.waitForRequest('**/media/small.avif');
+  await page.locator('app-product-card a[href$="/red-onions-37"]').click();
+  expect((await asked).resourceType()).toBe('image');
 });

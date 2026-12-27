@@ -29,6 +29,8 @@ export const NEST_OPTIONS: NestApplicationOptions = {
   // A literal segment is matched before a parameter, wherever the two routes were declared:
   // `/products/by-slug/:slug` is never taken for `/products/:id/publish`.
   routeResolutionStrategy: 'specificity',
+  // Two routes with one address stop the start, instead of one hiding the other.
+  routeConflictPolicy: { duplicate: 'error' },
 };
 
 /** The order of the steps is the order in which a request passes through them. */

@@ -7,7 +7,7 @@ import { Component, input } from '@angular/core';
     <div
       class="w-full max-w-md rounded-t-arch border border-line bg-surface px-6 pt-28 pb-8 sm:px-10"
     >
-      <h1 class="pb-6 text-center text-[2.125rem]">{{ heading() }}</h1>
+      <h1 class="pb-6 text-center text-section">{{ heading() }}</h1>
       <ng-content />
     </div>
   `,

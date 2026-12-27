@@ -32,8 +32,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "650kB",
-                  "maximumError": "700kB"
+                  "maximumWarning": "540kB",
+                  "maximumError": "570kB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -54,7 +54,8 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.mjs"
+            "proxyConfig": "proxy.conf.mjs",
+            "prebundle": { "exclude": ["@el-marchi/contracts", "@el-marchi/i18n"] }
           },
           "configurations": {
             "production": {

@@ -6,10 +6,10 @@ import {
   signInResultSchema,
   signInSchema,
   type SignInResult,
-  TWO_FACTOR_CODE_LENGTH,
   verifyCodeSchema,
 } from '@el-marchi/contracts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import * as z from 'zod/mini';
 import { Api } from '../../core/api/api';
 import { type ApiProblem, problemOf } from '../../core/api/problem';
 import { sendForm } from '../../core/forms';
@@ -18,16 +18,34 @@ import { Head } from '../../core/head';
 import { Language } from '../../core/i18n/language';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Session } from '../../core/session';
+import { Reveal } from '../../core/reveal';
 import { Button } from '../../ui/button';
 import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { TextField } from '../../ui/text-field';
+import { Control, Field } from '../../ui/field';
 import { Toasts } from '../../ui/toast';
 import { AuthFrame } from './auth-frame';
 
+/** Copied from a mail, a code often brings spaces along. */
+const bare = (code: string): string => code.replace(/\s/g, '');
+const typedCodeSchema = z.object({
+  code: z.pipe(z.string().check(z.overwrite(bare)), verifyCodeSchema.shape.code),
+});
+
 @Component({
   selector: 'app-sign-in-page',
-  imports: [AuthFrame, Button, FormField, Link, Notice, RouterLink, TextField, TranslocoPipe],
+  imports: [
+    AuthFrame,
+    Button,
+    FormField,
+    Link,
+    Notice,
+    Reveal,
+    RouterLink,
+    Control,
+    Field,
+    TranslocoPipe,
+  ],
   templateUrl: './sign-in-page.html',
 })
 export class SignInPage {
@@ -41,15 +59,22 @@ export class SignInPage {
   private readonly texts = inject(TranslocoService);
   private readonly toasts = inject(Toasts);
 
-  protected readonly codeLength = TWO_FACTOR_CODE_LENGTH;
   protected readonly step = signal<'password' | 'code'>('password');
   protected readonly problem = signal('');
-  protected readonly passwordForm = form(signal({ email: '', password: '' }), (path) => {
-    validateStandardSchema(path, signInSchema);
-  });
-  protected readonly codeForm = form(signal({ code: '' }), (path) => {
-    validateStandardSchema(path, verifyCodeSchema);
-  });
+  protected readonly passwordForm = form(
+    signal({ email: '', password: '' }),
+    (path) => {
+      validateStandardSchema(path, signInSchema);
+    },
+    { name: 'sign-in' },
+  );
+  protected readonly codeForm = form(
+    signal({ code: '' }),
+    (path) => {
+      validateStandardSchema(path, typedCodeSchema);
+    },
+    { name: 'code' },
+  );
 
   constructor() {
     inject(Head).setTitle('signIn.submit', { isPublic: false });
@@ -68,7 +93,8 @@ export class SignInPage {
   protected async enterCode(event: Event): Promise<void> {
     event.preventDefault();
     this.problem.set('');
-    const problem = await sendForm(this.codeForm, async (value) => {
+    const problem = await sendForm(this.codeForm, async ({ code }) => {
+      const value = { code: bare(code) };
       const path = '/auth/two-factor/verify';
       await this.goOn(await this.api.send('POST', path, value, signInResultSchema));
     });

@@ -3,7 +3,9 @@ import { type APIRequestContext, expect } from '@playwright/test';
 const MAILPIT = 'http://localhost:8025/api/v1';
 
 interface Found {
+  /** The newest 50. */
   readonly messages: readonly { readonly ID: string }[];
+  readonly messages_count: number;
 }
 
 export async function mailTo(
@@ -18,9 +20,9 @@ export async function mailTo(
         const response = await request.get(`${MAILPIT}/search`, {
           params: { query: `to:"${address}"` },
         });
-        const { messages } = (await response.json()) as Found;
+        const { messages, messages_count: found } = (await response.json()) as Found;
         newest = messages[0]?.ID;
-        return messages.length;
+        return found;
       },
       { message: `mails to ${address}`, timeout: 20_000 },
     )

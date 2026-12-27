@@ -2,6 +2,7 @@ import {
   categoryTreeSchema,
   MAX_IMAGE_BYTES,
   problemSchema,
+  suggestionsSchema,
   productDetailSchema,
   type Category,
   type ManagedProduct,
@@ -11,8 +12,9 @@ import {
   type ProductSummary,
   type RelatedProducts,
 } from '@el-marchi/contracts';
+import pg from 'pg';
 import type TestAgent from 'supertest/lib/agent.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
 import {
   addCategory,
@@ -283,20 +285,130 @@ describe('the catalogue', () => {
       expect(own).toMatchObject({ slug: teapot.slug, name: 'براد شاي', locale: 'ar' });
     });
 
+    it('begins to guess only when the words themselves find little', async () => {
+      const category = await addCategory(staff);
+      const meant = await addProduct(shop, category, { name: 'Vase bleu' });
+      const near = await addProduct(shop, category, { name: 'Vases blancs' });
+      const other = await addProduct(shop, category, { name: 'Envasement' });
+      const q = `category=${category.slug}&q=vase`;
+
+      expect(await slugsIn(`${q}&pageSize=2`)).toEqual([meant.slug, near.slug]);
+      expect(await slugsIn(q)).toEqual([meant.slug, near.slug, other.slug]);
+    });
+
+    it('suggests products and departments while somebody types', async () => {
+      const name = `Lanternes ${newSlug('no').slice(3)}`;
+      const category = await addCategory(staff, { fr: name });
+      const { slug } = await addProduct(shop, category, { name });
+      const suggest = (q: string) =>
+        api.http.get(`/api/v1/search/suggestions?q=${encodeURIComponent(q)}`);
+
+      const response = await suggest(name.slice(0, -2)).set('X-Locale', 'fr').expect(200);
+      expect(suggestionsSchema.parse(response.body)).toEqual({
+        products: [{ slug, name, image: null }],
+        categories: [{ slug: category.slug, name }],
+      });
+      await suggest('l').expect(400);
+    });
+
+    it('stops counting at a thousand, and still sorts by price among them all', async () => {
+      const category = await addCategory(staff);
+      const model = await addProduct(shop, category, { name: 'Bougie', price: 500 });
+      await runSql(
+        api.database.url,
+        `insert into products (seller_id, category_id, slug, name, description, source_locale,
+           price_minor, currency, status)
+         select seller_id, category_id, slug || '-' || n, name, '', source_locale, 2000 - n,
+           currency, status
+         from products, generate_series(1, 1999) n where id = '${model.id}'`,
+      );
+
+      const found = await list(`category=${category.slug}&q=bougie&sort=price&order=asc`);
+      expect(found).toMatchObject({ total: 1000, isTotalCapped: true });
+      expect(found.items[0]?.price.amount).toBe(1);
+      const all = await list(`category=${category.slug}`);
+      expect(all.total).toBe(2000);
+      expect(all).not.toHaveProperty('isTotalCapped');
+    });
+
     it('is served by the indexes', async () => {
       const [plan] = await runSql<{ 'QUERY PLAN': object[] }>(
         api.database.url,
         'set enable_seqscan = off',
         `explain (format json) select id from products
-         where to_tsvector('simple', search_text(name || ' ' || coalesce(brand, '') || ' ' || description))
-               @@ websearch_to_tsquery('simple', search_text('lampe'))
-            or search_text(name) like search_text('%lampe%')
-            or search_text('lampe') <% search_text(name)`,
+         where search_words @@ 'lampe:*'
+            or search_name like '%lampe%'
+            or 'lampe' <% search_name`,
       );
       const text = JSON.stringify(plan);
-      expect(text).toContain('products_words');
-      expect(text).toContain('products_name_letters');
+      expect(text).toContain('products_search_words');
+      expect(text).toContain('products_search_name');
     });
+  });
+
+  describe('what is remembered', () => {
+    it('is asked for once, for each language, and forgotten when anything changes', async () => {
+      const category = await addCategory(staff, { fr: 'Verres', ar: 'أكواب' });
+      const product = await addProduct(shop, category, { name: 'Verre' });
+      const here = `category=${category.slug}`;
+      const nameIn = async (locale: string) => {
+        const response = await api.http.get('/api/v1/categories').set('X-Locale', locale);
+        const { items } = categoryTreeSchema.parse(response.body);
+        return items.find(({ slug }) => slug === category.slug)?.name;
+      };
+      expect(await nameIn('fr')).toBe('Verres');
+      expect(await nameIn('ar')).toBe('أكواب');
+      expect((await list(here)).items[0]?.price.amount).not.toBe(1);
+
+      await runSql(
+        api.database.url,
+        `update products set price_minor = 1 where id = '${product.id}'`,
+      );
+      expect((await list(here)).items[0]?.price.amount).not.toBe(1);
+
+      await edit(staff, product, { price: 2 }).expect(200);
+      expect((await list(here)).items[0]?.price.amount).toBe(2);
+    });
+  });
+
+  describe('the queries it takes', () => {
+    const queriesOf = async (path: string) => {
+      const spy = vi.spyOn(pg.Client.prototype, 'query');
+      await api.http.get(`/api/v1/products${path}`).expect(200);
+      // The job queue has connections of its own, and asks whenever it likes.
+      const { length } = spy.mock.calls.filter(([query]) =>
+        /"(?:products|product_images|categories)"/.test(JSON.stringify(query).replaceAll('\\', '')),
+      );
+      spy.mockRestore();
+      return length;
+    };
+
+    it('are as many for a full page as for one product', async () => {
+      const category = await addCategory(staff);
+      const { slug } = await addProduct(shop, category);
+      await addProduct(shop, category);
+      await addProduct(shop, category);
+
+      expect(await queriesOf(`?category=${category.slug}`)).toBe(2);
+      expect(await queriesOf(`?category=${category.slug}`)).toBe(0);
+      expect(await queriesOf(`?category=${category.slug}&pageSize=1`)).toBe(2);
+      expect(await queriesOf(`/by-slug/${slug}`)).toBe(3);
+    });
+  });
+
+  it('names every address for the site map, and no product that is not on sale', async () => {
+    const category = await addCategory(staff);
+    const [sold, withdrawn] = [await addProduct(shop, category), await addProduct(shop, category)];
+    await staff.post(`/api/v1/products/${withdrawn.id}/unpublish`).expect(200);
+
+    const read = async (page: number) => {
+      const response = await api.http.get(`/api/v1/products/slugs?page=${page}`).expect(200);
+      return response.body as Page<string>;
+    };
+    const { total, pageSize } = await read(1);
+    const { items } = await read(Math.ceil(total / pageSize));
+    expect(items).toContain(sold.slug);
+    expect(items).not.toContain(withdrawn.slug);
   });
 
   describe('the page of a product', () => {

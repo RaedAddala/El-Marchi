@@ -9,6 +9,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       # Alpine would otherwise sort text by byte value: capitals first, "é" after "z".
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=und
+    # Logs what takes longer than half a second, without the values in it.
+    command: postgres -c shared_preload_libraries=pg_stat_statements -c log_min_duration_statement=500 -c log_parameter_max_length=0
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
     volumes:

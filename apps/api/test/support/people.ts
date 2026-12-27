@@ -4,7 +4,7 @@ import type { Response } from 'supertest';
 import type TestAgent from 'supertest/lib/agent.js';
 import { credentials, userRoles, users } from '../../src/modules/identity/identity.schema.js';
 import { SessionsService } from '../../src/modules/identity/index.js';
-import { Passwords } from '../../src/modules/identity/passwords.js';
+import { Passwords } from '../../src/modules/identity/auth/passwords.js';
 import { Db } from '../../src/platform/db/db.js';
 import type { TestApp } from './app.js';
 

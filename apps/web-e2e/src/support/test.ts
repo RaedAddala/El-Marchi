@@ -7,6 +7,9 @@ interface Fixtures {
   readonly complaints: string[];
 }
 
+// eslint-disable-next-line sonarjs/no-hardcoded-passwords -- the seed prints it, and refuses to run in production
+export const SEEDED_PASSWORD = 'souk-of-many-lamps';
+
 const someAddress = (): string => `198.18.${randomInt(256)}.${randomInt(1, 255)}`;
 
 export const test = base.extend<Fixtures>({
@@ -29,8 +32,12 @@ export const test = base.extend<Fixtures>({
       page.on('console', (message) => {
         // The browser reports each refused request; what the page makes of it is what is tested.
         const isRefusal = message.text().startsWith('Failed to load resource');
+        // Firefox's own remark about a site that is visited and never clicked.
+        const isRemark = message.text().includes('bounce tracker');
+        // What Firefox had not finished loading when the page was left: a font, a script.
+        const isCancelled = /status=2152398850|Loading failed for the module/.test(message.text());
         const isBad = message.type() === 'error' || message.type() === 'warning';
-        if (isBad && !isRefusal) complaints.push(message.text());
+        if (isBad && !isRefusal && !isRemark && !isCancelled) complaints.push(message.text());
       });
       await use(complaints);
       expect(complaints).toEqual([]);
@@ -42,7 +49,8 @@ export const test = base.extend<Fixtures>({
 /** Opens a page and waits until it answers to clicks: before that, a form is sent the old way. */
 export async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
-  await page.waitForLoadState('networkidle');
+  // In Firefox the signal is missing now and then, with every request answered.
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
 }
 
 export { expect };

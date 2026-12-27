@@ -21,9 +21,11 @@
         [name]="shown.name"
         [label]="'product.pictures' | transloco"
         [pictureLabel]="pictureLabel()"
+        [enlargeLabel]="enlargeLabel()"
+        [closeLabel]="'common.close' | transloco"
       />
       <div class="md:pt-14">
-        <h1 class="text-[clamp(2rem,4vw,3.375rem)]">
+        <h1 class="text-page">
           <bdi [attr.lang]="shown.locale">{{ shown.name }}</bdi>
         </h1>
         <p class="pt-3 text-quiet">
@@ -35,11 +37,7 @@
             >{{ shown.seller.name }}</a
           >
         </p>
-        <app-price
-          [value]="shown.price"
-          [locale]="formats.tag()"
-          class="block pt-6 text-[1.75rem]"
-        />
+        <app-price [value]="shown.price" [locale]="formats.tag()" class="block pt-6 text-part" />
         <p class="pt-2 font-medium" [class]="shown.inStock ? 'text-success' : 'text-danger'">
           {{
             shown.inStock
@@ -47,6 +45,12 @@
               : ('product.soldOut' | transloco)
           }}
         </p>
+        @if (shown.inStock) {
+          <button appButton type="button" class="mt-6 w-full sm:w-auto" (click)="cart.add(shown)">
+            <app-icon name="cart" class="size-5" />
+            {{ 'cart.add' | transloco }}
+          </button>
+        }
         <p
           class="max-w-prose pt-6 text-lg whitespace-pre-line"
           [attr.lang]="shown.locale"
@@ -65,14 +69,19 @@
 
     @if (related.value()?.items?.length !== 0 && !related.error()) {
       <section class="pt-20">
-        <h2 class="pb-7 text-[2.125rem]">{{ 'product.related' | transloco }}</h2>
-        <app-product-grid [products]="related.value()?.items" />
+        <h2 class="pb-7 text-section">{{ 'product.related' | transloco }}</h2>
+        <!-- Its words come with the page; what makes it answer to clicks, when it is in sight. -->
+        @defer (on viewport; hydrate on viewport) {
+          <app-product-grid [products]="related.value()?.items" />
+        } @placeholder {
+          <app-skeleton class="h-96" />
+        }
       </section>
     }
   </div>
 } @else {
   <div class="page grid gap-x-16 gap-y-8 pt-16 md:grid-cols-2" aria-busy="true">
-    <app-skeleton class="aspect-[4/5] rounded-t-arch!" />
+    <app-skeleton class="aspect-[4/5] rounded-t-arch" />
     <div class="md:pt-14">
       <app-skeleton class="h-12 w-3/4" />
       <app-skeleton class="mt-6 h-8 w-1/3" />

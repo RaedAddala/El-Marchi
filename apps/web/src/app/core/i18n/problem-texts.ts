@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import type { FieldError } from '@el-marchi/contracts';
 import { TranslocoService } from '@jsverse/transloco';
 import type { FieldProblem } from '../../ui/field-errors';
@@ -6,11 +6,20 @@ import type { ApiProblem } from '../api/problem';
 
 type Params = NonNullable<FieldError['params']>;
 
-@Injectable({ providedIn: 'root' })
+/** Seconds. Above it, minutes are easier to grasp. */
+const A_WHILE = 90;
+
+@Service()
 export class ProblemTexts {
   private readonly texts = inject(TranslocoService);
 
   of(problem: ApiProblem): string {
+    const { retryAfter } = problem;
+    if (retryAfter !== undefined) {
+      return retryAfter < A_WHILE
+        ? this.texts.translate('problems.waitSeconds', { count: retryAfter })
+        : this.texts.translate('problems.waitMinutes', { count: Math.ceil(retryAfter / 60) });
+    }
     return (
       this.find(`problems.${problem.code}`, problem.params) ??
       this.texts.translate('problems.unknown')

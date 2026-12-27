@@ -16,6 +16,8 @@ const SESSION_COOKIE = '__Host-session';
 
 const CHALLENGE_COOKIE = '__Host-challenge';
 
+const CART_COOKIE = '__Host-cart';
+
 const SECURE_PREFIX = '__Host-';
 
 export class SessionCookie {
@@ -92,3 +94,4 @@ const cookieOf = createParamDecorator((name: string, context: ExecutionContext) 
 
 export const Cookie = () => cookieOf(SESSION_COOKIE, SessionCookiePipe);
 export const ChallengeCookie = () => cookieOf(CHALLENGE_COOKIE, SessionCookiePipe);
+export const CartCookie = () => cookieOf(CART_COOKIE, SessionCookiePipe);

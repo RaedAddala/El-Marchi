@@ -287,6 +287,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1197.0
         version: 3.1197.0
+      '@cacheable/memory':
+        specifier: ^2.2.2
+        version: 2.2.2
       '@casl/ability':
         specifier: ^7.1.4
         version: 7.1.4
@@ -302,6 +305,9 @@ importers:
       '@nestjs-cls/transactional-adapter-drizzle-orm':
         specifier: ^2.0.4
         version: 2.0.4(@nestjs-cls/transactional@4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@nestjs/cache-manager':
+        specifier: ^12.0.6
+        version: 12.0.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(cache-manager@7.2.12)(keyv@5.6.0)(rxjs@7.8.2)
       '@nestjs/common':
         specifier: ^12.7.6
         version: 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -314,6 +320,9 @@ importers:
       '@nestjs/throttler':
         specifier: ^6.8.0
         version: 6.8.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)
+      cache-manager:
+        specifier: ^7.2.12
+        version: 7.2.12
       cookie:
         specifier: ^2.0.2
         version: 2.0.2
@@ -335,6 +344,9 @@ importers:
       intl-messageformat:
         specifier: ^13.0.0
         version: 13.0.0
+      keyv:
+        specifier: ^5.6.0
+        version: 5.6.0
       nestjs-cls:
         specifier: ^7.1.0
         version: 7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -2322,6 +2334,16 @@ packages:
       reflect-metadata: '*'
       rxjs: '>= 7'
 
+  '@nestjs/cache-manager@12.0.6':
+    resolution: {integrity: sha512-RyAyWHEBqmddIPN730FZmJFoIZ3CZD3iYo0jG1ghlhQttgIPiJYhDrUW2fryu/roafKqlG3VwTTzdzew312l4g==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@nestjs/common': ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@nestjs/core': ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
+      cache-manager: '>=6'
+      keyv: '>=5'
+      rxjs: ^7.8.1
+
   '@nestjs/common@12.7.6':
     resolution: {integrity: sha512-axI2hJGeunoKLQl4NA2edD95sVsWueJF24IrWbXSzJ0qT96sAW/x3qutxds6DXDiQad/AKdRUg+QM+QAmgqIVw==}
     peerDependencies:
@@ -3927,6 +3949,9 @@ packages:
   bytes@3.1.2:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
     engines: {node: '>= 0.8'}
+
+  cache-manager@7.2.12:
+    resolution: {integrity: sha512-glz4pNLt93aUmwcxknVym30tFNYwje1uHr0C1dFvUKRzUxcBDQfBpQ0mn1M9ZWAWbPxNFp4cJr8kXIxomaubOw==}
 
   cacheable@2.6.0:
     resolution: {integrity: sha512-VluBvpFvZJHlgdtHed9KbiYojHJowXnGMeA2ynHZ5YtFHNx5upeqnwuw3U0C3IWRbjjolaRxC+l18zr96ei3KA==}
@@ -8481,6 +8506,14 @@ snapshots:
       reflect-metadata: 0.2.2
       rxjs: 7.8.2
 
+  '@nestjs/cache-manager@12.0.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(cache-manager@7.2.12)(keyv@5.6.0)(rxjs@7.8.2)':
+    dependencies:
+      '@nestjs/common': 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core': 12.7.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      cache-manager: 7.2.12
+      keyv: 5.6.0
+      rxjs: 7.8.2
+
   '@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)':
     dependencies:
       '@standard-schema/spec': 1.1.0
@@ -9860,6 +9893,11 @@ snapshots:
   byline@5.0.0: {}
 
   bytes@3.1.2: {}
+
+  cache-manager@7.2.12:
+    dependencies:
+      '@cacheable/utils': 2.5.2
+      keyv: 5.6.0
 
   cacheable@2.6.0:
     dependencies:

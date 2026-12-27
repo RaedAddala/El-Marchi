@@ -30,6 +30,10 @@
     "subject": "Your sign-in code",
     "body": "Enter this code to finish signing in. It works for {minutes, plural, one {# minute} other {# minutes}}. Never give it to anyone: {store} will not ask you for it."
   },
+  "account_deleted": {
+    "subject": "Your account is deleted",
+    "body": "Your account at {store} and what belonged to it are deleted, as you asked. If this was not you, write to us."
+  },
   "new_device": {
     "subject": "New sign-in to your account",
     "body": "Your account was signed in to from an address it has not been used from before."

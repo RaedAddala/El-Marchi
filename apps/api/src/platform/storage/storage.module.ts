@@ -1,12 +1,13 @@
-import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { CONFIG, type Config } from '../config/config.js';
+import { JobsModule } from '../jobs/jobs.module.js';
 import { localDriver } from './local.driver.js';
 import { MediaService } from './media.service.js';
 import { STORAGE_DRIVER, type StorageDriver } from './storage.driver.js';
 import { StorageService } from './storage.service.js';
 
-@Global()
 @Module({
+  imports: [JobsModule],
   providers: [
     {
       provide: STORAGE_DRIVER,

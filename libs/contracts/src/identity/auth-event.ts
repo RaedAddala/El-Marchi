@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 import { idSchema } from '../common/id.js';
 import { listQuerySchema } from '../common/list.js';
 
@@ -30,23 +30,23 @@ export type AuthEventType = z.infer<typeof authEventTypeSchema>;
 export const activitySchema = z.object({
   id: z.uuid(),
   type: authEventTypeSchema,
-  address: z.string().nullable(),
-  userAgent: z.string().nullable(),
+  address: z.nullable(z.string()),
+  userAgent: z.nullable(z.string()),
   createdAt: z.iso.datetime(),
 });
 
 export type Activity = z.infer<typeof activitySchema>;
 
-export const authEventSchema = activitySchema.extend({
-  userId: z.uuid().nullable(),
-  actorId: z.uuid().nullable(),
+export const authEventSchema = z.extend(activitySchema, {
+  userId: z.nullable(z.uuid()),
+  actorId: z.nullable(z.uuid()),
 });
 
 export type AuthEvent = z.infer<typeof authEventSchema>;
 
-export const listAuthEventsQuerySchema = listQuerySchema(['created_at'], 'desc').extend({
-  userId: idSchema.optional(),
-  type: authEventTypeSchema.optional(),
+export const listAuthEventsQuerySchema = z.extend(listQuerySchema(['created_at'], 'desc'), {
+  userId: z.optional(idSchema),
+  type: z.optional(authEventTypeSchema),
 });
 
 export type ListAuthEventsQuery = z.infer<typeof listAuthEventsQuerySchema>;

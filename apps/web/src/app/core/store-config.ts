@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import { type StoreConfig, storeConfigSchema } from '@el-marchi/contracts';
 import { LOCALES } from '@el-marchi/i18n';
 import { Api } from './api/api';
@@ -7,6 +7,7 @@ const UNKNOWN: StoreConfig = {
   name: 'El-Marchi',
   currency: 'TND',
   country: 'TN',
+  timeZone: 'Africa/Tunis',
   locales: LOCALES.map(({ code }) => code),
   defaultLocale: LOCALES[0].code,
   mailEnabled: false,
@@ -14,7 +15,7 @@ const UNKNOWN: StoreConfig = {
   paymentProviders: [],
 };
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class StoreConfigStore {
   private readonly api = inject(Api);
   private readonly loaded = signal<StoreConfig | undefined>(undefined);

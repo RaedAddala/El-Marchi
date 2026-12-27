@@ -39,8 +39,15 @@ export function tokenIn(mail: ReceivedMail): string {
   return token;
 }
 
-export function codeIn(mail: ReceivedMail): string {
-  const code = /^\d{6}$/m.exec(mail.Text)?.[0];
-  if (code === undefined) throw new Error('The mail has no code');
+const codeIn = (mail: ReceivedMail): string | undefined => /^\d{6}$/m.exec(mail.Text)?.[0];
+
+/** The first code, or a later one. Other mails may arrive between them. */
+export async function codeTo(address: string, count = 1): Promise<string> {
+  const codes = async () => (await mailsTo(address)).flatMap((mail) => codeIn(mail) ?? []);
+  await expect
+    .poll(async () => (await codes()).length, { timeout: 20_000, interval: 50 })
+    .toBeGreaterThanOrEqual(count);
+  const code = (await codes())[count - 1];
+  if (code === undefined) throw new Error('The mail went away');
   return code;
 }

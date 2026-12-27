@@ -9,15 +9,26 @@ import { Head } from '../../core/head';
 import { Language } from '../../core/i18n/language';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Session } from '../../core/session';
+import { Reveal } from '../../core/reveal';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { TextField } from '../../ui/text-field';
+import { Control, Field } from '../../ui/field';
 import { AuthFrame } from './auth-frame';
 import { takeLinkToken } from './link-token';
 
 @Component({
   selector: 'app-reset-password-page',
-  imports: [AuthFrame, Button, FormField, Notice, RouterLink, TextField, TranslocoPipe],
+  imports: [
+    AuthFrame,
+    Button,
+    FormField,
+    Notice,
+    Reveal,
+    RouterLink,
+    Control,
+    Field,
+    TranslocoPipe,
+  ],
   template: `
     <app-auth-frame
       [heading]="(state() === 'bad_link' ? 'confirm.badLink' : 'reset.title') | transloco"
@@ -25,18 +36,24 @@ import { takeLinkToken } from './link-token';
       <div class="flex flex-col gap-5">
         @switch (state()) {
           @case ('asking') {
-            <form novalidate (submit)="reset($event)" class="flex flex-col gap-5">
+            <form method="post" novalidate (submit)="reset($event)" class="flex flex-col gap-5">
               @if (problem(); as text) {
                 <app-notice kind="danger">{{ text }}</app-notice>
               }
-              <app-text-field
-                type="password"
-                autocomplete="new-password"
-                direction="ltr"
+              <app-field
                 [label]="'fields.newPassword' | transloco"
                 [hint]="'fields.passwordHint' | transloco"
-                [formField]="form.newPassword"
-              />
+              >
+                <input
+                  #secret
+                  type="password"
+                  autocomplete="new-password"
+                  dir="ltr"
+                  [formField]="form.newPassword"
+                  class="pe-12"
+                />
+                <app-reveal [field]="secret" />
+              </app-field>
               <button appButton type="submit" [busy]="form().submitting()">
                 {{ 'reset.submit' | transloco }}
               </button>
@@ -66,9 +83,13 @@ export class ResetPasswordPage {
   private readonly problems = inject(ProblemTexts);
   protected readonly state = signal<'asking' | 'done' | 'bad_link'>('asking');
   protected readonly problem = signal('');
-  protected readonly form = form(signal({ token: takeLinkToken(), newPassword: '' }), (path) => {
-    validateStandardSchema(path, resetPasswordSchema);
-  });
+  protected readonly form = form(
+    signal({ token: takeLinkToken(), newPassword: '' }),
+    (path) => {
+      validateStandardSchema(path, resetPasswordSchema);
+    },
+    { name: 'reset' },
+  );
 
   constructor() {
     inject(Head).setTitle('reset.title', { isPublic: false });

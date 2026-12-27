@@ -19,7 +19,7 @@
     "typecheck": "nx run-many --target=typecheck",
     "test": "nx run-many --target=test",
     "build": "nx run-many --target=build",
-    "e2e": "pnpm db:up && pnpm db:migrate && pnpm seed --count=60 && nx run-many --target=e2e",
+    "e2e": "pnpm db:up && pnpm db:migrate && pnpm seed --count=60 && nx run-many --targets=e2e,e2e-production --parallel=1",
     "db:up": "docker compose --env-file .env --file infra/compose.yaml up --detach --wait",
     "db:down": "docker compose --env-file .env --file infra/compose.yaml down",
     "db:reset": "docker compose --env-file .env --file infra/compose.yaml down --volumes && pnpm db:up",

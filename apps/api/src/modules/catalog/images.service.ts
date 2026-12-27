@@ -8,27 +8,16 @@ import { Injectable } from '@nestjs/common';
 import type { CurrentUser } from '../../platform/auth/current-user.js';
 import { Db } from '../../platform/db/db.js';
 import { ProblemException } from '../../platform/http/problem.js';
-import { MediaService, type Media } from '../../platform/storage/media.service.js';
+import { CatalogCache } from './catalog.cache.js';
+import { MediaService } from '../../platform/storage/media.service.js';
+import type { PictureRow } from './categories.queries.js';
 import {
   appendImage,
+  checkManaged,
   deleteImage,
-  findManaged,
   orderImages,
-  selectFirstImages,
-  selectImagesOf,
+  selectPicturesOf,
 } from './products.queries.js';
-
-interface ImageReference {
-  readonly id: string;
-  readonly mediaId: string;
-}
-
-const toImage = (id: string, media: Media): ProductImage => ({
-  id,
-  width: media.width,
-  height: media.height,
-  variants: [...media.variants],
-});
 
 const tooManyImages = (): ProblemException =>
   new ProblemException(409, CATALOG_PROBLEM_CODES.tooManyImages, {
@@ -39,32 +28,19 @@ const tooManyImages = (): ProblemException =>
 export class ImagesService {
   constructor(
     private readonly db: Db,
+    private readonly cache: CatalogCache,
     private readonly media: MediaService,
   ) {}
 
+  describe(picture: PictureRow): ProductImage;
+  describe(picture: PictureRow | null): ProductImage | null;
+  describe(picture: PictureRow | null): ProductImage | null {
+    return picture && { id: picture.id, ...this.media.describe(picture) };
+  }
+
   async of(productId: string): Promise<ProductImage[]> {
-    return [...(await this.resolve(await selectImagesOf(this.db.tx, productId))).values()];
-  }
-
-  async firstOf(productIds: readonly string[]): Promise<ReadonlyMap<string, ProductImage>> {
-    const rows = await selectFirstImages(this.db.tx, productIds);
-    const images = await this.resolve(rows);
-    return new Map(
-      rows.flatMap(({ id, productId }) => {
-        const image = images.get(id);
-        return image ? [[productId, image] as const] : [];
-      }),
-    );
-  }
-
-  async resolve(references: readonly ImageReference[]): Promise<ReadonlyMap<string, ProductImage>> {
-    const files = await this.media.findMany(references.map(({ mediaId }) => mediaId));
-    return new Map(
-      references.flatMap(({ id, mediaId }) => {
-        const media = files.get(mediaId);
-        return media ? [[id, toImage(id, media)] as const] : [];
-      }),
-    );
+    const pictures = await selectPicturesOf(this.db.tx, productId);
+    return pictures.map((picture) => this.describe(picture));
   }
 
   async add(productId: string, bytes: Uint8Array, worker: CurrentUser): Promise<ProductImage> {
@@ -72,9 +48,10 @@ export class ImagesService {
     await this.requireRoom(productId, worker, { hold: false });
     const media = await this.media.create({ bytes, ownerId: worker.id });
     try {
-      return await this.db.transaction(async () => {
+      return await this.cache.change(async () => {
         await this.requireRoom(productId, worker, { hold: true });
-        return toImage(await appendImage(this.db.tx, productId, media.id), media);
+        const { id: mediaId, ...picture } = media;
+        return { id: await appendImage(this.db.tx, productId, mediaId), ...picture };
       });
     } catch (error) {
       await this.media.delete(media.id);
@@ -83,8 +60,8 @@ export class ImagesService {
   }
 
   async remove(productId: string, id: string, worker: CurrentUser): Promise<void> {
-    await this.db.transaction(async () => {
-      const product = await findManaged(this.db.tx, productId, worker, { hold: true });
+    await this.cache.change(async () => {
+      const product = await checkManaged(this.db.tx, productId, worker, { hold: true });
       const mediaId = product && (await deleteImage(this.db.tx, productId, id));
       if (mediaId === undefined) throw new ProblemException(404, PROBLEM_CODES.notFound);
       await this.media.delete(mediaId);
@@ -92,11 +69,11 @@ export class ImagesService {
   }
 
   async order(productId: string, imageIds: readonly string[], worker: CurrentUser): Promise<void> {
-    await this.db.transaction(async () => {
-      if (!(await findManaged(this.db.tx, productId, worker, { hold: true }))) {
+    await this.cache.change(async () => {
+      if (!(await checkManaged(this.db.tx, productId, worker, { hold: true }))) {
         throw new ProblemException(404, PROBLEM_CODES.notFound);
       }
-      const existing = await selectImagesOf(this.db.tx, productId);
+      const existing = await selectPicturesOf(this.db.tx, productId);
       const wanted = new Set(imageIds);
       const isSame =
         wanted.size === imageIds.length &&
@@ -112,10 +89,10 @@ export class ImagesService {
     worker: CurrentUser,
     lock: { readonly hold: boolean },
   ): Promise<void> {
-    if (!(await findManaged(this.db.tx, productId, worker, lock))) {
+    if (!(await checkManaged(this.db.tx, productId, worker, lock))) {
       throw new ProblemException(404, PROBLEM_CODES.notFound);
     }
-    const existing = await selectImagesOf(this.db.tx, productId);
+    const existing = await selectPicturesOf(this.db.tx, productId);
     if (existing.length >= MAX_PRODUCT_IMAGES) throw tooManyImages();
   }
 }

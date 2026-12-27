@@ -53,7 +53,7 @@ describe('the application as production builds it, on an empty database', () => 
   });
 
   it('serves', async () => {
-    const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
 
     expect(healthSchema.parse(response.body)).toEqual({ status: 'ok' });
   });

@@ -2,7 +2,7 @@ import { problemSchema, sessionSchema, type Session } from '@el-marchi/contracts
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hashToken } from '../src/modules/identity/session-tokens.js';
+import { hashToken } from '../src/platform/auth/tokens.js';
 import { startTestApp, type TestApp } from './support/app.js';
 import {
   addPerson,

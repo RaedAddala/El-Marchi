@@ -8,7 +8,7 @@ import {
 import { argon2Sync, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Passwords } from '../src/modules/identity/passwords.js';
+import { Passwords } from '../src/modules/identity/auth/passwords.js';
 import { startTestApp, type TestApp } from './support/app.js';
 import { byCodeUnit } from './support/order.js';
 import {
@@ -380,6 +380,16 @@ describe('signing up, in and out', () => {
 
       expect(answers.slice(0, 20).every((answer) => answer.status === 401)).toBe(true);
       expect(answers.at(-1)?.status).toBe(429);
+    });
+
+    it('counts the addresses of one IPv6 connection together', async () => {
+      for (let guess = 0; guess < 20; guess += 1) {
+        const from = `2001:db8:5:5::${guess + 1}`;
+        await signIn(`neighbour-${guess}@example.test`, 'wrong password', from).expect(401);
+      }
+
+      await signIn('one-more@example.test', 'wrong password', '2001:db8:5:5:ffff::1').expect(429);
+      await signIn('one-more@example.test', 'wrong password', '2001:db8:5:6::1').expect(401);
     });
 
     it('is slowed down in the same way by asking to confirm it', async () => {

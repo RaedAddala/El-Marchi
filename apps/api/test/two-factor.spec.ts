@@ -2,7 +2,7 @@ import { problemSchema, signInResultSchema, type TwoFactorMode } from '@el-march
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
-import { codeIn, mailOn, mailsTo, mailTo } from './support/mailbox.js';
+import { codeTo, mailOn, mailsTo, mailTo } from './support/mailbox.js';
 import {
   addPerson,
   holding,
@@ -72,27 +72,22 @@ describe('the code at sign-in', () => {
       expect(mail.Subject).toBe('Votre code de connexion');
       expect(mail.Subject).not.toMatch(/\d/);
 
-      const done = await browser
-        .post('/api/v1/auth/two-factor/verify')
-        .send({ code: codeIn(mail) })
-        .expect(200);
+      const code = await codeTo(person.email);
+      const done = await browser.post('/api/v1/auth/two-factor/verify').send({ code }).expect(200);
 
       expect(signInResultSchema.parse(done.body)).toMatchObject({
         next: 'done',
         account: { id: person.id },
       });
       await browser.get('/api/v1/me').expect(200);
-      await browser
-        .post('/api/v1/auth/two-factor/verify')
-        .send({ code: codeIn(mail) })
-        .expect(401);
+      await browser.post('/api/v1/auth/two-factor/verify').send({ code }).expect(401);
     });
 
     it('is of no use in another browser', async () => {
       const person = await verified();
       await choose(person, true);
       await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
 
       const response = await holding(api, 'nothing')
         .post('/api/v1/auth/two-factor/verify')
@@ -106,7 +101,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       const { browser } = await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
       const guess = (given: string) =>
         browser.post('/api/v1/auth/two-factor/verify').send({ code: given });
 
@@ -127,7 +122,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       const { browser } = await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
 
       const answers = await Promise.all(
         Array.from({ length: 12 }, () =>
@@ -149,7 +144,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       const { browser } = await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
       const [row] = await runSql<{ minutes: number }>(
         api.database.url,
         `select round(extract(epoch from expires_at - last_sent_at) / 60)::int as minutes
@@ -170,7 +165,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       const { browser } = await begin(person);
-      const first = codeIn(await mailTo(person.email, 2));
+      const first = await codeTo(person.email);
       const resend = () => browser.post('/api/v1/auth/two-factor/resend').send({});
 
       const soon = await resend().expect(429);
@@ -185,7 +180,7 @@ describe('the code at sign-in', () => {
         );
       await aMinuteLater();
       await resend().expect(204);
-      const second = codeIn(await mailTo(person.email, 3));
+      const second = await codeTo(person.email, 2);
 
       if (first !== second) {
         await browser.post('/api/v1/auth/two-factor/verify').send({ code: first }).expect(401);
@@ -197,7 +192,7 @@ describe('the code at sign-in', () => {
       }
       await aMinuteLater();
       await resend().expect(429);
-      const last = codeIn(await mailTo(person.email, 5));
+      const last = await codeTo(person.email, 4);
       await browser.post('/api/v1/auth/two-factor/verify').send({ code: last }).expect(200);
     });
 
@@ -205,7 +200,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       const { browser } = await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
       await (
         await signedIn(api, person)
       )
@@ -228,7 +223,7 @@ describe('the code at sign-in', () => {
       const person = await verified();
       await choose(person, true);
       await begin(person);
-      const code = codeIn(await mailTo(person.email, 2));
+      const code = await codeTo(person.email);
 
       const [row] = await runSql<{ code_hash: string }>(
         api.database.url,

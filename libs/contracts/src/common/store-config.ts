@@ -1,11 +1,12 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 import { twoFactorModeSchema } from '../identity/security-settings.js';
 
 export const storeConfigSchema = z.object({
   name: z.string(),
   currency: z.string(),
   country: z.string(),
-  locales: z.array(z.string()).min(1),
+  timeZone: z.string(),
+  locales: z.array(z.string()).check(z.minLength(1)),
   defaultLocale: z.string(),
   mailEnabled: z.boolean(),
   twoFactor: twoFactorModeSchema,

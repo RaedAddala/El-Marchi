@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 
@@ -6,9 +6,7 @@ export const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 
 export const idempotencyKeySchema = z
   .string()
-  .min(1)
-  .max(MAX_IDEMPOTENCY_KEY_LENGTH)
-  .regex(/^[\x21-\x7E]*$/);
+  .check(z.minLength(1), z.maxLength(MAX_IDEMPOTENCY_KEY_LENGTH), z.regex(/^[\x21-\x7E]*$/));
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 

@@ -4,5 +4,14 @@
   "projectType": "application",
   "sourceRoot": "apps/web-e2e/src",
   "tags": ["type:e2e", "scope:web"],
-  "implicitDependencies": ["api", "web"]
+  "implicitDependencies": ["api", "web"],
+  "targets": {
+    "e2e-production": {
+      "command": "playwright test --config playwright.production.config.ts",
+      "dependsOn": ["api:build", "web:build"],
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    }
+  }
 }

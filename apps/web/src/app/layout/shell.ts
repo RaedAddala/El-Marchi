@@ -1,8 +1,14 @@
-import { Component, type ElementRef, inject, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { filter, map, pairwise } from 'rxjs';
+import { StepUp } from '../core/api/step-up';
 import { StoreConfigStore } from '../core/store-config';
 import { ToastOutlet } from '../ui/toast';
 import { ErrorPage } from './error-page';
@@ -18,7 +24,7 @@ import { StepUpDialog } from './step-up-dialog';
     <a
       href="#content"
       (click)="skip($event)"
-      class="sr-only z-50 rounded-control bg-action px-4 py-3 text-on-action focus:not-sr-only focus:absolute focus:start-4 focus:top-4"
+      class="sr-only z-50 rounded-control bg-action px-4 py-3 text-on-action focus:not-sr-only focus:absolute focus:inset-s-4 focus:top-4"
       >{{ 'common.skip' | transloco }}</a
     >
     <app-header />
@@ -30,27 +36,27 @@ import { StepUpDialog } from './step-up-dialog';
       }
     </main>
     <app-footer />
-    <app-step-up-dialog />
+    @defer (when stepUp.isAsked()) {
+      <app-step-up-dialog />
+    }
     <app-toast-outlet [closeLabel]="'common.close' | transloco" />
   `,
 })
 export class Shell {
   protected readonly config = inject(StoreConfigStore);
+  protected readonly stepUp = inject(StepUp);
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
 
   constructor() {
+    const { lastSuccessfulNavigation } = inject(Router);
+    const path = computed(() => lastSuccessfulNavigation()?.finalUrl?.toString().split(/[?#]/)[0]);
+    let before: string | undefined;
     // A new page is read out from its start. Another filter or tab of the same page is not one.
-    inject(Router)
-      .events.pipe(
-        filter((event) => event instanceof NavigationEnd),
-        map(({ urlAfterRedirects }) => urlAfterRedirects.split(/[?#]/)[0]),
-        pairwise(),
-        filter(([before, after]) => before !== after),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => {
-        this.focusContent();
-      });
+    afterRenderEffect(() => {
+      const now = path();
+      if (before !== undefined && before !== now) this.focusContent();
+      before = now;
+    });
   }
 
   protected skip(event: Event): void {

@@ -2,7 +2,7 @@ import type * as z from 'zod';
 
 export interface JobDefinition<Data extends object> {
   readonly name: string;
-  readonly schema: z.ZodType<Data>;
+  readonly schema: z.core.$ZodType<Data>;
 }
 
 /**
@@ -11,7 +11,7 @@ export interface JobDefinition<Data extends object> {
  */
 export function defineJob<Data extends object>(
   name: string,
-  schema: z.ZodType<Data>,
+  schema: z.core.$ZodType<Data>,
 ): JobDefinition<Data> {
   return { name, schema };
 }

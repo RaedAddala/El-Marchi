@@ -39,7 +39,10 @@ type Sample = z.infer<typeof sampleSchema>;
 const sampleSummarySchema = z.object({ key: z.string(), value: z.string() });
 type SampleSummary = z.infer<typeof sampleSummarySchema>;
 
-const listSamplesSchema = listQuerySchema(['key', 'value']).extend(searchQuerySchema.shape);
+const listSamplesSchema = z.object({
+  ...listQuerySchema(['key', 'value']).shape,
+  ...searchQuerySchema.shape,
+});
 type ListSamples = z.output<typeof listSamplesSchema>;
 
 const createPairSchema = z.object({ first: z.string(), second: z.string(), fail: z.boolean() });
@@ -83,7 +86,7 @@ export class SamplesController {
     const [total] = await this.db.tx.select({ total: count() }).from(settings).where(matches);
     return toPage(
       rows.map((row) => ({ key: row.key, value: String(row.value) })),
-      total?.total ?? 0,
+      { total: total?.total ?? 0 },
       query,
     );
   }
@@ -159,6 +162,13 @@ export class SamplesController {
     await this.db.transaction(() =>
       this.db.tx.execute(sql`select pg_advisory_xact_lock(${SLOW_SAMPLE_LOCK})`),
     );
+    return { ok: true };
+  }
+
+  @Get('endless')
+  @Returns(outcomeSchema)
+  async endless(): Promise<Outcome> {
+    await this.db.tx.execute(sql`select pg_sleep(60)`);
     return { ok: true };
   }
 

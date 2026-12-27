@@ -14,7 +14,9 @@ export function applyPublicCache(
   body: unknown,
 ): void {
   const tag = createHash('sha256').update(JSON.stringify(body)).digest('base64url');
-  response.setHeader('Cache-Control', `public, max-age=${policy.maxAge}`);
+  const { maxAge, staleFor } = policy;
+  const stale = staleFor === undefined ? '' : `, stale-while-revalidate=${staleFor}`;
+  response.setHeader('Cache-Control', `public, max-age=${maxAge}${stale}`);
   response.setHeader('ETag', `"${tag}"`);
   if (varies.length > 0) response.vary(varies.join(', '));
 }

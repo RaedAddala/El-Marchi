@@ -24,3 +24,8 @@ export const CurrentUser = createParamDecorator((_data: unknown, context: Execut
   }
   return user;
 });
+
+/** For a route that is `@Public({ knowsUser: true })`. */
+export const MaybeUser = createParamDecorator((_data: unknown, context: ExecutionContext) =>
+  users.get(context.switchToHttp().getRequest<Request>()),
+);

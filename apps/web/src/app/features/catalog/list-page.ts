@@ -1,10 +1,11 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   MAX_AMOUNT,
   MAX_SEARCH_LENGTH,
   pageSchema,
   productSummarySchema,
+  sellerSummarySchema,
 } from '@el-marchi/contracts';
 import { translateSignal, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { apiResource } from '../../core/api/api';
@@ -16,11 +17,10 @@ import { NotFoundPage } from '../../core/not-found-page';
 import { StoreConfigStore } from '../../core/store-config';
 import { Breadcrumb, type Crumb } from '../../ui/breadcrumb';
 import { Button } from '../../ui/button';
+import { Field } from '../../ui/field';
 import { Icon } from '../../ui/icon';
 import { Pagination } from '../../ui/pagination';
-import { SelectField } from '../../ui/select-field';
 import { StateMessage } from '../../ui/state-message';
-import { TextField } from '../../ui/text-field';
 import { ProductGrid } from './product-grid';
 
 const PAGE_SIZE = 24;
@@ -35,19 +35,22 @@ const SORTS = {
 
 type Sort = keyof typeof SORTS;
 
+/** A form that the browser sends itself has its empty fields in the address too. */
+const textOrNothing = (text: string | undefined): string | undefined =>
+  text === '' ? undefined : text;
+
 @Component({
   selector: 'app-list-page',
   imports: [
     Breadcrumb,
     Button,
+    Field,
     Icon,
     NotFoundPage,
     Pagination,
     ProductGrid,
     RouterLink,
-    SelectField,
     StateMessage,
-    TextField,
     TranslocoPipe,
   ],
   templateUrl: './list-page.html',
@@ -55,7 +58,8 @@ type Sort = keyof typeof SORTS;
 export class ListPage {
   readonly slug = input<string>();
   readonly q = input<string>();
-  readonly seller = input<string>();
+  readonly seller = input(undefined, { transform: textOrNothing });
+  readonly inStock = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
   readonly sort = input<string>();
@@ -67,9 +71,8 @@ export class ListPage {
   private readonly language = inject(Language);
   protected readonly categories = inject(Categories);
   protected readonly formats = inject(Formats);
-  protected readonly areFiltersOpen = signal(false);
 
-  private readonly words = computed(() => {
+  protected readonly words = computed(() => {
     const words = this.q()?.trim().slice(0, MAX_SEARCH_LENGTH);
     return words === '' ? undefined : words;
   });
@@ -77,25 +80,51 @@ export class ListPage {
     const page = Number(this.page() ?? 1);
     return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
   });
+  protected readonly isInStock = computed(() => this.inStock() === 'true');
+  private readonly standardOrder = computed((): Sort => (this.words() ? 'relevance' : 'newest'));
   protected readonly order = computed((): Sort => {
     const wanted = this.sort();
-    const standard: Sort = this.words() ? 'relevance' : 'newest';
-    return wanted !== undefined && Object.hasOwn(SORTS, wanted) ? (wanted as Sort) : standard;
+    return wanted !== undefined && Object.hasOwn(SORTS, wanted)
+      ? (wanted as Sort)
+      : this.standardOrder();
+  });
+  /** Whoever types 500 to 100 means the prices between them. */
+  private readonly prices = computed(() => {
+    const [from, to] = [this.amount(this.from()), this.amount(this.to())];
+    return from !== undefined && to !== undefined && from > to ? [to, from] : [from, to];
   });
 
-  protected readonly list = apiResource(pageSchema(productSummarySchema), () => ({
-    path: '/products',
-    query: {
-      ...SORTS[this.order()],
-      page: this.number(),
-      pageSize: PAGE_SIZE,
-      q: this.words(),
-      category: this.slug(),
-      seller: this.seller(),
-      minPrice: this.amount(this.from()),
-      maxPrice: this.amount(this.to()),
+  protected readonly list = apiResource(
+    pageSchema(productSummarySchema),
+    () => ({
+      path: '/products',
+      query: {
+        ...SORTS[this.order()],
+        page: this.number(),
+        pageSize: PAGE_SIZE,
+        q: this.words(),
+        category: this.slug(),
+        seller: this.seller(),
+        inStock: this.isInStock() || undefined,
+        minPrice: this.prices()[0],
+        maxPrice: this.prices()[1],
+      },
+    }),
+    {
+      // Other goods never stand under a new title.
+      sameWhile: () => [this.slug(), this.words(), this.seller()].join('|'),
+      isRemembered: true,
     },
-  }));
+  );
+  protected readonly shops = apiResource(
+    pageSchema(sellerSummarySchema),
+    () => ({ path: '/sellers', query: { pageSize: 100 } }),
+    { sameWhile: () => true, isRemembered: true },
+  );
+  protected readonly isBeyond = computed(() => {
+    const found = this.list.value();
+    return found?.items.length === 0 && found.total > 0;
+  });
 
   protected readonly category = computed(() => {
     const slug = this.slug();
@@ -121,10 +150,8 @@ export class ListPage {
     if (category) return category.name;
     const q = this.words();
     if (q !== undefined) return this.texts.translate('list.resultsFor', { q });
-    const [first] = this.list.hasValue() ? this.list.value().items : [];
-    return this.seller() !== undefined && first
-      ? this.texts.translate('list.from', { seller: first.seller.name })
-      : everything;
+    const shop = this.shops.value()?.items.find(({ slug }) => slug === this.seller());
+    return shop ? this.texts.translate('list.from', { seller: shop.name }) : everything;
   });
   protected readonly crumbs = computed((): Crumb[] => {
     const home = this.language.home();
@@ -147,7 +174,9 @@ export class ListPage {
       .filter((name) => name !== 'relevance' || this.words() !== undefined)
       .map((value) => ({ value, text: this.texts.translate(`list.sorts.${value}`) }));
   });
-  protected readonly isFiltered = computed(() => Boolean(this.from() ?? this.to()));
+  protected readonly isFiltered = computed(() =>
+    [this.from(), this.to(), this.seller(), this.isInStock()].some(Boolean),
+  );
 
   constructor() {
     const head = inject(Head);
@@ -164,28 +193,43 @@ export class ListPage {
         description: this.texts.translate('list.description', { name, store }),
         image: this.category()?.image?.variants.at(-1)?.url,
         // Endless combinations of words and prices are no pages of their own.
-        isPublic: !this.words() && !this.isFiltered() && this.seller() === undefined,
+        isPublic: !this.words() && !this.isFiltered() && !this.isBeyond(),
         ...(page > 1 && { query: { page } }),
       });
     });
   }
 
+  /** Of this list, for a browser that sends the form itself. */
+  protected readonly path = computed(() => {
+    const slug = this.slug();
+    const rest = slug === undefined ? ['products'] : ['categories', slug];
+    return `/${[this.language.code(), ...rest].join('/')}`;
+  });
+
   protected linkTo(slug: string): string[] {
     return this.language.home().concat('categories', slug);
   }
 
-  protected async filter(change: Record<string, string | null>): Promise<void> {
+  protected async filter(event: Event, form: HTMLFormElement): Promise<void> {
+    event.preventDefault();
+    const typed = new FormData(form);
+    const valueOf = (name: string): string | null => {
+      const value = typed.get(name);
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+    };
+    const sort = valueOf('sort');
     await this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { ...change, page: null },
+      queryParams: {
+        from: valueOf('from'),
+        to: valueOf('to'),
+        seller: valueOf('seller'),
+        inStock: valueOf('inStock'),
+        sort: sort === this.standardOrder() ? null : sort,
+        page: null,
+      },
       queryParamsHandling: 'merge',
     });
-  }
-
-  protected async filterByPrice(event: Event, from: string, to: string): Promise<void> {
-    event.preventDefault();
-    this.areFiltersOpen.set(false);
-    await this.filter({ from: from.trim() || null, to: to.trim() || null });
   }
 
   private amount(typed: string | undefined): number | undefined {

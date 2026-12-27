@@ -1,7 +1,7 @@
 <section class="overflow-hidden bg-band pt-12 text-on-band md:pt-16">
   <div class="page">
     <div class="flex flex-wrap items-end justify-between gap-x-16 gap-y-5 pb-12">
-      <h1 class="max-w-[12em] text-[clamp(2.5rem,6vw,5rem)] leading-[1.08]">
+      <h1 class="max-w-[12em] text-hero leading-[1.08]">
         {{ 'home.title' | transloco }}
       </h1>
       <p class="max-w-[26em] pb-2 text-lg text-on-band-quiet">{{ 'home.text' | transloco }}</p>
@@ -27,7 +27,7 @@
                   />
                 }
               </span>
-              <span class="font-display text-[1.3125rem] font-medium whitespace-nowrap">{{
+              <span class="font-display text-xl font-medium whitespace-nowrap">{{
                 department.name
               }}</span>
             </a>
@@ -41,7 +41,7 @@
 @if (!newest.error()) {
   <section class="page pt-18">
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pb-7">
-      <h2 class="text-[2.125rem]">{{ 'home.newest' | transloco }}</h2>
+      <h2 class="text-section">{{ 'home.newest' | transloco }}</h2>
       <a
         appLink
         [routerLink]="language.home().concat('products')"
@@ -55,7 +55,7 @@
 }
 @if (featured.value()?.total !== 0 && !featured.error()) {
   <section class="page pt-18">
-    <h2 class="pb-7 text-[2.125rem]">{{ 'home.featured' | transloco }}</h2>
+    <h2 class="pb-7 text-section">{{ 'home.featured' | transloco }}</h2>
     <app-product-grid [products]="featured.value()?.items" />
   </section>
 }

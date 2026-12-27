@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from 'zod/mini';
 import { listQuerySchema, searchQuerySchema } from '../common/list.js';
 import { newPasswordSchema } from './fields.js';
 import { ROLES, roleSchema } from './roles.js';
@@ -11,7 +11,7 @@ export const userSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   name: z.string(),
-  phone: z.string().nullable(),
+  phone: z.nullable(z.string()),
   locale: z.string(),
   roles: z.array(roleSchema),
   status: userStatusSchema,
@@ -21,21 +21,22 @@ export const userSchema = z.object({
 
 export type User = z.infer<typeof userSchema>;
 
-export const listUsersQuerySchema = listQuerySchema(['created_at', 'email', 'name'], 'desc')
-  .extend(searchQuerySchema.shape)
-  .extend({
-    role: roleSchema.optional(),
-    status: userStatusSchema.optional(),
-  });
+export const listUsersQuerySchema = z.extend(
+  z.extend(listQuerySchema(['created_at', 'email', 'name'], 'desc'), searchQuerySchema.shape),
+  {
+    role: z.optional(roleSchema),
+    status: z.optional(userStatusSchema),
+  },
+);
 
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 
 export const updateUserSchema = z.object({
-  roles: z
-    .array(roleSchema)
-    .min(1)
-    .max(ROLES.length)
-    .refine((roles) => new Set(roles).size === roles.length, { error: 'names a role twice' }),
+  roles: z.array(roleSchema).check(
+    z.minLength(1),
+    z.maxLength(ROLES.length),
+    z.refine((roles) => new Set(roles).size === roles.length, { error: 'names a role twice' }),
+  ),
 });
 
 export type UpdateUser = z.infer<typeof updateUserSchema>;
