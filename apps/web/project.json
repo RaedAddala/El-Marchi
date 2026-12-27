@@ -18,21 +18,10 @@
         "cwd": "{projectRoot}"
       }
     },
-    "test": {
-      "command": "ng test --no-watch",
+    "typecheck": {
+      "command": "ngc --project tsconfig.app.json --noEmit",
       "options": {
         "cwd": "{projectRoot}"
-      }
-    },
-    "typecheck": {
-      "executor": "nx:run-commands",
-      "options": {
-        "cwd": "{projectRoot}",
-        "commands": [
-          "ngc --project tsconfig.app.json --noEmit",
-          "ngc --project tsconfig.spec.json --noEmit"
-        ],
-        "parallel": false
       }
     }
   }

@@ -1,0 +1,137 @@
+@if (isUnknown()) {
+  <app-not-found-page />
+} @else {
+  <div class="page pt-6">
+    <app-breadcrumb [label]="'common.breadcrumb' | transloco" [crumbs]="crumbs()" />
+    <h1 class="pt-3 pb-8 text-[clamp(2rem,4vw,2.875rem)]">
+      <bdi>{{ heading() }}</bdi>
+    </h1>
+
+    <div class="gap-x-12 md:grid md:grid-cols-[14rem_1fr]">
+      <aside [attr.aria-label]="'list.filters' | transloco">
+        <button
+          appButton="secondary"
+          type="button"
+          [attr.aria-expanded]="areFiltersOpen()"
+          aria-controls="filters"
+          (click)="areFiltersOpen.set(!areFiltersOpen())"
+          class="mb-6 w-full md:hidden!"
+        >
+          <app-icon name="filter" class="size-5!" />
+          {{ 'list.filters' | transloco }}
+        </button>
+
+        <div
+          id="filters"
+          class="flex-col gap-8 pb-8 md:flex"
+          [class]="areFiltersOpen() ? 'flex' : 'hidden'"
+        >
+          <nav [attr.aria-label]="'list.categories' | transloco">
+            <h2 class="pb-1.5 text-lg">
+              {{ department()?.name ?? ('list.categories' | transloco) }}
+            </h2>
+            <ul>
+              @if (department(); as parent) {
+                <li>
+                  <a
+                    [routerLink]="linkTo(parent.slug)"
+                    [attr.aria-current]="parent === category() ? 'page' : null"
+                    class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                    >{{ 'list.all' | transloco }}</a
+                  >
+                </li>
+              }
+              @for (choice of choices(); track choice.id) {
+                <li>
+                  <a
+                    [routerLink]="linkTo(choice.slug)"
+                    [attr.aria-current]="choice === category() ? 'page' : null"
+                    class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                    >{{ choice.name }}</a
+                  >
+                </li>
+              }
+            </ul>
+          </nav>
+
+          <form (submit)="filterByPrice($event, lowest.value(), highest.value())">
+            <h2 class="pb-3 text-lg">
+              {{ 'list.price' | transloco: { currency: formats.currency() } }}
+            </h2>
+            <div class="flex gap-3">
+              <app-text-field
+                #lowest
+                name="from"
+                inputMode="decimal"
+                direction="ltr"
+                [label]="'list.priceFrom' | transloco"
+                [value]="from() ?? ''"
+              />
+              <app-text-field
+                #highest
+                name="to"
+                inputMode="decimal"
+                direction="ltr"
+                [label]="'list.priceTo' | transloco"
+                [value]="to() ?? ''"
+              />
+            </div>
+            <button appButton="secondary" type="submit" class="mt-4 w-full">
+              {{ 'list.apply' | transloco }}
+            </button>
+          </form>
+          @if (isFiltered()) {
+            <button appButton="quiet" type="button" (click)="filter({ from: null, to: null })">
+              {{ 'list.clear' | transloco }}
+            </button>
+          }
+        </div>
+      </aside>
+
+      <section [attr.aria-label]="heading()" [attr.aria-busy]="list.isLoading()">
+        @if (list.error()) {
+          <app-state-message
+            [heading]="'error.title' | transloco"
+            [text]="'problems.internal_error' | transloco"
+          >
+            <button appButton type="button" (click)="list.reload()">
+              {{ 'common.retry' | transloco }}
+            </button>
+          </app-state-message>
+        } @else {
+          <div class="flex flex-wrap items-end justify-between gap-4 pb-7">
+            <p role="status" class="py-2.5 text-quiet">
+              @if (list.value(); as found) {
+                {{ 'list.count' | transloco: { count: found.total } }}
+              }
+            </p>
+            <app-select-field
+              [label]="'list.sort' | transloco"
+              [choices]="sorts()"
+              [value]="order()"
+              (valueChange)="filter({ sort: $event })"
+              class="w-56"
+            />
+          </div>
+          @if (list.value()?.items?.length === 0) {
+            <app-state-message
+              [heading]="'list.empty' | transloco"
+              [text]="'list.emptyText' | transloco"
+            />
+          } @else {
+            <app-product-grid [products]="list.value()?.items" [priority]="true" />
+          }
+          @if (list.value(); as found) {
+            <app-pagination
+              [page]="number()"
+              [pageSize]="found.pageSize"
+              [total]="found.total"
+              [text]="formats.pagination()"
+              class="block pt-14"
+            />
+          }
+        }
+      </section>
+    </div>
+  </div>
+}

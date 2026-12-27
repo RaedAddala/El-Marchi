@@ -1,0 +1,61 @@
+<section class="overflow-hidden bg-band pt-12 text-on-band md:pt-16">
+  <div class="page">
+    <div class="flex flex-wrap items-end justify-between gap-x-16 gap-y-5 pb-12">
+      <h1 class="max-w-[12em] text-[clamp(2.5rem,6vw,5rem)] leading-[1.08]">
+        {{ 'home.title' | transloco }}
+      </h1>
+      <p class="max-w-[26em] pb-2 text-lg text-on-band-quiet">{{ 'home.text' | transloco }}</p>
+    </div>
+
+    <nav [attr.aria-label]="'home.departments' | transloco" class="-mx-1 overflow-x-auto px-1 pt-1">
+      <ul class="flex items-end gap-3.5">
+        @for (department of categories.departments(); track department.id) {
+          <li class="min-w-36 flex-1">
+            <a
+              [routerLink]="language.home().concat('categories', department.slug)"
+              class="flex flex-col items-center gap-4 rounded-t-arch px-4 pt-11 pb-5 text-on-plate outline-offset-[-6px] hover:underline"
+              [class]="plateOf($index)"
+            >
+              <span class="block aspect-square w-full max-w-31">
+                @if (department.image; as image) {
+                  <app-picture
+                    [source]="image"
+                    alt=""
+                    sizes="8rem"
+                    [priority]="$index < 3"
+                    class="on-plate size-full"
+                  />
+                }
+              </span>
+              <span class="font-display text-[1.3125rem] font-medium whitespace-nowrap">{{
+                department.name
+              }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+  </div>
+</section>
+
+@if (!newest.error()) {
+  <section class="page pt-18">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pb-7">
+      <h2 class="text-[2.125rem]">{{ 'home.newest' | transloco }}</h2>
+      <a
+        appLink
+        [routerLink]="language.home().concat('products')"
+        [queryParams]="{ sort: 'newest' }"
+        class="py-2.5"
+        >{{ 'home.seeNewest' | transloco }}</a
+      >
+    </div>
+    <app-product-grid [products]="newest.value()?.items" />
+  </section>
+}
+@if (featured.value()?.total !== 0 && !featured.error()) {
+  <section class="page pt-18">
+    <h2 class="pb-7 text-[2.125rem]">{{ 'home.featured' | transloco }}</h2>
+    <app-product-grid [products]="featured.value()?.items" />
+  </section>
+}

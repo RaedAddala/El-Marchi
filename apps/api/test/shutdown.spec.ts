@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
@@ -36,8 +37,8 @@ describe('stopping the application', () => {
       )
       .toBe(1);
     const stopped = api.app.close();
-    // Let the request go only once the server has stopped accepting: an answer
-    // that arrived before then would say nothing about what stopping waits for.
+    // Only once the server has stopped accepting: an earlier answer would say nothing about
+    // what stopping waits for.
     await expect
       .poll(() => api.app.getHttpServer().listening, { timeout: 30_000, interval: 20 })
       .toBe(false);
@@ -58,6 +59,8 @@ describe('stopping the application', () => {
     );
     expect(connections).toEqual([{ open: 0 }]);
 
+    // `api.close()` would stop the application a second time.
     await api.database.drop();
+    await rm(api.storageRoot, { recursive: true, force: true });
   });
 });

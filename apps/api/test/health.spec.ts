@@ -13,7 +13,7 @@ describe('GET /api/v1/health', () => {
     await api.close();
   });
 
-  it('answers ok when the database answers, and forbids caching', async () => {
+  it('answers ok when the database and the file storage answer, and forbids caching', async () => {
     const response = await api.http.get('/api/v1/health').expect(200);
 
     expect(healthSchema.parse(response.body)).toEqual({ status: 'ok' });
@@ -50,5 +50,26 @@ describe('GET /api/v1/health without a database', () => {
     const problem = problemSchema.parse(response.body);
     expect(problem.code).toBe(PROBLEM_CODES.serviceUnavailable);
     expect(JSON.stringify(response.body)).not.toMatch(/database|ECONNREFUSED|127\.0\.0\.1/i);
+  });
+});
+
+describe('GET /api/v1/health without usable file storage', () => {
+  let api: TestApp;
+
+  beforeAll(async () => {
+    // A path below a file can never be a folder.
+    api = await startTestApp({ env: { STORAGE_LOCAL_ROOT: '/dev/null/storage' } });
+  });
+
+  afterAll(async () => {
+    await api.close();
+  });
+
+  it('answers 503 without saying why, although the database answers', async () => {
+    const response = await api.http.get('/api/v1/health').expect(503);
+
+    const problem = problemSchema.parse(response.body);
+    expect(problem.code).toBe(PROBLEM_CODES.serviceUnavailable);
+    expect(JSON.stringify(response.body)).not.toMatch(/storage|ENOTDIR|dev\/null/i);
   });
 });

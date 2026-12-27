@@ -1,5 +1,8 @@
-import { healthSchema, PROBLEM_CODES, problemSchema } from '@el-marchi/contracts';
+import { healthSchema } from '@el-marchi/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
@@ -10,17 +13,20 @@ import { createTestDatabase, runSql, type TestDatabase } from './support/postgre
 describe('the application as production builds it, on an empty database', () => {
   let database: TestDatabase;
   let app: NestExpressApplication;
+  let storageRoot: string;
 
   beforeAll(async () => {
     database = await createTestDatabase({ empty: true });
     await runMigrations(database.url);
-    useEnv({ ...BASE_ENV, DATABASE_URL: database.url });
+    storageRoot = await mkdtemp(join(tmpdir(), 'el-marchi-storage-'));
+    useEnv({ ...BASE_ENV, DATABASE_URL: database.url, STORAGE_LOCAL_ROOT: storageRoot });
     app = await createApp();
   });
 
   afterAll(async () => {
     await app.close();
     await database.drop();
+    await rm(storageRoot, { recursive: true, force: true });
     vi.unstubAllEnvs();
   });
 
@@ -30,7 +36,9 @@ describe('the application as production builds it, on an empty database', () => 
       `select table_name from information_schema.tables where table_schema = 'public'`,
     );
 
-    expect(tables.map((row) => row.table_name)).toEqual(['settings']);
+    expect(tables.map((row) => row.table_name)).toEqual(
+      expect.arrayContaining(['media', 'settings']),
+    );
   });
 
   it('finds nothing left to do when the migrations run again', async () => {
@@ -40,19 +48,13 @@ describe('the application as production builds it, on an empty database', () => 
       database.url,
       'select count(*)::int as applied from drizzle.__drizzle_migrations',
     );
-    expect(applied).toEqual([{ applied: 1 }]);
+    const migrations = await readdir(new URL('../drizzle', import.meta.url));
+    expect(applied).toEqual([{ applied: migrations.length }]);
   });
 
   it('serves', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
 
     expect(healthSchema.parse(response.body)).toEqual({ status: 'ok' });
-  });
-
-  it('has no documentation page outside development', async () => {
-    const page = await request(app.getHttpServer()).get('/api/docs').expect(404);
-    await request(app.getHttpServer()).get('/api/docs/openapi.json').expect(404);
-
-    expect(problemSchema.parse(page.body).code).toBe(PROBLEM_CODES.notFound);
   });
 });

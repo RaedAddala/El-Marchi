@@ -7,12 +7,10 @@ import {
   type Config,
 } from './platform/config/config.js';
 
-/** How long a shutdown may take before the process is ended regardless. */
 const SHUTDOWN_GRACE_MS = 10_000;
 
 try {
-  // Checked here first, so that a wrong environment is reported in a few plain
-  // lines and not in the middle of the framework's start-up output.
+  // First, so that a wrong environment is reported in a few plain lines.
   loadConfig(process.env);
 
   const app = await createApp();

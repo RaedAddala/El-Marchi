@@ -1,5 +1,57 @@
 {
   "common": {
-    "greeting": "Hello,"
+    "greeting": "Hello {name},",
+    "link_hint": "If the button does not work, open this address:",
+    "details": "When: {time}\nAddress: {address}\nBrowser: {browser}",
+    "advice": "If this was you, there is nothing to do. If it was not, change your password now and sign out your other devices.",
+    "sender": "{store} sent this mail because of something that happened on your account."
+  },
+  "verify_email": {
+    "subject": "Confirm your email address",
+    "body": "Welcome to {store}. Confirm that this address is yours, and you can order and sell. The link works for {minutes, plural, one {# minute} other {# minutes}}. If you did not create an account, ignore this mail.",
+    "action": "Confirm my address"
+  },
+  "account_exists": {
+    "subject": "You already have an account",
+    "body": "Someone, probably you, tried to use this address for an account at {store}. There is one already, so nothing was changed. Sign in with your password, or choose a new one if you no longer know it.",
+    "action": "Sign in"
+  },
+  "password_reset": {
+    "subject": "Choose a new password",
+    "body": "You asked for a new password. The link works once, for {minutes, plural, one {# minute} other {# minutes}}. If you did not ask, ignore this mail: your password stays as it is.",
+    "action": "Choose a new password"
+  },
+  "confirm_new_email": {
+    "subject": "Confirm your new address",
+    "body": "You asked to use this address for your account at {store}. The change takes effect when you confirm it. The link works for {minutes, plural, one {# minute} other {# minutes}}.",
+    "action": "Use this address"
+  },
+  "two_factor_code": {
+    "subject": "Your sign-in code",
+    "body": "Enter this code to finish signing in. It works for {minutes, plural, one {# minute} other {# minutes}}. Never give it to anyone: {store} will not ask you for it."
+  },
+  "new_device": {
+    "subject": "New sign-in to your account",
+    "body": "Your account was signed in to from an address it has not been used from before."
+  },
+  "password_changed": {
+    "subject": "Your password was changed",
+    "body": "The password of your account was changed, and your other devices were signed out."
+  },
+  "email_changed": {
+    "subject": "Your email address was changed",
+    "body": "Your account at {store} now uses another email address. This is the last mail to this one."
+  },
+  "two_factor_enabled": {
+    "subject": "Sign-in codes are on",
+    "body": "From now on you need a code sent by mail to sign in."
+  },
+  "two_factor_disabled": {
+    "subject": "Sign-in codes are off",
+    "body": "You no longer need a code sent by mail to sign in."
+  },
+  "session_replayed": {
+    "subject": "We signed out one of your devices",
+    "body": "A sign-in of yours was used from two places at once, which can mean that it was copied. We ended it."
   }
 }

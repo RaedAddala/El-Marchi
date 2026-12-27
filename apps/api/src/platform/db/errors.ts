@@ -1,13 +1,11 @@
-/** The PostgreSQL error classes the API answers to in a particular way. */
 export const PG_ERROR = {
   uniqueViolation: '23505',
+  restrictViolation: '23001',
   foreignKeyViolation: '23503',
   invalidTextRepresentation: '22P02',
 } as const;
 
-/** What the database reported, without the values of the failed statement. */
-export interface DatabaseFailure {
-  /** PostgreSQL's five-character SQLSTATE. */
+interface DatabaseFailure {
   readonly code: string;
   readonly message: string;
   readonly table: string | undefined;
@@ -15,10 +13,7 @@ export interface DatabaseFailure {
   readonly constraint: string | undefined;
 }
 
-/**
- * Finds the database's own error in what a query threw. Drizzle wraps it, so
- * the chain of causes is searched. Returns nothing for any other error.
- */
+/** Drizzle wraps the database's own error, so the chain of causes is searched. */
 export function databaseFailure(error: unknown): DatabaseFailure | undefined {
   const seen = new Set<unknown>();
   for (let current = error; current instanceof Error && !seen.has(current);) {

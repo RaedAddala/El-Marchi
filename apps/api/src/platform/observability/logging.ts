@@ -3,7 +3,6 @@ import { pinoHttp, type HttpLogger, type Options } from 'pino-http';
 import type { Config } from '../config/config.js';
 import { requestIdOf } from '../http/request-id.js';
 
-/** Field names whose values never reach the log, wherever an object that is logged has them. */
 const SENSITIVE_FIELDS = [
   'password',
   'newPassword',
@@ -16,6 +15,8 @@ const SENSITIVE_FIELDS = [
   'databaseUrl',
   'smtpUrl',
   'connectionString',
+  'accessKeyId',
+  'secretAccessKey',
   'authorization',
   'cookie',
   'set-cookie',
@@ -29,20 +30,13 @@ const SENSITIVE_FIELDS = [
 /** A field as a redaction path names it: one with a dash in its name is written in brackets. */
 const asPathSegment = (field: string): string => (field.includes('-') ? `["${field}"]` : field);
 
-/** The fields above at the top of a logged object and up to three levels inside it. */
 const REDACTED_PATHS = ['', '*.', '*.*.', '*.*.*.'].flatMap((prefix) =>
   SENSITIVE_FIELDS.map((field) => prefix + asPathSegment(field)),
 );
 
 export const REDACTED = '[redacted]';
 
-/**
- * Structured logs: one JSON object per line, in production as it is and in
- * development printed for reading. Each request is logged once, when it ends,
- * with its id, method, path, status and duration, and nothing that identifies
- * a person: no headers, no query string, no address, no body.
- */
-export function loggerOptions(config: Config): Options {
+function loggerOptions(config: Config): Options {
   return {
     level: config.logLevel,
     redact: { paths: REDACTED_PATHS, censor: REDACTED },
@@ -70,12 +64,11 @@ export function loggerOptions(config: Config): Options {
   };
 }
 
-/** Injection token of the request logger, which also holds the application's root logger. */
 export const HTTP_LOGGER = Symbol('HTTP_LOGGER');
 
 /**
- * The middleware that logs each request. It is mounted in front of everything
- * else, so a request that fails before it reaches a route is logged too.
+ * Mounted in front of everything else, so a request that fails before it reaches a route is
+ * logged too.
  */
 export function createHttpLogger(config: Config): HttpLogger {
   return pinoHttp(loggerOptions(config));

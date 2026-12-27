@@ -5,11 +5,7 @@ import { Db } from '../db/db.js';
 import type { Setting } from './setting.js';
 import { settings } from './settings.schema.js';
 
-/**
- * Reads and changes runtime settings. A setting nobody has changed has its
- * default value and no row. Reads go to the database every time, so a change
- * takes effect at once on every instance and rolls back with its transaction.
- */
+/** Read from the database every time, so a change takes effect at once on every instance. */
 @Injectable()
 export class SettingsService {
   constructor(
@@ -34,10 +30,6 @@ export class SettingsService {
     return setting.defaultValue;
   }
 
-  /**
-   * Stores a new value. `updatedBy` is the id of the user making the change,
-   * or null when the application itself does.
-   */
   async set<Value>(setting: Setting<Value>, value: Value, updatedBy: string | null): Promise<void> {
     const valid = setting.schema.parse(value);
     await this.db.tx

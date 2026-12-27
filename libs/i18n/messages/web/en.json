@@ -1,5 +1,239 @@
 {
   "common": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "close": "Close",
+    "save": "Save changes",
+    "saved": "Your changes are saved.",
+    "retry": "Try again",
+    "home": "Home page",
+    "skip": "Skip to the content",
+    "breadcrumb": "Where you are"
+  },
+  "header": {
+    "search": "Search the market",
+    "submitSearch": "Search",
+    "signIn": "Sign in",
+    "departments": "Departments",
+    "signOut": "Sign out",
+    "signedOut": "You are signed out."
+  },
+  "footer": {
+    "languages": "Languages",
+    "shop": "Shop",
+    "tagline": "Many sellers, one market."
+  },
+  "notFound": {
+    "title": "This door leads nowhere",
+    "text": "The page may have moved, or the product is no longer on sale."
+  },
+  "error": {
+    "title": "The market is closed for a moment"
+  },
+  "stepUp": {
+    "title": "Your password, please",
+    "text": "You are about to change something important. Enter your password to go on.",
+    "confirm": "Continue"
+  },
+  "home": {
+    "title": "Every stall in town, one basket",
+    "text": "Browse many sellers in one place. Each one keeps their own stall, and you walk past them all.",
+    "departments": "Shop by department",
+    "newest": "Just laid out",
+    "seeNewest": "See everything new",
+    "featured": "Picked by the market"
+  },
+  "list": {
+    "everything": "Everything on sale",
+    "resultsFor": "Results for “{q}”",
+    "from": "Sold by {seller}",
+    "count": "{count, plural, =0 {No products} one {# product} other {# products}}",
+    "filters": "Filters",
+    "categories": "Category",
+    "all": "All",
+    "price": "Price, {currency}",
+    "priceFrom": "From",
+    "priceTo": "To",
+    "apply": "Apply",
+    "clear": "Clear filters",
+    "sort": "Sort by",
+    "sorts": {
+      "relevance": "Best match",
+      "newest": "Newest",
+      "priceAsc": "Price, low to high",
+      "priceDesc": "Price, high to low",
+      "name": "Name"
+    },
+    "empty": "Nothing on this shelf",
+    "emptyText": "Try fewer filters, or another word.",
+    "description": "{name} at {store}: from many sellers in one market."
+  },
+  "pages": {
+    "label": "Pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {page}"
+  },
+  "product": {
+    "soldBy": "Sold and sent by",
+    "inStock": "{count, plural, one {In stock, last one} other {In stock, # left}}",
+    "soldOut": "Sold out",
+    "brand": "Brand",
+    "related": "From the same shelf",
+    "pictures": "Pictures",
+    "picture": "Picture {number}"
+  },
+  "fields": {
+    "email": "Email address",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHint": "At least 12 characters. A few words in a row work well.",
+    "name": "Name",
+    "phone": "Phone",
+    "phoneHint": "With the country code, such as +216 12 345 678. You may leave it empty.",
+    "birthDate": "Birth date",
+    "birthDateHint": "You may leave it empty.",
+    "language": "Language of our mails",
+    "code": "Code"
+  },
+  "fieldErrors": {
+    "required": "Fill this in.",
+    "invalid": "This does not look right. Check it again.",
+    "invalid_email": "Enter a full address, such as amina@example.com.",
+    "too_small": "{minimum, plural, one {At least # character.} other {At least # characters.}}",
+    "too_big": "{maximum, plural, one {At most # character.} other {At most # characters.}}",
+    "contains_email": "Leave your email address out of your password.",
+    "invalid_format": "This does not look right. Check it again."
+  },
+  "signIn": {
+    "title": "Welcome back",
+    "submit": "Sign in",
+    "forgot": "I forgot my password",
+    "new": "New here?",
+    "codeTitle": "Check your mail",
+    "codeText": "We sent you a code of six digits. It works for ten minutes.",
+    "resend": "Send another code",
+    "resent": "Another code is on its way.",
+    "startAgain": "Start again"
+  },
+  "register": {
+    "title": "Create an account",
+    "submit": "Create my account",
+    "have": "You have an account?",
+    "sentTitle": "One more step",
+    "sentText": "We sent a mail to {email}. Open the link in it to finish."
+  },
+  "confirm": {
+    "title": "Confirm your address",
+    "done": "Your email address is confirmed.",
+    "goOn": "Go to the market",
+    "badLink": "This link no longer works",
+    "badLinkText": "It was used before or is too old. Sign in and ask for a new one from your account."
+  },
+  "forgot": {
+    "title": "Choose a new password",
+    "text": "Tell us your email address, and we send you a link.",
+    "submit": "Send me a link",
+    "sent": "If there is an account for {email}, a link is on its way. It works for thirty minutes.",
+    "noMail": "This store sends no mail, so it cannot send you a link. Ask the people who run it to set a new password for you.",
+    "back": "Back to signing in"
+  },
+  "reset": {
+    "title": "Your new password",
+    "submit": "Set my password",
+    "done": "Your password is changed. Sign in with the new one.",
+    "askAgain": "Ask for a new link",
+    "badLinkText": "It was used before or is too old."
+  },
+  "account": {
+    "title": "My account",
+    "profile": "Profile",
+    "security": "Email and password",
+    "devices": "Devices",
+    "activity": "Activity"
+  },
+  "profile": {
+    "title": "Your profile"
+  },
+  "security": {
+    "emailTitle": "Your email address",
+    "confirmed": "Confirmed",
+    "unconfirmed": "Not confirmed yet",
+    "sendLink": "Send me the link again",
+    "linkSent": "A mail is on its way to {email}.",
+    "newEmail": "New email address",
+    "changeEmail": "Change my address",
+    "noMail": "This store sends no mail, so it cannot check a new address. Ask the people who run it.",
+    "emailPending": "Open the link we sent to {email}. Until then your old address stays.",
+    "passwordTitle": "Your password",
+    "changePassword": "Change my password",
+    "passwordNote": "Your other devices are signed out when you change it.",
+    "passwordChanged": "Your password is changed.",
+    "codesTitle": "Codes when signing in",
+    "codesLabel": "Ask me for a code sent by mail",
+    "codesHint": "Then a stolen password is not enough to get in.",
+    "codesRequired": "The store asks everyone who runs it for a code."
+  },
+  "devices": {
+    "title": "Where you are signed in",
+    "current": "This device",
+    "lastSeen": "Last used {when}",
+    "signOut": "Sign out",
+    "signOutOf": "Sign out of {device}",
+    "signedOut": "That device is signed out.",
+    "everywhere": "Sign out everywhere",
+    "unknown": "Unknown device",
+    "name": "{browser} on {system}"
+  },
+  "activity": {
+    "title": "What happened lately",
+    "none": "Nothing yet",
+    "when": "When",
+    "what": "What",
+    "where": "Where from",
+    "events": {
+      "signed_up": "Account created",
+      "signed_in": "Signed in",
+      "sign_in_failed": "Wrong password",
+      "signed_out": "Signed out",
+      "signed_out_everywhere": "Signed out everywhere",
+      "session_revoked": "A device was signed out",
+      "session_replayed": "An old session was used and closed",
+      "password_changed": "Password changed",
+      "email_confirmed": "Email address confirmed",
+      "email_changed": "Email address changed",
+      "two_factor_enabled": "Sign-in codes switched on",
+      "two_factor_disabled": "Sign-in codes switched off",
+      "two_factor_failed": "Wrong sign-in code",
+      "password_reset": "Password set anew",
+      "roles_changed": "Your role was changed",
+      "account_disabled": "Account closed by the store",
+      "account_enabled": "Account opened again by the store",
+      "security_settings_changed": "Security settings of the store changed"
+    }
+  },
+  "problems": {
+    "unknown": "Something went wrong. Try again.",
+    "unreachable": "We cannot reach the market. Check your connection and try again.",
+    "bad_request": "We could not read that. Try again.",
+    "validation_failed": "Some of it is not right. Check it and try again.",
+    "unauthenticated": "Sign in to go on.",
+    "forbidden": "Your account may not do this.",
+    "recent_auth_required": "This needs your password. Nothing was changed.",
+    "csrf_rejected": "Open the store again and repeat that.",
+    "not_found": "It is not there any more.",
+    "conflict": "Something changed in the meantime. Try again.",
+    "too_many_requests": "That was a lot of tries. Wait a little and try again.",
+    "internal_error": "Something went wrong on our side. Try again in a minute.",
+    "service_unavailable": "The market is closed for a moment. Try again in a minute.",
+    "invalid_credentials": "The email address or the password is not right. Check both and try again.",
+    "account_disabled": "This account is closed. Write to the store to open it again.",
+    "email_taken": "There is an account with this address already.",
+    "mail_disabled": "This store sends no mail, so this is not possible here.",
+    "email_not_verified": "Confirm your email address first. The link is in the mail we sent you.",
+    "invalid_token": "This link no longer works. Ask for a new one.",
+    "invalid_code": "That is not the code we sent. Check the mail again.",
+    "challenge_expired": "That took too long. Sign in again to get a new code.",
+    "two_factor_unavailable": "This store does not use sign-in codes.",
+    "two_factor_required": "The store asks for a code for this account. It cannot be switched off."
   }
 }

@@ -14,8 +14,8 @@ import { startTestApp, type TestApp } from './support/app.js';
 import { CURRENT_VERSION, KNOWN_ID, SamplesController } from './support/samples.js';
 
 /**
- * The weak tag Express adds to a body when its `etag` setting is left on (the
- * formula of the `etag` package). Sent back, it made Express answer 304.
+ * The weak tag Express adds when its `etag` setting is left on. Sent back, it made Express
+ * answer 304.
  */
 function tagExpressWouldAdd(body: string): string {
   const hash = createHash('sha1').update(body, 'utf8').digest('base64').slice(0, 27);
@@ -84,14 +84,14 @@ describe('the HTTP platform, seen through sample routes', () => {
       expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.badRequest);
     });
 
-    it('does not read a form-encoded body', async () => {
+    it('refuses a form-encoded body', async () => {
       const response = await api.http
         .post('/api/v1/samples')
         .type('form')
         .send({ key: 'lamp', value: 'brass' })
-        .expect(400);
+        .expect(415);
 
-      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.validationFailed);
+      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.unsupportedMediaType);
     });
 
     it('refuses a body above the size limit', async () => {
@@ -115,7 +115,6 @@ describe('the HTTP platform, seen through sample routes', () => {
 
       const problem = problemSchema.parse(response.body);
       expect(problem.code).toBe(PROBLEM_CODES.conflict);
-      // Nothing about the statement or its values leaves the API.
       expect(JSON.stringify(response.body)).not.toMatch(/settings|insert|second|pkey/i);
     });
   });
@@ -388,7 +387,6 @@ describe('the HTTP platform, seen through sample routes', () => {
 
       expect(problemSchema.parse(response.body)).toMatchObject({
         code: PROBLEM_CODES.notFound,
-        // Without the query string, which can carry what should not be repeated.
         instance: '/api/v1/nothing-here',
       });
     });
@@ -487,7 +485,6 @@ describe('the client address behind proxies', () => {
   it('ignores X-Forwarded-For unless a proxy is trusted', async () => {
     const api = await startTestApp({ controllers: [SamplesController] });
     try {
-      // Each request claims a new address; all of them count against the real one.
       await api.http
         .get('/api/v1/samples/limited')
         .set('X-Forwarded-For', '203.0.113.1')
@@ -523,7 +520,6 @@ describe('the client address behind proxies', () => {
         .get('/api/v1/samples/limited')
         .set('X-Forwarded-For', '203.0.113.1')
         .expect(429);
-      // Another client behind the same proxy has its own allowance.
       await api.http
         .get('/api/v1/samples/limited')
         .set('X-Forwarded-For', '203.0.113.2')

@@ -1,36 +1,15 @@
 import { Inject } from '@nestjs/common';
+import { resolve } from 'node:path';
 import * as z from 'zod';
-import { envSchema } from './env.schema.js';
+import { envSchema, type Env } from './env.schema.js';
 
-/** The API's configuration, read once from the environment when it starts. */
-export interface Config {
-  readonly env: 'development' | 'test' | 'production';
-  readonly port: number;
-  /** How many proxies in front of the API to believe when they name the client address. */
-  readonly trustProxy: number;
-  readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
-  readonly databaseUrl: string;
-  readonly store: {
-    readonly name: string;
-    /** ISO 4217. */
-    readonly currency: string;
-    /** ISO 3166-1 alpha-2. */
-    readonly country: string;
-    readonly locales: readonly string[];
-    readonly defaultLocale: string;
-  };
-  /** Absent when no SMTP server is configured: mail is off. */
-  readonly mail: { readonly smtpUrl: string; readonly from: string } | undefined;
-  readonly paymentProviders: readonly string[];
-}
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
-/** Injection token of the {@link Config}. */
 export const CONFIG = Symbol('CONFIG');
 
-/** Injects the {@link Config}. */
 export const InjectConfig = (): ParameterDecorator => Inject(CONFIG);
 
-/** Thrown when the environment is incomplete or wrong. The message names each variable, never a value. */
 export class InvalidEnvironmentError extends Error {
   override readonly name = 'InvalidEnvironmentError';
 
@@ -45,8 +24,7 @@ export class InvalidEnvironmentError extends Error {
   }
 }
 
-/** Validates the environment and turns it into the {@link Config}. */
-export function loadConfig(environment: Readonly<Record<string, string | undefined>>): Config {
+export function loadConfig(environment: Readonly<Record<string, string | undefined>>) {
   const parsed = envSchema.safeParse(environment);
   if (!parsed.success) throw new InvalidEnvironmentError(describe(parsed.error, environment));
 
@@ -56,6 +34,7 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
     port: env.API_PORT,
     trustProxy: env.TRUST_PROXY,
     logLevel: env.LOG_LEVEL,
+    publicOrigin: env.PUBLIC_ORIGIN,
     databaseUrl: env.DATABASE_URL,
     store: {
       name: env.STORE_NAME,
@@ -64,12 +43,50 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
       locales: env.STORE_LOCALES,
       defaultLocale: env.STORE_DEFAULT_LOCALE,
     },
+    appSecret: env.APP_SECRET,
     mail:
       env.SMTP_URL !== undefined && env.MAIL_FROM !== undefined
         ? { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }
         : undefined,
     paymentProviders: env.PAYMENT_PROVIDERS,
+    storage: storageConfig(env),
+    sessions: {
+      customers: {
+        idle: env.SESSION_IDLE_DAYS * DAY_MS,
+        absolute: env.SESSION_ABSOLUTE_DAYS * DAY_MS,
+      },
+      staff: {
+        idle: env.SESSION_STAFF_IDLE_HOURS * HOUR_MS,
+        absolute: env.SESSION_STAFF_ABSOLUTE_DAYS * DAY_MS,
+      },
+    },
   };
+}
+
+export type Config = Readonly<ReturnType<typeof loadConfig>>;
+export type SessionLifetime = Config['sessions']['staff'];
+export type StorageConfig = Config['storage'];
+
+function storageConfig(env: Env) {
+  if (env.STORAGE_DRIVER === 'local') {
+    return { driver: 'local' as const, root: resolve(env.STORAGE_LOCAL_ROOT) };
+  }
+  const publicUrl = present(env.S3_PUBLIC_URL, 'S3_PUBLIC_URL');
+  return {
+    driver: 's3' as const,
+    endpoint: env.S3_ENDPOINT,
+    region: present(env.S3_REGION, 'S3_REGION'),
+    bucket: present(env.S3_BUCKET, 'S3_BUCKET'),
+    accessKeyId: present(env.S3_ACCESS_KEY_ID, 'S3_ACCESS_KEY_ID'),
+    secretAccessKey: present(env.S3_SECRET_ACCESS_KEY, 'S3_SECRET_ACCESS_KEY'),
+    publicUrl: publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl,
+  };
+}
+
+/** The schema has already refused an environment without it; this tells the compiler so. */
+function present(value: string | undefined, name: string): string {
+  if (value === undefined) throw new InvalidEnvironmentError([`${name}: is required`]);
+  return value;
 }
 
 function describe(
@@ -80,8 +97,6 @@ function describe(
     const name = String(issue.path[0] ?? 'environment');
     const value = environment[name];
     const missing = value === undefined || value.trim() === '';
-    // A rule that spans two variables explains itself; anything else about a
-    // missing variable comes down to "set it".
     return `${name}: ${missing && issue.code !== 'custom' ? 'is required' : issue.message}`;
   });
 }

@@ -1,0 +1,84 @@
+<header class="border-b border-line">
+  <div class="page flex flex-wrap items-center gap-x-3 gap-y-2 pt-3 sm:gap-x-6 pb-1">
+    <a
+      [routerLink]="language.home()"
+      class="font-display text-[1.75rem] font-semibold text-action"
+      >{{ config.value().name }}</a
+    >
+
+    <!-- A real form with a real address: it also works before the scripts are there. -->
+    <form
+      role="search"
+      method="get"
+      [action]="'/' + language.code() + '/products'"
+      (submit)="search($event, q.value)"
+      class="order-last flex h-12 basis-full overflow-hidden rounded-control border-[1.5px] border-action bg-surface focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-action md:order-none md:basis-80 md:grow"
+    >
+      <label for="search" class="sr-only">{{ 'header.search' | transloco }}</label>
+      <input
+        #q
+        id="search"
+        type="search"
+        name="q"
+        maxlength="100"
+        autocomplete="off"
+        [placeholder]="'header.search' | transloco"
+        class="min-w-0 grow bg-transparent px-4 outline-none"
+      />
+      <button
+        type="submit"
+        [attr.aria-label]="'header.submitSearch' | transloco"
+        class="grid w-13 place-items-center bg-action text-on-action hover:bg-action-strong"
+      >
+        <app-icon name="search" />
+      </button>
+    </form>
+
+    <div class="ms-auto flex items-center md:ms-0">
+      <app-menu icon="globe" [label]="language.current().name">
+        <app-language-links />
+      </app-menu>
+
+      @if (session.account(); as account) {
+        <app-menu icon="person" [label]="account.name">
+          <a
+            [routerLink]="language.home().concat('account')"
+            class="flex min-h-11 items-center px-4 hover:underline"
+            >{{ 'account.title' | transloco }}</a
+          >
+          <button
+            type="button"
+            (click)="signOut()"
+            class="flex min-h-11 w-full items-center px-4 hover:underline"
+          >
+            {{ 'header.signOut' | transloco }}
+          </button>
+        </app-menu>
+      } @else {
+        <a
+          [routerLink]="language.home().concat('sign-in')"
+          class="flex min-h-11 items-center gap-2 rounded-control px-3 font-medium hover:bg-tint"
+        >
+          <app-icon name="person" />
+          <span class="max-[26rem]:sr-only">{{ 'header.signIn' | transloco }}</span>
+        </a>
+      }
+    </div>
+  </div>
+
+  <nav [attr.aria-label]="'header.departments' | transloco" class="page overflow-x-auto">
+    <ul class="-mx-3 flex min-h-12 gap-1">
+      @for (department of categories.departments(); track department.id) {
+        <li>
+          <a
+            [routerLink]="language.home().concat('categories', department.slug)"
+            routerLinkActive="border-action!"
+            ariaCurrentWhenActive="page"
+            class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action"
+            >{{ department.name }}</a
+          >
+        </li>
+      }
+    </ul>
+  </nav>
+</header>

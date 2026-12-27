@@ -2,19 +2,19 @@
 
 An open-source marketplace where several sellers offer their products in one shop. It is built to be copied: currency, country, languages and payment providers are configuration, so a fork can serve another market without changing code.
 
-**Status:** the project is being rebuilt from scratch. What exists today is the foundation: the workspace and its tooling, a server-rendered web app with a placeholder page, and the API's platform, which is everything a feature needs (configuration, database and migrations, validation, error format, logging, health, rate limiting, API documentation) with no feature yet. Features arrive phase by phase.
+**Status:** the project is being rebuilt from scratch, phase by phase. What works today: accounts (signing up and in, sessions, roles, mail, sign-in codes), the catalogue with search, and a storefront and account pages in Arabic, French and English. Cart, checkout, payments and the back office come next.
 
 ## What is in the repository
 
-| Path             | What it is                                                              |
-| ---------------- | ----------------------------------------------------------------------- |
-| `apps/api`       | HTTP API (NestJS on Express, ESM), served under `/api/v1`               |
-| `apps/web`       | Web app (Angular, server-rendered, zoneless)                            |
-| `apps/web-e2e`   | End-to-end tests (Playwright)                                           |
-| `libs/contracts` | Zod schemas and types shared by the API and the web app                 |
-| `libs/i18n`      | Locale registry and translation catalogues (Arabic, French, English)    |
-| `tools/`         | The repository's own lint rules, and the test of its lint configuration |
-| `infra/`         | Docker Compose file for the services development needs (PostgreSQL)     |
+| Path             | What it is                                                                   |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `apps/api`       | HTTP API (NestJS on Express, ESM), served under `/api/v1`                    |
+| `apps/web`       | Web app (Angular, server-rendered, zoneless)                                 |
+| `apps/web-e2e`   | End-to-end tests (Playwright)                                                |
+| `libs/contracts` | Zod schemas and types shared by the API and the web app                      |
+| `libs/i18n`      | Locale registry and translation catalogues (Arabic, French, English)         |
+| `tools/`         | The repository's own lint rules                                              |
+| `infra/`         | Docker Compose file for the services development needs (PostgreSQL, Mailpit) |
 
 ## Requirements
 
@@ -26,33 +26,29 @@ An open-source marketplace where several sellers offer their products in one sho
 
 ```sh
 pnpm install
-cp .env.example .env    # then set POSTGRES_PASSWORD in .env to any value
+cp .env.example .env    # then set POSTGRES_PASSWORD (any value) and APP_SECRET (32 characters or more) in .env
 pnpm dev
 ```
 
-`pnpm dev` starts the database, applies the migrations, and runs the API on port 3000 and the web app on port 4200. Open <http://localhost:4200>: the page is rendered on the server and shows the API's health status. The web server forwards `/api` and `/media` to the API, so the browser only ever talks to one origin.
-
-While developing, the API documents itself at <http://localhost:3000/api/docs>. The page does not exist in production.
+`pnpm dev` starts the database, applies the migrations, and runs the API on port 3000 and the web app on port 4200. Open <http://localhost:4200>, and run `pnpm seed` once to put something on the shelves. Pages are rendered on the server. The web server forwards `/api` and `/media` to the API, so the browser only ever talks to one origin.
 
 ## Commands
 
-| Command                      | What it does                                                                                                                             |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                   | Database, migrations, API and web app together, reloading on change                                                                      |
-| `pnpm check`                 | What CI checks on every push, except the browser tests: format, lint, typecheck, tests, build, migrations and API description up to date |
-| `pnpm e2e`                   | End-to-end tests; starts the database, and the API and web app if they are not running                                                   |
-| `pnpm format`                | Format every file with Prettier                                                                                                          |
-| `pnpm db:up`                 | Start the database and wait until it is healthy                                                                                          |
-| `pnpm db:down`               | Stop the database, keeping its data                                                                                                      |
-| `pnpm db:reset`              | Delete the database's data and start it empty                                                                                            |
-| `pnpm db:migrate`            | Apply the migrations the database has not run yet                                                                                        |
-| `pnpm db:generate --name=x`  | Write a migration for what changed in the `*.schema.ts` files                                                                            |
-| `pnpm db:check`              | Fail if the schema files changed without a migration                                                                                     |
-| `pnpm db:studio`             | Browse the database with Drizzle Studio                                                                                                  |
-| `pnpm openapi:generate`      | Write the API description, `apps/api/openapi.json`, from what the routes declare                                                         |
-| `pnpm openapi:check`         | Fail if that file is out of date, and lint it                                                                                            |
-| `pnpm openapi:breaking`      | Fail if the description breaks clients of the last commit, or of `--against=<git ref>`                                                   |
-| `pnpm nx <target> <project>` | One task for one project, for example `pnpm nx test api`                                                                                 |
+| Command                      | What it does                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                   | Database, migrations, API and web app together, reloading on change                                                                                              |
+| `pnpm check`                 | What CI checks on every push, except the browser tests: format, lint, typecheck, tests, build, migrations up to date                                             |
+| `pnpm e2e`                   | End-to-end tests in a browser. Starts the database, the API and the web app itself, so stop `pnpm dev` first. `E2E_MAIL=off pnpm e2e` tests a store without mail |
+| `pnpm format`                | Format every file with Prettier                                                                                                                                  |
+| `pnpm db:up`                 | Start the database and wait until it is healthy                                                                                                                  |
+| `pnpm db:admin`              | Create the first administrator (see "Accounts")                                                                                                                  |
+| `pnpm db:down`               | Stop the database, keeping its data                                                                                                                              |
+| `pnpm db:reset`              | Delete the database's data and start it empty                                                                                                                    |
+| `pnpm db:migrate`            | Apply the migrations the database has not run yet                                                                                                                |
+| `pnpm db:generate --name=x`  | Write a migration for what changed in the `*.schema.ts` files                                                                                                    |
+| `pnpm db:check`              | Fail if the schema files changed without a migration                                                                                                             |
+| `pnpm db:studio`             | Browse the database with Drizzle Studio                                                                                                                          |
+| `pnpm nx <target> <project>` | One task for one project, for example `pnpm nx test api`                                                                                                         |
 
 Tasks run through [Nx](https://nx.dev), which builds what a task depends on first and caches results.
 
@@ -66,24 +62,77 @@ Every environment variable is listed and explained in [`.env.example`](.env.exam
 
 Each API module keeps its tables in a `*.schema.ts` file next to its code. After changing one, run `pnpm db:generate --name=what_changed` and commit the new folder under `apps/api/drizzle`; `pnpm check` fails if you forget. Migrations are applied by `pnpm db:migrate` (which `pnpm dev` runs for you), or in a deployment by `node dist/migrate.js` before the new version starts.
 
-## API description
+## Accounts
 
-`apps/api/openapi.json` describes the API in OpenAPI 3.1. It is generated, never edited: each route declares the contracts it accepts and answers with (Zod schemas from `libs/contracts`), the same declarations validate requests and responses while the API runs, and `pnpm openapi:generate` writes them down. Commit the file with the change that alters it, so that a change to the API shows in review; `pnpm check` fails when it is out of date or does not pass the linter.
+Anyone can sign up as a customer; the other roles (`seller`, `manager`, `admin`) are given by an administrator. To create the first one, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`, run `pnpm db:admin` (in a deployment, `node dist/create-admin.js`), and empty the password again.
 
-Every route follows one template. A resource declares its routes with `resource()` ([`apps/api/src/platform/http/resource.ts`](apps/api/src/platform/http/resource.ts)), which gives one decorator for each row of the template (list, create, read, read by slug, update, delete, action), and the compiler checks each handler against its contracts. A route that is no row of a resource is written by hand from the same parts. Either way the description is not generated for a route that breaks the template, such as a `PUT`, a `DELETE` that answers with a body, an operation id whose verb disagrees with the method, or a parameter nobody described; the message names the route and the rule. The generated file is then linted with the rules in [`apps/api/redocly.yaml`](apps/api/redocly.yaml).
+`PUBLIC_ORIGIN` is the address people open the store on. The API accepts a request that changes something only from there: the browser has to say so, the request has to carry the header `X-CSRF-Protection: 1`, and its body has to be JSON. Every route of the API says in the code who may call it; one that does not is refused to everybody, and `pnpm check` fails.
 
-Within a version (`/api/v1`) the API only grows. On a pull request, CI compares the description with the base branch and fails if a route, a field or an operation id was removed, a type changed, or a request field became required. Such a change ships as a new version of that route.
+## Mail
+
+A store works without mail. Then nobody can reset a forgotten password themselves (an administrator can), email addresses count as confirmed, and there are no notices and no sign-in codes; `GET /api/v1/config` says so. Set `SMTP_URL` and `MAIL_FROM` to switch all of it on.
+
+`pnpm dev` also starts [Mailpit](https://mailpit.axllent.org), which catches every mail and shows it at <http://localhost:8025>. To use it, set `SMTP_URL=smtp://localhost:1025` and `MAIL_FROM=shop@localhost` in `.env`.
+
+Mails are sent by jobs, which wait in the database until they succeed. The texts are in `libs/i18n/messages/mail`, one file for each language. With mail on, an administrator can offer sign-in codes to everyone or require them of staff (`PATCH /api/v1/settings/security`).
+
+## Example data
+
+`pnpm seed` fills a development store with 194 products in 24 categories, six shops and an account for each role, and prints how to sign in. The products and their pictures come from [DummyJSON](https://dummyjson.com); they are fetched once and kept in `var/seed-cache`. Running it again adds only what is missing.
+
+```sh
+pnpm seed                  # everything
+pnpm seed --count=50       # only so many products
+pnpm seed --no-images      # without pictures
+pnpm seed --offline        # with what an earlier run fetched
+pnpm seed --reset          # first removes the catalogue and the example accounts
+```
+
+`--reset` removes every product, category and shop, also the ones the command did not make. The command refuses to run in production.
+
+## Web app
+
+`apps/web` is an Angular app rendered on the server. `core/` holds the API client, language and session, `ui/` the design system, `layout/` what is around every page and `features/` the pages. [docs/design](docs/design/README.md) explains the look; <http://localhost:4200/en/gallery> shows every component while developing.
+
+The language is the first part of every address (`/ar/products`). To add one, add a line to `libs/i18n/src/locales.ts` and a file to `messages/web` and `messages/mail`, then list it in `STORE_LOCALES`.
+
+In a deployment, `node dist/server/server.mjs` serves the pages and hands `/api` and `/media` on to the API, so the store has one address. Set these, or all visitors share one limit of requests and the sign-in protection sees a single address:
+
+- `TRUST_PROXY=1` for the API: the web server in front of it says who is visiting.
+- `WEB_TRUST_PROXY` for the web server: how many proxies (a load balancer, a CDN) stand in front of it.
+- `PUBLIC_ORIGIN` for both: the address people open. The web server answers for that host only; `NG_ALLOWED_HOSTS` adds others.
+
+Pages for visitors who are not signed in may be kept by a shared cache for a minute; every other page is marked `private, no-store`.
+
+## Files and images
+
+Uploaded files are kept in one of two places, chosen by `STORAGE_DRIVER`:
+
+- `local` (the default): a folder on the machine, `STORAGE_LOCAL_ROOT`. The API serves the files itself at `/media/<key>`. With `pnpm dev` the folder is `apps/api/var/storage`, which git ignores.
+- `s3`: a bucket of any S3-compatible service (Amazon S3, Cloudflare R2, a self-hosted server), set with the `S3_*` variables. Browsers read the files from `S3_PUBLIC_URL`, the bucket's public address or the CDN in front of it, and never through the API. The bucket has to be publicly readable, and the key has to be allowed to read, write and delete its objects and to list it.
+
+Either way a file is written once and never changed, so every copy may be cached for a year.
+
+An uploaded image must be a JPEG, PNG, WebP or AVIF of at most 8 MB and 50 million pixels; the type is read from the file's content, never from its name. What is stored is never the upload itself: the picture is decoded and written again as WebP at up to three widths (160, 480 and 1200 pixels, never enlarged), which also leaves out the metadata a camera adds, such as where the photograph was taken. The limits are in [`libs/contracts/src/common/media.ts`](libs/contracts/src/common/media.ts).
+
+The tests run on the local driver. To run them on the S3 driver as well, give them a bucket through variables of their own, so that a test run never writes to the bucket in `.env`: `TEST_S3_BUCKET`, `TEST_S3_ACCESS_KEY_ID`, `TEST_S3_SECRET_ACCESS_KEY`, and `TEST_S3_REGION` and `TEST_S3_ENDPOINT` where the service needs them. Without them those tests are reported as skipped.
+
+## How the API is written
+
+Every route declares the contracts it takes and answers with: Zod schemas from `libs/contracts`, which the web app uses too. They are checked while the API runs, and the compiler checks each handler against them. A field a contract does not list is never sent.
+
+A resource declares its routes with `resource()` ([`apps/api/src/platform/http/resource.ts`](apps/api/src/platform/http/resource.ts)), one decorator for each kind of route: `List`, `Create`, `Read`, `Update`, `Delete` and `Action`. A route that is none of these is written from the same parts. Within a version (`/api/v1`) the API only grows; a change that would break a client ships as a new version of that route.
 
 ## Contributing
 
-Run `pnpm check` before opening a pull request. Much of what a review would otherwise ask for is a lint rule. The rule sets are defined in [`eslint.config.js`](eslint.config.js), each with its reason next to it:
+Run `pnpm check` before opening a pull request. Much of what a review would otherwise ask for is a lint rule. The rule sets are defined in [`eslint.config.js`](eslint.config.js), in these groups:
 
 - **Code quality, in every project:** the strict type-checked set of typescript-eslint, and the recommended sets of `eslint-plugin-sonarjs` and `eslint-plugin-regexp`. A sonarjs rule is switched off, by name, where another rule or the compiler already reports the same thing, or where it reads a library this project does not use.
 - **Structure:** which folder and which project may import which ([`tools/eslint-plugin/src/architecture.js`](tools/eslint-plugin/src/architecture.js) and the tags in each `project.json`).
 - **How the API uses NestJS** ([`tools/eslint-plugin/src/nest.js`](tools/eslint-plugin/src/nest.js)): what a client sent reaches a handler only through a decorator that validates it; an error is thrown as a `ProblemException`; the status and headers of a route come from its contract; providers are singletons; there is no `forwardRef`, and `@Global()` only in `platform/`; the packages this project has replaced (`class-validator`, `@nestjs/swagger`, `@nestjs/config` and others) stay out. Each message says what to use instead.
 - **Performance and security of the API** (`eslint-plugin-n`, `eslint-plugin-security`, `eslint-plugin-drizzle` and rules of ESLint itself): no synchronous call and no `console` while serving, no `await` in a loop; the environment is read only where it is validated; no SQL made from text, no `UPDATE` or `DELETE` without a condition; no `Math.random`; no code, command, file name or regular expression made from data.
 
-Where a rule is wrong for one line, switch it off for that line and give the reason: `// eslint-disable-next-line <rule> -- <reason>`. A rule is not switched off for a file or a folder. [`tools/eslint-plugin/src/configuration.spec.js`](tools/eslint-plugin/src/configuration.spec.js) lints one failing example per rule through the real configuration; a new rule gets its example there.
+Where a rule is wrong for one line, switch it off for that line and give the reason: `// eslint-disable-next-line <rule> -- <reason>`. A rule is not switched off for a file or a folder. Comments follow the same thought: none says what the code says, only a reason that the code cannot show.
 
 ## Licence
 

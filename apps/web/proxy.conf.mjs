@@ -1,5 +1,3 @@
-// The browser talks to one origin. In development this server forwards the
-// API's paths to the API; nothing in the app knows the API's address.
 import process from 'node:process';
 
 const target = process.env.API_INTERNAL_URL ?? 'http://localhost:3000';

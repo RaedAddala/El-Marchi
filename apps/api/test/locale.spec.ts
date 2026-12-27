@@ -12,7 +12,6 @@ describe('the language a request is answered in', () => {
   };
 
   beforeAll(async () => {
-    // French is the default; German is not on offer.
     api = await startTestApp({ controllers: [SamplesController] });
   });
 

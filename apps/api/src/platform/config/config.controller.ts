@@ -1,18 +1,21 @@
 import { storeConfigSchema, type StoreConfig } from '@el-marchi/contracts';
 import { Controller, Get } from '@nestjs/common';
-import { Operation, Tag } from '../http/contract.js';
+import { Public } from '../auth/access.js';
 import { Returns } from '../http/response.js';
+import { TwoFactorSetting } from '../settings/two-factor.setting.js';
 import { InjectConfig, type Config } from './config.js';
 
-@Tag('Store', 'What this deployment sells in, speaks and has switched on.')
 @Controller('config')
 export class ConfigController {
-  constructor(@InjectConfig() private readonly config: Config) {}
+  constructor(
+    @InjectConfig() private readonly config: Config,
+    private readonly twoFactor: TwoFactorSetting,
+  ) {}
 
+  @Public()
   @Get()
-  @Operation('getStoreConfig', 'What this deployment is and what it has switched on')
   @Returns(storeConfigSchema)
-  get(): StoreConfig {
+  async get(): Promise<StoreConfig> {
     const { store, mail, paymentProviders } = this.config;
     return {
       name: store.name,
@@ -21,6 +24,7 @@ export class ConfigController {
       locales: [...store.locales],
       defaultLocale: store.defaultLocale,
       mailEnabled: mail !== undefined,
+      twoFactor: await this.twoFactor.mode(),
       paymentProviders: [...paymentProviders],
     };
   }

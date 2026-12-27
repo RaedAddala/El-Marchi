@@ -7,6 +7,7 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
 
     "strict": true,
     "exactOptionalPropertyTypes": true,
@@ -25,5 +26,5 @@
     "strictTemplates": true
   },
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.spec.json" }]
+  "references": [{ "path": "./tsconfig.app.json" }]
 }

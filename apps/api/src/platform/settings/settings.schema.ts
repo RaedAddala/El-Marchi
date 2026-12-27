@@ -1,9 +1,5 @@
 import { jsonb, snakeCase, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-/**
- * Runtime settings an administrator changes from the dashboard, one row per
- * setting that differs from its default.
- */
 export const settings = snakeCase.table('settings', {
   key: text().primaryKey(),
   value: jsonb().notNull(),

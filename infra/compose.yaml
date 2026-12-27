@@ -1,42 +1,42 @@
-# Services the apps need while developing. Start with `pnpm db:up`, which
-# reads the credentials from the .env file in the repository root.
 name: el-marchi
 
 services:
   postgres:
-    # An exact version tag, Alpine variant. Renovate proposes updates.
     image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      # Sort text the way people expect in any language. Without this the Alpine
-      # image orders by byte value: capitals first, accented letters after "z".
-      # Read only when the data volume is created: run `pnpm db:reset` after a change.
+      # Alpine would otherwise sort text by byte value: capitals first, "é" after "z".
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=und
     ports:
-      # On this machine only. Without the address the port would be open to the
-      # whole network the machine is on, behind a password chosen for convenience.
-      - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready --host 127.0.0.1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB"
+      # With a host: while the volume is prepared, the server answers on its socket only.
+      test: pg_isready -h localhost -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
       start_interval: 1s
 
-  # Not a service: nothing starts it. `pnpm openapi:breaking` reads this tag and
-  # runs the image once, to compare two versions of the API description. It is
-  # listed here so that Renovate proposes its updates like any other image's.
-  oasdiff:
-    image: tufin/oasdiff:v1.46.0
-    profiles:
-      - tools
+  # Catches the mail the API sends: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+    healthcheck:
+      test: /mailpit readyz
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 1s
 
 volumes:
   postgres-data:

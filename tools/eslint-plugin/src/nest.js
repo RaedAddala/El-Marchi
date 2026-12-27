@@ -1,10 +1,6 @@
 // @ts-check
 import { bannedImports } from './banned-imports.js';
 
-// How the API uses NestJS: what it leaves unused of the framework, and what it
-// uses in its place. Each rule says where it applies; `eslint.config.js`
-// switches it on for exactly those files.
-
 /**
  * Looks a name up in a table of advice. Only the table's own names count:
  * `constructor` is not one of them.
@@ -38,14 +34,10 @@ const RAW_INPUT = {
   Ip: NO_DECORATOR_YET,
   HostParam: NO_DECORATOR_YET,
   Session: NO_DECORATOR_YET,
-  UploadedFile: NO_DECORATOR_YET,
+  UploadedFile: 'Use @UploadedImage() from platform/http/upload.js: it limits what is read.',
   UploadedFiles: NO_DECORATOR_YET,
 };
 
-/**
- * In controllers and in `modules/`: what a client sent reaches a handler only
- * through a decorator that validates it.
- */
 export const validatedInput = bannedImports({
   description: 'Require request input to pass through the validated decorators',
   bans: { '@nestjs/common': adviceIn(RAW_INPUT) },
@@ -73,24 +65,16 @@ const UNDECLARED_ROUTE = {
   HttpCode:
     'The status comes from the response decorator: @Returns(schema) answers 200, @Creates(schema) 201 and @ReturnsNothing() 204 (platform/http/response.js).',
   Header:
-    'Headers come from what the route declares: @Creates adds Location, @Versioned() the ETag, @PublicCache() the cache headers. For another header, add a decorator in platform/http/ that also describes it.',
+    'Headers come from what the route declares: @Creates adds Location, @Versioned() the ETag, @PublicCache() the cache headers. For another header, add a decorator in platform/http/.',
   Redirect: JSON_ONLY,
   Render: JSON_ONLY,
 };
 
-/**
- * In `modules/`: the method, status and headers of a route are the ones its
- * contract declares, so that the API description cannot say otherwise.
- */
 export const declaredRoutes = bannedImports({
   description: 'Require the status and headers of a route to come from its declared contract',
   bans: { '@nestjs/common': adviceIn(UNDECLARED_ROUTE) },
 });
 
-/**
- * Outside `platform/http`: an error is answered as a problem, so the
- * framework's own exceptions are not thrown.
- */
 export const problemErrors = bannedImports({
   description: 'Require errors to be thrown as ProblemException',
   allowTypes: true,
@@ -105,7 +89,6 @@ export const problemErrors = bannedImports({
 const SINGLETON =
   'Providers are singletons: one that is built per request makes everything that depends on it be built per request too. Keep what belongs to one request in the nestjs-cls context (ClsService), or pass it as an argument.';
 
-/** In the API: no provider is built per request or per consumer. */
 export const singletonProviders = bannedImports({
   description: 'Forbid request-scoped and transient providers',
   bans: {
@@ -114,7 +97,6 @@ export const singletonProviders = bannedImports({
   },
 });
 
-/** In the API: a dependency cycle is removed, not patched over. */
 export const noForwardRef = bannedImports({
   description: 'Forbid forwardRef',
   bans: {
@@ -125,7 +107,6 @@ export const noForwardRef = bannedImports({
   },
 });
 
-/** Outside `platform/`: a module says what it uses by importing it. */
 export const noGlobalModules = bannedImports({
   description: 'Forbid @Global() outside platform/',
   bans: {
@@ -149,7 +130,6 @@ const CLASS_BASED = {
   SerializeOptions: `${ZOD}; @Returns removes what a response contract does not list.`,
 };
 
-/** In the API: one library for each job. */
 export const bannedPackages = bannedImports({
   description: 'Forbid the packages this project has replaced, and what is built on them',
   bans: {
@@ -157,7 +137,7 @@ export const bannedPackages = bannedImports({
     'class-validator': `${ZOD}, through @ValidBody and @ValidQuery.`,
     'class-transformer': `${ZOD}; @Returns removes what a response contract does not list.`,
     '@nestjs/swagger':
-      'The API description is generated from the route contracts (platform/http/contract.js): declare the route with resource(), @Operation, @Returns and @Problems.',
+      'Routes are declared with resource() and @Returns, from the Zod contracts of @el-marchi/contracts.',
     '@nestjs/config':
       'Inject the validated configuration with @InjectConfig() from platform/config/config.js.',
     '@nestjs/mapped-types':

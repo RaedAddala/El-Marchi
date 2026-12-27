@@ -2,17 +2,19 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ENV_VARIABLES } from '../src/platform/config/env.schema.js';
 
-/** Set by the way the API is started, never in `.env`; see the comment in `.env.example`. */
+/** Set by the way the API is started, never in `.env`. */
 const SET_BY_THE_LAUNCHER = ['NODE_ENV'];
 
-/** Read by the database container, the web server and the development proxy, not by the API. */
 const READ_ELSEWHERE = [
+  'SEED_ADMIN_EMAIL',
+  'SEED_ADMIN_PASSWORD',
   'POSTGRES_USER',
   'POSTGRES_PASSWORD',
   'POSTGRES_DB',
   'POSTGRES_PORT',
   'API_INTERNAL_URL',
   'WEB_PORT',
+  'WEB_TRUST_PROXY',
   'NG_ALLOWED_HOSTS',
 ];
 
@@ -38,6 +40,10 @@ describe('.env.example', () => {
 
   it('holds no secret', () => {
     expect(example).toMatch(/^POSTGRES_PASSWORD=$/m);
+    expect(example).toMatch(/^APP_SECRET=$/m);
     expect(example).toMatch(/^SMTP_URL=$/m);
+    expect(example).toMatch(/^SEED_ADMIN_PASSWORD=$/m);
+    expect(example).toMatch(/^S3_ACCESS_KEY_ID=$/m);
+    expect(example).toMatch(/^S3_SECRET_ACCESS_KEY=$/m);
   });
 });

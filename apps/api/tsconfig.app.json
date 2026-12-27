@@ -8,7 +8,6 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts"],
   "references": [
     {
       "path": "../../libs/i18n/tsconfig.lib.json"

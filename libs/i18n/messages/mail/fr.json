@@ -1,5 +1,57 @@
 {
   "common": {
-    "greeting": "Bonjour,"
+    "greeting": "Bonjour {name},",
+    "link_hint": "Si le bouton ne fonctionne pas, ouvrez cette adresse :",
+    "details": "Quand : {time}\nAdresse : {address}\nNavigateur : {browser}",
+    "advice": "Si c’était vous, il n’y a rien à faire. Sinon, changez votre mot de passe maintenant et déconnectez vos autres appareils.",
+    "sender": "{store} vous envoie ce message à la suite d’un événement sur votre compte."
+  },
+  "verify_email": {
+    "subject": "Confirmez votre adresse e-mail",
+    "body": "Bienvenue chez {store}. Confirmez que cette adresse est la vôtre pour pouvoir commander et vendre. Le lien est valable {minutes, plural, one {# minute} other {# minutes}}. Si vous n’avez pas créé de compte, ignorez ce message.",
+    "action": "Confirmer mon adresse"
+  },
+  "account_exists": {
+    "subject": "Vous avez déjà un compte",
+    "body": "Quelqu’un, sans doute vous, a voulu utiliser cette adresse pour un compte chez {store}. Il en existe déjà un, rien n’a donc été modifié. Connectez-vous avec votre mot de passe, ou choisissez-en un nouveau si vous l’avez oublié.",
+    "action": "Se connecter"
+  },
+  "password_reset": {
+    "subject": "Choisissez un nouveau mot de passe",
+    "body": "Vous avez demandé un nouveau mot de passe. Le lien fonctionne une seule fois, pendant {minutes, plural, one {# minute} other {# minutes}}. Si vous n’avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+    "action": "Choisir un nouveau mot de passe"
+  },
+  "confirm_new_email": {
+    "subject": "Confirmez votre nouvelle adresse",
+    "body": "Vous avez demandé à utiliser cette adresse pour votre compte chez {store}. Le changement prend effet dès que vous le confirmez. Le lien est valable {minutes, plural, one {# minute} other {# minutes}}.",
+    "action": "Utiliser cette adresse"
+  },
+  "two_factor_code": {
+    "subject": "Votre code de connexion",
+    "body": "Saisissez ce code pour terminer la connexion. Il est valable {minutes, plural, one {# minute} other {# minutes}}. Ne le donnez à personne : {store} ne vous le demandera jamais."
+  },
+  "new_device": {
+    "subject": "Nouvelle connexion à votre compte",
+    "body": "Votre compte a été ouvert depuis une adresse d’où il n’avait jamais été utilisé."
+  },
+  "password_changed": {
+    "subject": "Votre mot de passe a été modifié",
+    "body": "Le mot de passe de votre compte a été modifié et vos autres appareils ont été déconnectés."
+  },
+  "email_changed": {
+    "subject": "Votre adresse e-mail a été modifiée",
+    "body": "Votre compte chez {store} utilise désormais une autre adresse e-mail. Ceci est le dernier message envoyé à celle-ci."
+  },
+  "two_factor_enabled": {
+    "subject": "Les codes de connexion sont activés",
+    "body": "Désormais, un code envoyé par e-mail est nécessaire pour vous connecter."
+  },
+  "two_factor_disabled": {
+    "subject": "Les codes de connexion sont désactivés",
+    "body": "Aucun code envoyé par e-mail n’est plus nécessaire pour vous connecter."
+  },
+  "session_replayed": {
+    "subject": "Nous avons déconnecté un de vos appareils",
+    "body": "Une de vos connexions a été utilisée depuis deux endroits à la fois, ce qui peut vouloir dire qu’elle a été copiée. Nous y avons mis fin."
   }
 }

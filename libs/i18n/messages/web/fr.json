@@ -1,5 +1,239 @@
 {
   "common": {
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "saved": "Vos modifications sont enregistrées.",
+    "retry": "Réessayer",
+    "home": "Accueil",
+    "skip": "Aller au contenu",
+    "breadcrumb": "Fil d’Ariane"
+  },
+  "header": {
+    "search": "Rechercher dans le marché",
+    "submitSearch": "Rechercher",
+    "signIn": "Se connecter",
+    "departments": "Rayons",
+    "signOut": "Se déconnecter",
+    "signedOut": "Vous êtes déconnecté."
+  },
+  "footer": {
+    "languages": "Langues",
+    "shop": "Boutique",
+    "tagline": "Plusieurs vendeurs, un seul marché."
+  },
+  "notFound": {
+    "title": "Cette porte ne mène nulle part",
+    "text": "La page a peut-être été déplacée, ou le produit n’est plus en vente."
+  },
+  "error": {
+    "title": "Le marché est fermé un instant"
+  },
+  "stepUp": {
+    "title": "Votre mot de passe",
+    "text": "Vous allez modifier quelque chose d’important. Saisissez votre mot de passe pour continuer.",
+    "confirm": "Continuer"
+  },
+  "home": {
+    "title": "Tous les étals de la ville, un seul panier",
+    "text": "Parcourez de nombreux vendeurs au même endroit. Chacun tient son étal, et vous passez devant tous.",
+    "departments": "Acheter par rayon",
+    "newest": "Tout juste arrivés",
+    "seeNewest": "Voir toutes les nouveautés",
+    "featured": "La sélection du marché"
+  },
+  "list": {
+    "everything": "Tous les produits",
+    "resultsFor": "Résultats pour « {q} »",
+    "from": "Vendus par {seller}",
+    "count": "{count, plural, =0 {Aucun produit} one {# produit} other {# produits}}",
+    "filters": "Filtres",
+    "categories": "Catégorie",
+    "all": "Tout",
+    "price": "Prix, {currency}",
+    "priceFrom": "De",
+    "priceTo": "À",
+    "apply": "Appliquer",
+    "clear": "Effacer les filtres",
+    "sort": "Trier par",
+    "sorts": {
+      "relevance": "Pertinence",
+      "newest": "Nouveautés",
+      "priceAsc": "Prix croissant",
+      "priceDesc": "Prix décroissant",
+      "name": "Nom"
+    },
+    "empty": "Rien sur cette étagère",
+    "emptyText": "Essayez avec moins de filtres, ou un autre mot.",
+    "description": "{name} chez {store} : de nombreux vendeurs dans un seul marché."
+  },
+  "pages": {
+    "label": "Pages",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "page": "Page {page}"
+  },
+  "product": {
+    "soldBy": "Vendu et expédié par",
+    "inStock": "{count, plural, one {En stock, le dernier} other {En stock, il en reste #}}",
+    "soldOut": "Épuisé",
+    "brand": "Marque",
+    "related": "Sur la même étagère",
+    "pictures": "Photos",
+    "picture": "Photo {number}"
+  },
+  "fields": {
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "newPassword": "Nouveau mot de passe",
+    "passwordHint": "Au moins 12 caractères. Quelques mots à la suite conviennent bien.",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "phoneHint": "Avec l’indicatif du pays, par exemple +216 12 345 678. Facultatif.",
+    "birthDate": "Date de naissance",
+    "birthDateHint": "Facultatif.",
+    "language": "Langue de nos e-mails",
+    "code": "Code"
+  },
+  "fieldErrors": {
+    "required": "Remplissez ce champ.",
+    "invalid": "Cela ne semble pas correct. Vérifiez.",
+    "invalid_email": "Saisissez une adresse complète, comme amina@example.com.",
+    "too_small": "{minimum, plural, one {Au moins # caractère.} other {Au moins # caractères.}}",
+    "too_big": "{maximum, plural, one {Au plus # caractère.} other {Au plus # caractères.}}",
+    "contains_email": "N’utilisez pas votre adresse e-mail dans le mot de passe.",
+    "invalid_format": "Cela ne semble pas correct. Vérifiez."
+  },
+  "signIn": {
+    "title": "Bon retour",
+    "submit": "Se connecter",
+    "forgot": "J’ai oublié mon mot de passe",
+    "new": "Nouveau ici ?",
+    "codeTitle": "Consultez vos e-mails",
+    "codeText": "Nous vous avons envoyé un code à six chiffres, valable dix minutes.",
+    "resend": "Envoyer un autre code",
+    "resent": "Un autre code est en route.",
+    "startAgain": "Recommencer"
+  },
+  "register": {
+    "title": "Créer un compte",
+    "submit": "Créer mon compte",
+    "have": "Vous avez un compte ?",
+    "sentTitle": "Encore une étape",
+    "sentText": "Nous avons envoyé un e-mail à {email}. Ouvrez le lien qu’il contient pour terminer."
+  },
+  "confirm": {
+    "title": "Confirmez votre adresse",
+    "done": "Votre adresse e-mail est confirmée.",
+    "goOn": "Aller au marché",
+    "badLink": "Ce lien ne fonctionne plus",
+    "badLinkText": "Il a déjà servi ou il est trop ancien. Connectez-vous et demandez-en un nouveau depuis votre compte."
+  },
+  "forgot": {
+    "title": "Choisir un nouveau mot de passe",
+    "text": "Indiquez votre adresse e-mail et nous vous enverrons un lien.",
+    "submit": "Envoyez-moi un lien",
+    "sent": "S’il existe un compte pour {email}, un lien est en route. Il est valable trente minutes.",
+    "noMail": "Cette boutique n’envoie pas d’e-mails et ne peut donc pas vous envoyer de lien. Demandez à ses responsables de définir un nouveau mot de passe.",
+    "back": "Retour à la connexion"
+  },
+  "reset": {
+    "title": "Votre nouveau mot de passe",
+    "submit": "Définir mon mot de passe",
+    "done": "Votre mot de passe est modifié. Connectez-vous avec le nouveau.",
+    "askAgain": "Demander un nouveau lien",
+    "badLinkText": "Il a déjà servi ou il est trop ancien."
+  },
+  "account": {
+    "title": "Mon compte",
+    "profile": "Profil",
+    "security": "E-mail et mot de passe",
+    "devices": "Appareils",
+    "activity": "Activité"
+  },
+  "profile": {
+    "title": "Votre profil"
+  },
+  "security": {
+    "emailTitle": "Votre adresse e-mail",
+    "confirmed": "Confirmée",
+    "unconfirmed": "Pas encore confirmée",
+    "sendLink": "Renvoyer le lien",
+    "linkSent": "Un e-mail est en route vers {email}.",
+    "newEmail": "Nouvelle adresse e-mail",
+    "changeEmail": "Changer mon adresse",
+    "noMail": "Cette boutique n’envoie pas d’e-mails et ne peut donc pas vérifier une nouvelle adresse. Adressez-vous à ses responsables.",
+    "emailPending": "Ouvrez le lien envoyé à {email}. D’ici là, votre ancienne adresse reste valable.",
+    "passwordTitle": "Votre mot de passe",
+    "changePassword": "Changer mon mot de passe",
+    "passwordNote": "Vos autres appareils seront déconnectés.",
+    "passwordChanged": "Votre mot de passe est modifié.",
+    "codesTitle": "Codes à la connexion",
+    "codesLabel": "Me demander un code envoyé par e-mail",
+    "codesHint": "Un mot de passe volé ne suffit alors plus.",
+    "codesRequired": "La boutique demande un code à tous ses responsables."
+  },
+  "devices": {
+    "title": "Où vous êtes connecté",
+    "current": "Cet appareil",
+    "lastSeen": "Dernière utilisation : {when}",
+    "signOut": "Déconnecter",
+    "signOutOf": "Déconnecter {device}",
+    "signedOut": "Cet appareil est déconnecté.",
+    "everywhere": "Se déconnecter partout",
+    "unknown": "Appareil inconnu",
+    "name": "{browser} sur {system}"
+  },
+  "activity": {
+    "title": "Ce qui s’est passé récemment",
+    "none": "Rien pour l’instant",
+    "when": "Quand",
+    "what": "Quoi",
+    "where": "D’où",
+    "events": {
+      "signed_up": "Compte créé",
+      "signed_in": "Connexion",
+      "sign_in_failed": "Mot de passe erroné",
+      "signed_out": "Déconnexion",
+      "signed_out_everywhere": "Déconnexion de tous les appareils",
+      "session_revoked": "Un appareil a été déconnecté",
+      "session_replayed": "Une ancienne session a été utilisée puis fermée",
+      "password_changed": "Mot de passe modifié",
+      "email_confirmed": "Adresse e-mail confirmée",
+      "email_changed": "Adresse e-mail modifiée",
+      "two_factor_enabled": "Codes de connexion activés",
+      "two_factor_disabled": "Codes de connexion désactivés",
+      "two_factor_failed": "Code de connexion erroné",
+      "password_reset": "Mot de passe réinitialisé",
+      "roles_changed": "Votre rôle a été modifié",
+      "account_disabled": "Compte désactivé par la boutique",
+      "account_enabled": "Compte réactivé par la boutique",
+      "security_settings_changed": "Réglages de sécurité de la boutique modifiés"
+    }
+  },
+  "problems": {
+    "unknown": "Un problème est survenu. Réessayez.",
+    "unreachable": "Le marché est injoignable. Vérifiez votre connexion et réessayez.",
+    "bad_request": "Nous n’avons pas pu lire cela. Réessayez.",
+    "validation_failed": "Certaines informations sont incorrectes. Vérifiez et réessayez.",
+    "unauthenticated": "Connectez-vous pour continuer.",
+    "forbidden": "Votre compte n’y est pas autorisé.",
+    "recent_auth_required": "Votre mot de passe est nécessaire. Rien n’a été modifié.",
+    "csrf_rejected": "Rouvrez la boutique et recommencez.",
+    "not_found": "Cela n’existe plus.",
+    "conflict": "Quelque chose a changé entre-temps. Réessayez.",
+    "too_many_requests": "Trop de tentatives. Patientez un peu et réessayez.",
+    "internal_error": "Un problème est survenu de notre côté. Réessayez dans une minute.",
+    "service_unavailable": "Le marché est fermé un instant. Réessayez dans une minute.",
+    "invalid_credentials": "L’adresse e-mail ou le mot de passe est incorrect. Vérifiez les deux et réessayez.",
+    "account_disabled": "Ce compte est désactivé. Contactez la boutique pour le réactiver.",
+    "email_taken": "Un compte existe déjà avec cette adresse.",
+    "mail_disabled": "Cette boutique n’envoie pas d’e-mails : ce n’est pas possible ici.",
+    "email_not_verified": "Confirmez d’abord votre adresse e-mail. Le lien est dans l’e-mail que nous vous avons envoyé.",
+    "invalid_token": "Ce lien ne fonctionne plus. Demandez-en un nouveau.",
+    "invalid_code": "Ce n’est pas le code envoyé. Relisez l’e-mail.",
+    "challenge_expired": "Le délai est dépassé. Reconnectez-vous pour recevoir un nouveau code.",
+    "two_factor_unavailable": "Cette boutique n’utilise pas de codes de connexion.",
+    "two_factor_required": "La boutique exige un code pour ce compte. Il ne peut pas être désactivé."
   }
 }

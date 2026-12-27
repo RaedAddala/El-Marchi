@@ -7,7 +7,6 @@ import { DATABASE } from './database.js';
 
 const POOL = Symbol('POOL');
 
-/** Owns the connection pool: opens it lazily and closes it when the application stops. */
 @Module({
   providers: [
     {
@@ -18,7 +17,6 @@ const POOL = Symbol('POOL');
         const pool = new pg.Pool({
           connectionString: config.databaseUrl,
           application_name: 'el-marchi-api',
-          // Fail a request quickly when the database is unreachable instead of queueing it.
           connectionTimeoutMillis: 5000,
         });
         // An idle connection that breaks must not take the process down; the pool replaces it.

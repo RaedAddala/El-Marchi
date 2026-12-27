@@ -1,6 +1,10 @@
+import { CSRF_HEADER, CSRF_HEADER_VALUE } from '@el-marchi/contracts';
 import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent.js';
 import { vi } from 'vitest';
@@ -12,10 +16,11 @@ import { createTestDatabase, type TestDatabase } from './postgres.js';
 type EnvName = (typeof ENV_VARIABLES)[number];
 export type TestEnv = Partial<Record<EnvName, string>>;
 
-/** A complete, valid environment. A test overrides what it is about. */
 export const BASE_ENV = {
   NODE_ENV: 'test',
   LOG_LEVEL: 'silent',
+  PUBLIC_ORIGIN: 'http://localhost:4200',
+  APP_SECRET: 'a secret for tests that is long enough',
   STORE_NAME: 'Test Store',
   STORE_CURRENCY: 'EUR',
   STORE_COUNTRY: 'FR',
@@ -23,10 +28,7 @@ export const BASE_ENV = {
   STORE_DEFAULT_LOCALE: 'fr',
 } as const satisfies TestEnv;
 
-/**
- * Replaces the API's whole environment with `env`. Nothing leaks in from the
- * developer's shell or `.env`: a variable that is not given is not set.
- */
+/** Nothing leaks in from the developer's shell or `.env`. */
 export function useEnv(env: TestEnv): void {
   for (const name of ENV_VARIABLES) vi.stubEnv(name, env[name]);
 }
@@ -34,30 +36,34 @@ export function useEnv(env: TestEnv): void {
 export interface TestApp {
   readonly app: NestExpressApplication;
   readonly database: TestDatabase;
-  /** A supertest agent bound to the application. */
+  readonly storageRoot: string;
   readonly http: TestAgent;
-  /** Stops the application and removes its database. */
+  browser(): TestAgent;
   close(): Promise<void>;
 }
 
-export interface TestAppOptions {
-  /** Variables to set on top of {@link BASE_ENV}; `undefined` unsets one. */
+const OWN_PAGE_HEADERS = {
+  'Sec-Fetch-Site': 'same-origin',
+  [CSRF_HEADER]: CSRF_HEADER_VALUE,
+} as const;
+
+function fromOwnPages(app: NestExpressApplication): TestAgent {
+  return request.agent(app.getHttpServer()).set(OWN_PAGE_HEADERS);
+}
+
+interface TestAppOptions {
   readonly env?: Readonly<Partial<Record<EnvName, string | undefined>>>;
-  /** Routes that exist only in this test, mounted next to the real ones. */
   readonly controllers?: Type<unknown>[];
-  /** Start on this database instead of a fresh clone of the migrated template. */
   readonly database?: TestDatabase;
 }
 
-/**
- * Starts the real application, set up exactly as in production, on a database
- * of its own. Test routes can be added; nothing of the application is replaced.
- */
 export async function startTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const database = options.database ?? (await createTestDatabase());
+  const storageRoot = await mkdtemp(join(tmpdir(), 'el-marchi-storage-'));
   const env: Record<string, string | undefined> = {
     ...BASE_ENV,
     DATABASE_URL: database.url,
+    STORAGE_LOCAL_ROOT: storageRoot,
     ...options.env,
   };
   useEnv(env);
@@ -72,10 +78,13 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   return {
     app,
     database,
-    http: request(app.getHttpServer()),
+    storageRoot,
+    http: fromOwnPages(app),
+    browser: () => fromOwnPages(app),
     close: async () => {
       await app.close();
       await database.drop();
+      await rm(storageRoot, { recursive: true, force: true });
       vi.unstubAllEnvs();
     },
   };

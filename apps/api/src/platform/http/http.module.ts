@@ -5,14 +5,11 @@ import { GLOBAL_RATE_LIMIT } from './defaults.js';
 import { ProblemFilter } from './problem.filter.js';
 import { ResponseContractInterceptor } from './response.js';
 
-/** Where `@Throttle` records the limit a route or a controller sets for itself. */
 const OWN_LIMIT = 'THROTTLER:LIMIT';
 
 /**
- * What a request is counted under. The library counts each route apart, which
- * would multiply the limit by the number of routes; here every route of one
- * address shares a count. A route with a limit of its own (`@Throttle`) keeps
- * a count of its own, so that its smaller number is not used up elsewhere.
+ * The library counts each route apart. Here all share one count per address, except those with
+ * a `@Throttle` of their own.
  */
 function rateLimitKey(context: ExecutionContext, address: string, limitName: string): string {
   const handler = context.getHandler();
@@ -25,7 +22,6 @@ function rateLimitKey(context: ExecutionContext, address: string, limitName: str
     : `${limitName}:${address}`;
 }
 
-/** What applies to every route: the rate limit, the response contract and the error format. */
 @Module({
   imports: [
     ThrottlerModule.forRoot({ throttlers: [GLOBAL_RATE_LIMIT], generateKey: rateLimitKey }),

@@ -1,0 +1,75 @@
+<h1 class="page py-6 text-[2.125rem]">Components</h1>
+<div class="grid lg:grid-cols-2">
+  @for (setting of settings; track $index) {
+    <section
+      [attr.data-theme]="setting.theme"
+      [attr.dir]="setting.dir"
+      [attr.lang]="setting.lang"
+      [attr.aria-label]="setting.theme + ' ' + setting.dir"
+      class="flex flex-col gap-7 bg-ground p-8 text-ink"
+    >
+      <h2 class="text-[2.125rem]">{{ setting.words }}</h2>
+      <app-breadcrumb [label]="'Breadcrumb ' + $index" [crumbs]="crumbs" />
+      <div class="flex flex-wrap gap-3">
+        <button appButton type="button">{{ setting.words }}</button>
+        <button appButton="secondary" type="button">{{ setting.words }}</button>
+        <button appButton="quiet" type="button">{{ setting.words }}</button>
+        <button appButton="danger" type="button">{{ setting.words }}</button>
+        <button appButton type="button" disabled>{{ setting.words }}</button>
+        <button appButton type="button" [busy]="true">{{ setting.words }}</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <a appLink href="#">{{ setting.words }}</a>
+        <app-badge>{{ setting.words }}</app-badge>
+        <app-badge kind="success">{{ setting.words }}</app-badge>
+        <app-badge kind="danger">{{ setting.words }}</app-badge>
+        <app-icon name="filter" />
+        <app-price [value]="price" [locale]="setting.lang + '-TN'" />
+      </div>
+      <app-text-field [label]="setting.words" [hint]="setting.words" />
+      <app-text-field [label]="setting.words" [errors]="wrong" [touched]="true" />
+      <app-select-field [label]="setting.words" [choices]="choices" value="one" />
+      <app-switch [label]="setting.words" [checked]="true" />
+      <app-switch [label]="setting.words" />
+      <app-radio-group [label]="setting.words" [choices]="choices" value="one" />
+      <app-quantity [max]="3" [label]="setting.words" fewerLabel="Fewer" moreLabel="More" />
+      <app-notice>{{ setting.words }}</app-notice>
+      <app-notice kind="success">{{ setting.words }}</app-notice>
+      <app-notice kind="danger">{{ setting.words }}</app-notice>
+      <app-table [label]="'Table ' + $index">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ setting.words }}</th>
+              <th scope="col">{{ setting.words }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>2</td>
+            </tr>
+          </tbody>
+        </table>
+      </app-table>
+      <app-pagination [page]="4" [pageSize]="10" [total]="90" [text]="pagesOf($index)" />
+      <app-skeleton class="h-10" />
+      <app-menu icon="person" [label]="setting.words">
+        <a href="#" class="flex min-h-11 items-center px-4">{{ setting.words }}</a>
+      </app-menu>
+      <app-gallery
+        [pictures]="pictures()"
+        [name]="setting.words"
+        label="Pictures"
+        [pictureLabel]="pictureLabel"
+        class="w-60"
+      />
+      <app-state-message [heading]="setting.words" [text]="setting.words" />
+      <button appButton type="button" (click)="isDialogOpen.set(true)">Dialog</button>
+      <button appButton type="button" (click)="toasts.show('success', setting.words)">Toast</button>
+    </section>
+  }
+</div>
+<app-dialog [(open)]="isDialogOpen" heading="Dialog" closeLabel="Close">
+  <button appButton type="button" (click)="isDialogOpen.set(false)">Done</button>
+</app-dialog>

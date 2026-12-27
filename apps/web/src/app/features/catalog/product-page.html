@@ -1,0 +1,82 @@
+@if (isMissing()) {
+  <app-not-found-page />
+} @else if (product.error()) {
+  <app-state-message
+    isPage
+    class="page"
+    [heading]="'error.title' | transloco"
+    [text]="'problems.internal_error' | transloco"
+  >
+    <button appButton type="button" (click)="product.reload()">
+      {{ 'common.retry' | transloco }}
+    </button>
+  </app-state-message>
+} @else if (product.value(); as shown) {
+  <div class="page pt-6">
+    <app-breadcrumb [label]="'common.breadcrumb' | transloco" [crumbs]="crumbs()" />
+
+    <div class="grid gap-x-[clamp(2rem,6vw,5.5rem)] gap-y-8 pt-6 md:grid-cols-2">
+      <app-gallery
+        [pictures]="shown.images"
+        [name]="shown.name"
+        [label]="'product.pictures' | transloco"
+        [pictureLabel]="pictureLabel()"
+      />
+      <div class="md:pt-14">
+        <h1 class="text-[clamp(2rem,4vw,3.375rem)]">
+          <bdi [attr.lang]="shown.locale">{{ shown.name }}</bdi>
+        </h1>
+        <p class="pt-3 text-quiet">
+          {{ 'product.soldBy' | transloco }}
+          <a
+            appLink
+            [routerLink]="language.home().concat('products')"
+            [queryParams]="{ seller: shown.seller.slug }"
+            >{{ shown.seller.name }}</a
+          >
+        </p>
+        <app-price
+          [value]="shown.price"
+          [locale]="formats.tag()"
+          class="block pt-6 text-[1.75rem]"
+        />
+        <p class="pt-2 font-medium" [class]="shown.inStock ? 'text-success' : 'text-danger'">
+          {{
+            shown.inStock
+              ? ('product.inStock' | transloco: { count: shown.stock })
+              : ('product.soldOut' | transloco)
+          }}
+        </p>
+        <p
+          class="max-w-prose pt-6 text-lg whitespace-pre-line"
+          [attr.lang]="shown.locale"
+          dir="auto"
+        >
+          {{ shown.description }}
+        </p>
+        @if (shown.brand; as brand) {
+          <dl class="mt-8 flex gap-8 border-t border-line pt-4">
+            <dt class="text-quiet">{{ 'product.brand' | transloco }}</dt>
+            <dd>{{ brand }}</dd>
+          </dl>
+        }
+      </div>
+    </div>
+
+    @if (related.value()?.items?.length !== 0 && !related.error()) {
+      <section class="pt-20">
+        <h2 class="pb-7 text-[2.125rem]">{{ 'product.related' | transloco }}</h2>
+        <app-product-grid [products]="related.value()?.items" />
+      </section>
+    }
+  </div>
+} @else {
+  <div class="page grid gap-x-16 gap-y-8 pt-16 md:grid-cols-2" aria-busy="true">
+    <app-skeleton class="aspect-[4/5] rounded-t-arch!" />
+    <div class="md:pt-14">
+      <app-skeleton class="h-12 w-3/4" />
+      <app-skeleton class="mt-6 h-8 w-1/3" />
+      <app-skeleton class="mt-6 h-32" />
+    </div>
+  </div>
+}

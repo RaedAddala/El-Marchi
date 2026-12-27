@@ -4,9 +4,19 @@ import { join } from 'node:path';
 const isCi = Boolean(process.env['CI']);
 const webUrl = 'http://localhost:4200';
 
+/**
+ * What the store sends goes to Mailpit, which `pnpm db:up` starts. `E2E_MAIL=off` starts a
+ * store without mail.
+ */
+const mail =
+  process.env['E2E_MAIL'] === 'off'
+    ? { SMTP_URL: '', MAIL_FROM: '' }
+    : { SMTP_URL: 'smtp://localhost:1025', MAIL_FROM: 'shop@localhost' };
+
 export default defineConfig({
   testDir: './src',
   outputDir: './test-results',
+  fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   reporter: isCi ? [['github'], ['html', { open: 'never' }]] : 'list',
@@ -15,14 +25,14 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Starts the API and the web app unless `pnpm dev` already runs them. The
-  // readiness URL goes through the web server to the API, so it answers only
-  // once both are up.
+  // With settings of their own, so `pnpm dev` must not be running. The page answers 503 until
+  // the API is there too.
   webServer: {
     command: 'pnpm exec nx run-many --target=serve --projects=api,web',
     cwd: join(import.meta.dirname, '../..'),
-    url: `${webUrl}/api/v1/health`,
-    reuseExistingServer: !isCi,
+    url: `${webUrl}/fr`,
+    env: { ...mail, TRUST_PROXY: '1', WEB_TRUST_PROXY: '1', LOG_LEVEL: 'warn' },
+    reuseExistingServer: false,
     timeout: 180_000,
     // Ask Nx to stop, so that it stops the servers it started. The default
     // kills Nx alone and leaves them running.

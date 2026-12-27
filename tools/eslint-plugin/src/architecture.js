@@ -7,7 +7,7 @@ import path from 'node:path';
  * a module that is not listed here may not take part in any cross-module import.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
-export const API_MODULE_DEPENDENCIES = {
+const API_MODULE_DEPENDENCIES = {
   identity: [],
   catalog: ['identity'],
   cart: ['catalog'],
@@ -20,7 +20,7 @@ export const API_MODULE_DEPENDENCIES = {
  * A feature may also import its own files, but never another feature.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
-export const WEB_LAYER_DEPENDENCIES = {
+const WEB_LAYER_DEPENDENCIES = {
   ui: [],
   core: ['ui'],
   layout: ['core', 'ui'],

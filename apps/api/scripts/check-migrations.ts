@@ -1,6 +1,5 @@
-// Fails when the tables declared in `src/**/*.schema.ts` differ from what the
-// migrations in `drizzle/` build. It asks drizzle-kit which migration it would
-// write and writes nothing; no database is needed.
+// Fails when the tables declared in `src/**/*.schema.ts` differ from what `drizzle/` builds.
+// Needs no database.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 

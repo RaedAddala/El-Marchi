@@ -1,0 +1,86 @@
+@if (session.account(); as account) {
+  <section>
+    <h2 class="pb-3 text-[1.75rem]">{{ 'security.emailTitle' | transloco }}</h2>
+    <p class="flex flex-wrap items-center gap-3 pb-5">
+      <bdi class="font-medium">{{ account.email }}</bdi>
+      @if (account.emailVerified) {
+        <app-badge kind="success">{{ 'security.confirmed' | transloco }}</app-badge>
+      } @else {
+        <app-badge kind="danger">{{ 'security.unconfirmed' | transloco }}</app-badge>
+        <button appButton="quiet" type="button" (click)="sendLink(account.email)">
+          {{ 'security.sendLink' | transloco }}
+        </button>
+      }
+    </p>
+    @if (!config.value().mailEnabled) {
+      <app-notice>{{ 'security.noMail' | transloco }}</app-notice>
+    } @else if (pending(); as email) {
+      <app-notice kind="success">{{ 'security.emailPending' | transloco: { email } }}</app-notice>
+    } @else {
+      <form novalidate (submit)="changeEmail($event)" class="flex max-w-md flex-col gap-5">
+        @if (emailProblem(); as text) {
+          <app-notice kind="danger">{{ text }}</app-notice>
+        }
+        <app-text-field
+          type="email"
+          autocomplete="email"
+          direction="ltr"
+          [label]="'security.newEmail' | transloco"
+          [formField]="emailForm.newEmail"
+        />
+        <button
+          appButton="secondary"
+          type="submit"
+          [busy]="emailForm().submitting()"
+          class="self-start"
+        >
+          {{ 'security.changeEmail' | transloco }}
+        </button>
+      </form>
+    }
+  </section>
+
+  <section class="mt-12 border-t border-line pt-10">
+    <h2 class="pb-3 text-[1.75rem]">{{ 'security.passwordTitle' | transloco }}</h2>
+    <p class="pb-5 text-quiet">{{ 'security.passwordNote' | transloco }}</p>
+    <form novalidate (submit)="changePassword($event)" class="flex max-w-md flex-col gap-5">
+      @if (passwordProblem(); as text) {
+        <app-notice kind="danger">{{ text }}</app-notice>
+      }
+      <app-text-field
+        type="password"
+        autocomplete="new-password"
+        direction="ltr"
+        [label]="'fields.newPassword' | transloco"
+        [hint]="'fields.passwordHint' | transloco"
+        [formField]="passwordForm.newPassword"
+      />
+      <button
+        appButton="secondary"
+        type="submit"
+        [busy]="passwordForm().submitting()"
+        class="self-start"
+      >
+        {{ 'security.changePassword' | transloco }}
+      </button>
+    </form>
+  </section>
+
+  @if (codes() !== 'unavailable') {
+    <section class="mt-12 border-t border-line pt-10">
+      <h2 class="pb-3 text-[1.75rem]">{{ 'security.codesTitle' | transloco }}</h2>
+      @if (codes() === 'required') {
+        <p>{{ 'security.codesRequired' | transloco }}</p>
+      } @else {
+        <app-switch
+          #codesSwitch
+          [label]="'security.codesLabel' | transloco"
+          [hint]="'security.codesHint' | transloco"
+          [disabled]="isChangingCodes()"
+          [checked]="account.twoFactorEnabled"
+          (checkedChange)="setCodes(codesSwitch, $event)"
+        />
+      }
+    </section>
+  }
+}

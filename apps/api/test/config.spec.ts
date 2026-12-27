@@ -23,6 +23,7 @@ describe('GET /api/v1/config', () => {
       locales: ['ar', 'fr', 'en'],
       defaultLocale: 'fr',
       mailEnabled: false,
+      twoFactor: 'off',
       paymentProviders: ['manual'],
     });
   });
@@ -50,6 +51,7 @@ describe('GET /api/v1/config', () => {
       locales: ['en', 'ar'],
       defaultLocale: 'ar',
       mailEnabled: true,
+      twoFactor: 'off',
       paymentProviders: ['manual', 'stripe'],
     });
   });

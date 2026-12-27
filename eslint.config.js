@@ -13,17 +13,14 @@ import { builtinModules } from 'node:module';
 import tseslint from 'typescript-eslint';
 import elMarchi from './tools/eslint-plugin/src/index.js';
 
-/** Packages the shared libraries must stay free of, so both the API and the browser can load them. */
 const FRAMEWORK_PACKAGES = ['@nestjs/*', '@angular/*', 'express', 'express/*', 'rxjs', 'rxjs/*'];
 
-/** JavaScript is for tools and configuration files only; some tools ask for `.mjs` or `.cjs`. */
 const JAVASCRIPT = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 
 const API = ['apps/api/**/*.ts'];
 const API_SOURCE = ['apps/api/src/**/*.ts'];
-const API_TESTS = ['apps/api/test/**', 'apps/api/**/*.spec.ts'];
+const API_TESTS = ['apps/api/test/**'];
 
-/** The names under which API code holds a Drizzle client. */
 const DATABASE_HANDLES = ['tx', 'db', 'database'];
 
 const MATH_RANDOM = {
@@ -42,13 +39,6 @@ const REGEXP_WARNINGS_AS_ERRORS = Object.fromEntries(
   Object.entries(regexp.configs['flat/recommended'].rules ?? {})
     .filter(([, level]) => level === 'warn')
     .map(([rule]) => [rule, 'error']),
-);
-
-/** The sonarjs rules that read AWS CDK code. Named by prefix, so that one added by an upgrade is off too. */
-const AWS_CDK_RULES_OFF = Object.fromEntries(
-  Object.keys(sonarjs.rules)
-    .filter((rule) => rule.startsWith('aws-'))
-    .map((rule) => [`sonarjs/${rule}`, 'off']),
 );
 
 export default defineConfig(
@@ -72,9 +62,6 @@ export default defineConfig(
   },
 
   {
-    // Every rule set below is scoped by the extension `.ts`. A TypeScript file
-    // under another one would be compiled and shipped without any of them, so
-    // there is none.
     name: 'el-marchi/extensions',
     files: ['**/*.mts', '**/*.cts', '**/*.tsx', '**/*.jsx'],
     languageOptions: { parser: tseslint.parser },
@@ -110,12 +97,9 @@ export default defineConfig(
     },
     rules: {
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
-      // A `switch` over a state or a code names every case, so that a new one cannot be forgotten.
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      // NestJS modules and Angular components are classes that hold nothing but a decorator.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
-      // As strict as the preset, but for numbers. The options replace the preset's as a
-      // whole, and what is left out falls back to the rule's own, more lenient defaults.
+      // Without the options left out here, the rule falls back to laxer defaults.
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {
@@ -132,10 +116,8 @@ export default defineConfig(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
 
-      // Dependency rules between the folders inside each app (plan section 6, rules 1, 2, 5 and 6).
       'el-marchi/architecture': 'error',
 
-      // Dependency rules between projects (plan section 6, rule 4), driven by the tags in project.json.
       '@nx/enforce-module-boundaries': [
         'error',
         {
@@ -158,44 +140,30 @@ export default defineConfig(
   },
 
   {
-    // The general net for bugs and for code that is harder to read than it
-    // needs to be, on every file of the workspace (plan section 15, part 2).
     name: 'el-marchi/code-quality',
     files: ['**/*.ts', ...JAVASCRIPT],
     extends: [sonarjs.configs.recommended, regexp.configs['flat/recommended']],
     rules: {
-      // A finding fails the check or it is not a finding: nothing is only a warning.
       ...REGEXP_WARNINGS_AS_ERRORS,
-      // Not in the recommended set; reports what its neighbour no-super-linear-backtracking cannot see.
       'regexp/no-super-linear-move': 'error',
 
-      // One report per problem. Each sonarjs rule below repeats, case for case,
-      // the rule named above it, which stays on.
-      // @typescript-eslint/no-unused-vars (it knows the `_` prefix this code uses):
+      // Reported already by @typescript-eslint:
       'sonarjs/no-unused-vars': 'off',
       'sonarjs/unused-import': 'off',
-      // @typescript-eslint/no-deprecated:
       'sonarjs/deprecation': 'off',
-      // @typescript-eslint/no-array-delete:
       'sonarjs/no-array-delete': 'off',
-      // @typescript-eslint/prefer-regexp-exec:
       'sonarjs/prefer-regexp-exec': 'off',
-      // @typescript-eslint/no-duplicate-type-constituents:
       'sonarjs/no-duplicate-in-composite': 'off',
-      // @typescript-eslint/no-meaningless-void-operator:
       'sonarjs/void-use': 'off',
-      // ESLint's no-fallthrough, no-useless-catch, no-dupe-else-if and require-yield:
+      // Reported already by ESLint:
       'sonarjs/no-fallthrough': 'off',
       'sonarjs/no-useless-catch': 'off',
       'sonarjs/no-identical-conditions': 'off',
       'sonarjs/generator-without-yield': 'off',
-      // ESLint's no-control-regex, no-regex-spaces and no-misleading-character-class:
       'sonarjs/no-control-regex': 'off',
       'sonarjs/no-regex-spaces': 'off',
       'sonarjs/no-misleading-character-class': 'off',
-      // regexp/no-invalid-regexp, no-empty-character-class, no-dupe-characters-character-class,
-      // no-useless-character-class, no-empty-group, no-empty-alternative, prefer-character-class,
-      // prefer-d with prefer-w and prefer-plus-quantifier, no-useless-quantifier, no-lazy-ends:
+      // Reported already by regexp:
       'sonarjs/no-invalid-regexp': 'off',
       'sonarjs/no-empty-character-class': 'off',
       'sonarjs/duplicates-in-character-class': 'off',
@@ -206,49 +174,23 @@ export default defineConfig(
       'sonarjs/concise-regex': 'off',
       'sonarjs/empty-string-repetition': 'off',
       'sonarjs/no-empty-after-reluctant': 'off',
-      // regexp/no-super-linear-backtracking and no-super-linear-move, no-useless-dollar-replacements:
       'sonarjs/slow-regex': 'off',
       'sonarjs/super-linear-regex': 'off',
       'sonarjs/existing-groups': 'off',
-      // ESLint's no-useless-assignment and for-direction:
+      // Reported already by ESLint or the compiler:
       'sonarjs/no-dead-store': 'off',
       'sonarjs/no-useless-increment': 'off',
       'sonarjs/for-loop-increment-sign': 'off',
-      // ESLint's no-const-assign, no-undef and no-delete-var; in TypeScript the compiler, in their place:
       'sonarjs/updated-const-var': 'off',
       'sonarjs/no-implicit-global': 'off',
       'sonarjs/no-delete-var': 'off',
-      // sonarjs/constructor-for-side-effects:
+      // Reported already by another sonarjs rule:
       'sonarjs/no-unthrown-error': 'off',
-      // sonarjs/no-labels, which refuses every label:
       'sonarjs/no-case-label-in-switch': 'off',
       'sonarjs/label-position': 'off',
 
-      // Rules that read code this workspace has none of. One comes back on
-      // the day its library or syntax does.
-      // AWS CDK:
-      ...AWS_CDK_RULES_OFF,
-      // React and JSX:
-      'sonarjs/jsx-no-leaked-render': 'off',
-      'sonarjs/no-hook-setter-in-body': 'off',
-      'sonarjs/no-useless-react-setstate': 'off',
-      'sonarjs/prefer-read-only-props': 'off',
-      'sonarjs/no-debounce-throttle-in-render': 'off',
-      'sonarjs/no-uniq-key': 'off',
-      'sonarjs/links-identical-texts-different-targets': 'off',
-      'sonarjs/no-table-as-layout': 'off',
-      'sonarjs/table-header': 'off',
-      'sonarjs/table-header-reference': 'off',
-      'sonarjs/object-alt-content': 'off',
-      // Vue:
-      'sonarjs/no-mutate-reactive-state-in-updated-hook': 'off',
-      'sonarjs/no-vue-class-component': 'off',
-      'sonarjs/no-vue-mixins': 'off',
-      // Cypress and Testing Library:
+      // For libraries this workspace does not use:
       'sonarjs/prefer-cypress-should': 'off',
-      'sonarjs/testing-library-prefer-query-by-disappearance': 'off',
-      'sonarjs/testing-library-query-assertion': 'off',
-      // Lodash and Underscore, Axios, jQuery, DOMPurify, ethers:
       'sonarjs/avoid-mutating-nested-properties-of-shallow-clones': 'off',
       'sonarjs/memoize-cache-key': 'off',
       'sonarjs/prefer-native-lodash-alternative': 'off',
@@ -257,7 +199,6 @@ export default defineConfig(
       'sonarjs/prefer-native-jquery-alternative': 'off',
       'sonarjs/dompurify-unsafe-config': 'off',
       'sonarjs/review-blockchain-mnemonic': 'off',
-      // Mocha, Chai, Jest and node:assert (the tests here are Vitest and Playwright):
       'sonarjs/chai-determinate-assertion': 'off',
       'sonarjs/disabled-timeout': 'off',
       'sonarjs/no-code-after-done': 'off',
@@ -268,57 +209,44 @@ export default defineConfig(
     },
   },
   {
-    // A TypeScript file is also read by the compiler (`typecheck` compiles
-    // every one) and by typescript-eslint. Each sonarjs rule below repeats
-    // what one of the two reports. It stays on for the JavaScript files,
-    // which neither of them reads.
     name: 'el-marchi/code-quality/typescript',
     files: ['**/*.ts'],
     rules: {
-      // The compiler, with the error it gives:
-      'sonarjs/no-extra-arguments': 'off', // TS2554
-      'sonarjs/argument-type': 'off', // TS2345
-      'sonarjs/in-operator-type-error': 'off', // TS2322
-      'sonarjs/null-dereference': 'off', // TS18047
-      'sonarjs/different-types-comparison': 'off', // TS2367
-      'sonarjs/new-operator-misuse': 'off', // TS2351
-      'sonarjs/no-literal-call': 'off', // TS2349
-      'sonarjs/no-associative-arrays': 'off', // TS7015
-      'sonarjs/block-scoped-var': 'off', // TS2454, and ESLint's no-var
-      'sonarjs/comma-or-logical-or-case': 'off', // TS2695
-      'sonarjs/bitwise-operators': 'off', // TS2447
-      'sonarjs/future-reserved-words': 'off', // TS1214
-      // @typescript-eslint/no-unnecessary-condition:
+      // Reported already by the compiler:
+      'sonarjs/no-extra-arguments': 'off',
+      'sonarjs/argument-type': 'off',
+      'sonarjs/in-operator-type-error': 'off',
+      'sonarjs/null-dereference': 'off',
+      'sonarjs/different-types-comparison': 'off',
+      'sonarjs/new-operator-misuse': 'off',
+      'sonarjs/no-literal-call': 'off',
+      'sonarjs/no-associative-arrays': 'off',
+      'sonarjs/block-scoped-var': 'off',
+      'sonarjs/comma-or-logical-or-case': 'off',
+      'sonarjs/bitwise-operators': 'off',
+      'sonarjs/future-reserved-words': 'off',
+      // Reported already by @typescript-eslint:
       'sonarjs/no-gratuitous-expressions': 'off',
-      // @typescript-eslint/no-confusing-void-expression:
       'sonarjs/no-use-of-empty-return-value': 'off',
-      // @typescript-eslint/no-redundant-type-constituents:
       'sonarjs/no-useless-intersection': 'off',
-      // @typescript-eslint/no-floating-promises:
       'sonarjs/async-test-assertions': 'off',
       'sonarjs/no-try-promise': 'off',
     },
   },
 
-  // How the API uses NestJS, PostgreSQL and Node (plan section 15, part 3).
-  // Each block is one scope; a rule is on for the files of its block and
-  // nowhere else. An exception is made on the line it concerns, with its reason.
   {
     name: 'el-marchi/api',
     files: API,
     plugins: { security },
     rules: {
-      // No code and no expression made from data. (`eval` is sonarjs/code-eval, everywhere.)
       'security/detect-non-literal-require': 'error',
       'security/detect-non-literal-regexp': 'error',
       'security/detect-bidi-characters': 'error',
-      // Tokens come from node:crypto, and secrets are compared in constant time.
       'security/detect-pseudoRandomBytes': 'error',
       'security/detect-possible-timing-attacks': 'error',
     },
   },
   {
-    // The environment is read in one place, where it is validated.
     name: 'el-marchi/api/environment',
     files: API,
     ignores: [
@@ -331,7 +259,6 @@ export default defineConfig(
     rules: { 'n/no-process-env': 'error' },
   },
   {
-    // One query per row is the usual reason for an `await` in a loop. Tests wait in loops.
     name: 'el-marchi/api/loops',
     files: API,
     ignores: API_TESTS,
@@ -342,13 +269,9 @@ export default defineConfig(
     files: API_SOURCE,
     plugins: { drizzle },
     rules: {
-      // The logger is asynchronous and redacts; `console` is neither.
-      // The empty options replace the methods allowed elsewhere.
       'no-console': ['error', {}],
       'no-restricted-properties': ['error', MATH_RANDOM],
-      // no-restricted-properties above reports every use here, not only the ones sonarjs suspects.
       'sonarjs/pseudo-random': 'off',
-      // Queries go through `Db#tx`; `db` and `database` are what platform/db calls the client itself.
       'drizzle/enforce-delete-with-where': ['error', { drizzleObjectName: DATABASE_HANDLES }],
       'drizzle/enforce-update-with-where': ['error', { drizzleObjectName: DATABASE_HANDLES }],
       'el-marchi/banned-packages': 'error',
@@ -357,11 +280,8 @@ export default defineConfig(
     },
   },
   {
-    // Nothing blocks the event loop while requests are served, and no path or
-    // command is made from data. Tests and scripts read files and run tools.
     name: 'el-marchi/api/serving',
     files: API_SOURCE,
-    ignores: API_TESTS,
     plugins: { n, security },
     rules: {
       'n/no-sync': 'error',
@@ -382,7 +302,7 @@ export default defineConfig(
     rules: { 'el-marchi/problem-errors': 'error' },
   },
   {
-    // Replaces the list of el-marchi/api/source for these files, so it repeats it.
+    // Replaces the setting of el-marchi/api/source, so it repeats MATH_RANDOM.
     name: 'el-marchi/api/outside-platform-db',
     files: API_SOURCE,
     ignores: ['apps/api/src/platform/db/**'],
@@ -402,7 +322,6 @@ export default defineConfig(
   {
     name: 'el-marchi/shared-libraries',
     files: ['libs/*/src/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -440,9 +359,31 @@ export default defineConfig(
   },
 
   {
+    name: 'el-marchi/web-app',
+    files: ['apps/web/src/app/**/*.ts', 'apps/web/src/app/**/*.html'],
+    plugins: { 'el-marchi': elMarchi },
+    rules: {
+      'el-marchi/logical-directions': 'error',
+      'el-marchi/no-raw-html': 'error',
+    },
+  },
+  {
+    name: 'el-marchi/web-requests',
+    files: ['apps/web/src/app/**/*.ts'],
+    rules: { 'el-marchi/api-through-core': 'error' },
+  },
+
+  {
     name: 'el-marchi/web-templates',
     files: ['apps/web/**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
+  },
+  {
+    name: 'el-marchi/web-texts',
+    files: ['apps/web/src/app/**/*.html'],
+    ignores: ['apps/web/src/app/features/gallery/**'],
+    plugins: { 'el-marchi': elMarchi },
+    rules: { 'el-marchi/translated-templates': 'error' },
   },
 
   {
@@ -456,18 +397,17 @@ export default defineConfig(
       '@nx': nx,
     },
     rules: {
-      // Each project declares exactly the packages its source imports.
       '@nx/dependency-checks': [
         'error',
         {
           ignoredFiles: [
             '{projectRoot}/vitest.config.ts',
             '{projectRoot}/drizzle.config.ts',
-            '{projectRoot}/**/*.spec.ts',
             '{projectRoot}/test/**/*',
+            '{projectRoot}/scripts/seed/**/*',
           ],
-          // Peer dependencies of NestJS and nestjs-pino that the API never imports by name.
-          ignoredDependencies: ['reflect-metadata', 'pino'],
+          // Peers of other packages; no source file imports them.
+          ignoredDependencies: ['reflect-metadata', 'pino', '@aws-sdk/s3-request-presigner'],
         },
       ],
     },

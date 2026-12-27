@@ -3,3 +3,16 @@ Copyright 2024-2026 The El-Marchi authors
 
 This product is licensed under the Apache License, Version 2.0. See the
 LICENSE file for the full text.
+
+The web app serves two typefaces, unmodified, as packaged by Fontsource
+(https://fontsource.org). Both are licensed under the SIL Open Font License,
+Version 1.1 (https://openfontlicense.org), whose full text is in the LICENSE
+file of each package:
+
+  Reem Kufi (@fontsource-variable/reem-kufi)
+  Copyright 2015-2022 The Reem Kufi Project Authors
+  (https://github.com/aliftype/reem-kufi), with Reserved Font Name
+  "Josefin Sans".
+
+  IBM Plex Sans Arabic (@fontsource/ibm-plex-sans-arabic)
+  Copyright (c) 2017 IBM Corp. with Reserved Font Name "Plex"

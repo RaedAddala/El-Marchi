@@ -1,7 +1,6 @@
 import { findLocale } from '@el-marchi/i18n';
 import * as z from 'zod';
 
-/** A variable that is absent, or present but empty, counts as not set. */
 function unsetWhenEmpty(value: unknown): unknown {
   return typeof value === 'string' && value.trim() === '' ? undefined : value;
 }
@@ -30,23 +29,34 @@ function list(text: string): string[] {
 }
 
 const text = z.string().trim();
+const webUrl = z.url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' });
+const days = z.coerce.number().positive().max(365);
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 
 /**
- * One entry per environment variable the API reads, under the variable's own
- * name. A secret never has a default: the API refuses to start without it.
- */
-/**
- * True when a connection URL says where the server is: a host after `//`, or
- * the folder of a Unix socket in its `host` parameter. The URL check alone
- * accepts `postgres:shop`, with which the API would start and no query work.
+ * The URL check alone accepts `postgres:shop`, with which the API would start and no query
+ * work.
  */
 function namesServer(url: string): boolean {
   const { hostname, searchParams } = new URL(url);
   return hostname !== '' || (searchParams.get('host') ?? '') !== '';
 }
 
+function isLocal(origin: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+}
+
+/** `S3_ENDPOINT` is not among them: without it the address is Amazon's own. */
+const S3_REQUIRED = [
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_PUBLIC_URL',
+] as const;
+
+/** A secret never has a default: the API refuses to start without it. */
 export const envSchema = z
   .object({
     NODE_ENV: required(z.enum(['development', 'test', 'production'])),
@@ -55,6 +65,13 @@ export const envSchema = z
     LOG_LEVEL: withDefault(
       z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
       'info',
+    ),
+
+    PUBLIC_ORIGIN: required(
+      webUrl.refine((url) => new URL(url).origin === url, {
+        error:
+          'must be an origin alone, such as https://shop.example: no path and no slash at the end',
+      }),
     ),
 
     DATABASE_URL: required(
@@ -86,10 +103,28 @@ export const envSchema = z
     ),
     STORE_DEFAULT_LOCALE: required(text.min(1)),
 
+    // Any 32 characters nobody can guess. Keys the hashes of short codes, which
+    // could otherwise be found by trying them all.
+    APP_SECRET: required(text.min(32, 'must be at least 32 characters long')),
+
     SMTP_URL: optional(
       z.url({ protocol: /^smtps?$/, error: 'must be an smtp:// or smtps:// URL' }),
     ),
     MAIL_FROM: optional(text.min(1)),
+
+    SESSION_IDLE_DAYS: withDefault(days, 30),
+    SESSION_ABSOLUTE_DAYS: withDefault(days, 90),
+    SESSION_STAFF_IDLE_HOURS: withDefault(z.coerce.number().positive().max(8760), 12),
+    SESSION_STAFF_ABSOLUTE_DAYS: withDefault(days, 7),
+
+    STORAGE_DRIVER: withDefault(z.enum(['local', 's3']), 'local'),
+    STORAGE_LOCAL_ROOT: withDefault(text.min(1), 'var/storage'),
+    S3_ENDPOINT: optional(webUrl),
+    S3_REGION: optional(text.min(1)),
+    S3_BUCKET: optional(text.min(1)),
+    S3_ACCESS_KEY_ID: optional(text.min(1)),
+    S3_SECRET_ACCESS_KEY: optional(text.min(1)),
+    S3_PUBLIC_URL: optional(webUrl),
 
     PAYMENT_PROVIDERS: withDefault(
       text
@@ -101,6 +136,22 @@ export const envSchema = z
       ['manual'],
     ),
   })
+  // The session cookie is only safe on an encrypted connection.
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      env.PUBLIC_ORIGIN.startsWith('https:') ||
+      isLocal(env.PUBLIC_ORIGIN),
+    { path: ['PUBLIC_ORIGIN'], error: 'must be https in production' },
+  )
+  .refine((env) => env.SESSION_IDLE_DAYS <= env.SESSION_ABSOLUTE_DAYS, {
+    path: ['SESSION_IDLE_DAYS'],
+    error: 'must not be longer than SESSION_ABSOLUTE_DAYS',
+  })
+  .refine((env) => env.SESSION_STAFF_IDLE_HOURS <= env.SESSION_STAFF_ABSOLUTE_DAYS * 24, {
+    path: ['SESSION_STAFF_IDLE_HOURS'],
+    error: 'must not be longer than SESSION_STAFF_ABSOLUTE_DAYS',
+  })
   .superRefine((env, context) => {
     if (env.STORE_LOCALES.length > 0 && !env.STORE_LOCALES.includes(env.STORE_DEFAULT_LOCALE)) {
       context.addIssue({
@@ -109,7 +160,6 @@ export const envSchema = z
         message: 'must be one of STORE_LOCALES',
       });
     }
-    // Mail is on only when both are set; one without the other is a mistake.
     if (env.SMTP_URL !== undefined && env.MAIL_FROM === undefined) {
       context.addIssue({
         code: 'custom',
@@ -124,9 +174,18 @@ export const envSchema = z
         message: 'is required with MAIL_FROM',
       });
     }
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const name of S3_REQUIRED) {
+        if (env[name] !== undefined) continue;
+        context.addIssue({
+          code: 'custom',
+          path: [name],
+          message: 'is required with STORAGE_DRIVER=s3',
+        });
+      }
+    }
   });
 
 export type Env = z.output<typeof envSchema>;
 
-/** Names of every variable the API reads. */
 export const ENV_VARIABLES = Object.keys(envSchema.shape) as (keyof Env)[];

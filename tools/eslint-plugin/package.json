@@ -2,7 +2,7 @@
   "name": "@el-marchi/eslint-plugin",
   "version": "0.0.0",
   "private": true,
-  "description": "Lint rules that enforce this repository's architecture and how its API uses NestJS.",
+  "description": "Lint rules that enforce this repository's architecture and how its API uses NestJS and its web app Angular.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": "./src/index.js"

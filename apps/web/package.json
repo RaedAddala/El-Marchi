@@ -9,23 +9,30 @@
     "@angular/common": "^22.3.4",
     "@angular/compiler": "^22.3.4",
     "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@angular/platform-server": "^22.3.4",
     "@angular/router": "^22.3.4",
     "@angular/ssr": "^22.3.2",
     "@el-marchi/contracts": "workspace:*",
+    "@el-marchi/i18n": "workspace:*",
+    "@fontsource-variable/reem-kufi": "^6.0.0",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
+    "@jsverse/transloco": "^8.4.1",
     "express": "catalog:",
+    "intl-messageformat": "^13.0.0",
     "rxjs": "catalog:",
-    "tslib": "^2.9.1"
+    "tslib": "^2.9.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
-    "jsdom": "^31.3.0",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "tailwindcss": "^4.3.5",
+    "typescript": "catalog:"
   }
 }

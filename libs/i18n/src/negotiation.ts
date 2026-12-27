@@ -1,27 +1,13 @@
-/** Cookie in which the web app remembers the language a visitor chose. */
 export const LOCALE_COOKIE = 'locale';
 
-/**
- * Request header in which the web app tells the API which language the page is
- * in, taken from the first segment of the page's path (`/ar/...`).
- */
 export const LOCALE_HEADER = 'X-Locale';
 
-/** What a request says about the language it wants, strongest signal first. */
-export interface LocaleSignals {
-  /** The language named outright: the path prefix of the page. */
+interface LocaleSignals {
   readonly explicit?: string | undefined;
-  /** The language saved by an earlier choice. */
   readonly cookie?: string | undefined;
-  /** The raw `Accept-Language` header. */
   readonly acceptLanguage?: string | undefined;
 }
 
-/**
- * Picks the language to answer in: the explicit one, else the saved one, else
- * the best match for `Accept-Language`, else the default. A signal that names
- * a language which is not on offer is skipped, never an error.
- */
 export function negotiateLocale(
   signals: LocaleSignals,
   offered: readonly string[],
@@ -35,15 +21,8 @@ export function negotiateLocale(
   );
 }
 
-/**
- * Finds the offered locale for a language tag: the tag itself, then the tag
- * with its subtags removed from the end (`ar-TN` finds `ar`), then an offered
- * regional variant of the same language (`fr` finds `fr-CA`).
- */
-export function matchLocale(
-  tag: string | undefined,
-  offered: readonly string[],
-): string | undefined {
+/** `ar-TN` finds `ar`, and `fr` finds `fr-CA`. */
+function matchLocale(tag: string | undefined, offered: readonly string[]): string | undefined {
   if (!tag) return undefined;
   const wanted = tag.trim().toLowerCase();
   if (!wanted) return undefined;
@@ -58,8 +37,7 @@ export function matchLocale(
   return offered.find((code) => primarySubtag(code.toLowerCase()) === language);
 }
 
-/** Picks the offered locale an `Accept-Language` header prefers most. */
-export function matchAcceptLanguage(
+function matchAcceptLanguage(
   header: string | undefined,
   offered: readonly string[],
 ): string | undefined {

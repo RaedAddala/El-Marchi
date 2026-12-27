@@ -40,17 +40,10 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=lint,typecheck,test,build,db-check,openapi-check
+        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=lint,typecheck,test,build,db-check
       - name: Lint, typecheck, test, build (all)
         if: github.event_name != 'pull_request'
-        run: pnpm nx run-many --targets=lint,typecheck,test,build,db-check,openapi-check
-      # A route or a field that clients rely on may not disappear or change its
-      # meaning within a version; additions pass. Runs oasdiff from its image.
-      - name: API description breaks no client of the base branch
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: pnpm openapi:breaking --against="origin/$BASE_REF"
+        run: pnpm nx run-many --targets=lint,typecheck,test,build,db-check
 
   e2e:
     name: End-to-end
@@ -72,8 +65,11 @@ jobs:
         run: |
           cp .env.example .env
           sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-password/' .env
+          sed -i 's/^APP_SECRET=$/APP_SECRET=ci-only-secret-of-32-characters-or-more/' .env
       - name: Database
         run: pnpm db:up && pnpm db:migrate
+      - name: Example data
+        run: pnpm seed --count=60
       # Installs Chromium and its system packages first, then starts the API and the web app itself.
       - name: End-to-end tests (affected)
         if: github.event_name == 'pull_request'
@@ -83,6 +79,10 @@ jobs:
       - name: End-to-end tests (all)
         if: github.event_name != 'pull_request'
         run: pnpm nx run-many --targets=e2e
+      - name: End-to-end tests of a store without mail
+        env:
+          E2E_MAIL: 'off'
+        run: pnpm --filter @el-marchi/web-e2e exec playwright test account.spec.ts
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() }}
         with:

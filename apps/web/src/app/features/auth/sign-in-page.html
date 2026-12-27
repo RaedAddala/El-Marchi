@@ -1,0 +1,68 @@
+@if (step() === 'password') {
+  <app-auth-frame [heading]="'signIn.title' | transloco">
+    <form novalidate (submit)="signIn($event)" class="flex flex-col gap-5">
+      @if (problem(); as text) {
+        <app-notice kind="danger">{{ text }}</app-notice>
+      }
+      <app-text-field
+        type="email"
+        autocomplete="username"
+        direction="ltr"
+        [label]="'fields.email' | transloco"
+        [formField]="passwordForm.email"
+      />
+      <app-text-field
+        type="password"
+        autocomplete="current-password"
+        direction="ltr"
+        [label]="'fields.password' | transloco"
+        [formField]="passwordForm.password"
+      />
+      <button appButton type="submit" [busy]="passwordForm().submitting()">
+        {{ 'signIn.submit' | transloco }}
+      </button>
+    </form>
+    <p class="pt-5 text-center">
+      <a
+        appLink
+        [routerLink]="language.home().concat('forgot-password')"
+        class="inline-block py-2"
+        >{{ 'signIn.forgot' | transloco }}</a
+      >
+    </p>
+    <p class="pt-1 text-center">
+      {{ 'signIn.new' | transloco }}
+      <a appLink [routerLink]="language.home().concat('register')" class="inline-block py-2">{{
+        'register.title' | transloco
+      }}</a>
+    </p>
+  </app-auth-frame>
+} @else {
+  <app-auth-frame [heading]="'signIn.codeTitle' | transloco">
+    <p class="pb-5 text-center">{{ 'signIn.codeText' | transloco }}</p>
+    <form novalidate (submit)="enterCode($event)" class="flex flex-col gap-5">
+      @if (problem(); as text) {
+        <app-notice kind="danger">{{ text }}</app-notice>
+      }
+      <app-text-field
+        inputMode="numeric"
+        autocomplete="one-time-code"
+        direction="ltr"
+        [maxCharacters]="codeLength"
+        [label]="'fields.code' | transloco"
+        [formField]="codeForm.code"
+      />
+      <button appButton type="submit" [busy]="codeForm().submitting()">
+        {{ 'signIn.submit' | transloco }}
+      </button>
+    </form>
+    <div class="flex flex-wrap justify-center gap-2 pt-4">
+      <button appButton="quiet" type="button" (click)="resend()">
+        {{ 'signIn.resend' | transloco }}
+      </button>
+      <button appButton="quiet" type="button" (click)="startAgain()">
+        {{ 'signIn.startAgain' | transloco }}
+      </button>
+    </div>
+  </app-auth-frame>
+}

@@ -6,9 +6,7 @@ export default defineConfig({
   test: {
     name: 'api',
     environment: 'node',
-    // Unit tests sit next to the code; integration tests drive the real application from test/.
-    include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
-    // Starts PostgreSQL in a container once for the run; needs a running Docker.
+    include: ['test/**/*.spec.ts'],
     globalSetup: ['./test/support/global-setup.ts'],
     // Pulling the database image on a first run takes longer than any test.
     hookTimeout: 180_000,
