@@ -1,7 +1,6 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  MAX_AMOUNT,
   MAX_SEARCH_LENGTH,
   pageSchema,
   productSummarySchema,
@@ -90,7 +89,7 @@ export class ListPage {
   });
   /** Whoever types 500 to 100 means the prices between them. */
   private readonly prices = computed(() => {
-    const [from, to] = [this.amount(this.from()), this.amount(this.to())];
+    const [from, to] = [this.formats.toMinor(this.from()), this.formats.toMinor(this.to())];
     return from !== undefined && to !== undefined && from > to ? [to, from] : [from, to];
   });
 
@@ -230,11 +229,5 @@ export class ListPage {
       },
       queryParamsHandling: 'merge',
     });
-  }
-
-  private amount(typed: string | undefined): number | undefined {
-    if (!typed) return undefined;
-    const amount = Math.round(Number(typed.replace(',', '.')) * this.formats.minorUnits());
-    return amount >= 0 && amount <= MAX_AMOUNT ? amount : undefined;
   }
 }

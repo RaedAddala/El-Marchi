@@ -4,9 +4,11 @@
       config.value().name
     }}</a>
 
-    <app-search-box class="order-last min-w-0 basis-full md:order-none md:basis-80 md:grow" />
+    @if (!isAtWork()) {
+      <app-search-box class="order-last min-w-0 basis-full md:order-none md:basis-80 md:grow" />
+    }
 
-    <div class="ms-auto flex items-center md:ms-0">
+    <div class="ms-auto flex items-center" [class.md:ms-0]="!isAtWork()">
       <app-menu icon="globe" [label]="language.current().name">
         <app-language-links />
       </app-menu>
@@ -18,6 +20,13 @@
             class="flex min-h-11 items-center px-4 hover:underline"
             >{{ 'account.title' | transloco }}</a
           >
+          @if (session.isWorking()) {
+            <a
+              [routerLink]="language.home().concat('manage')"
+              class="flex min-h-11 items-center px-4 hover:underline"
+              >{{ (session.isStaff() ? 'header.manageStore' : 'header.manageShop') | transloco }}</a
+            >
+          }
           <button
             type="button"
             (click)="signOut()"
@@ -53,19 +62,21 @@
     </div>
   </div>
 
-  <nav [attr.aria-label]="'header.departments' | transloco" class="page overflow-x-auto">
-    <ul class="-mx-3 flex min-h-12 gap-1">
-      @for (department of categories.departments(); track department.id) {
-        <li>
-          <a
-            [routerLink]="language.home().concat('categories', department.slug)"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
-            class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action aria-[current=page]:border-action"
-            >{{ department.name }}</a
-          >
-        </li>
-      }
-    </ul>
-  </nav>
+  @if (!isAtWork()) {
+    <nav [attr.aria-label]="'header.departments' | transloco" class="page overflow-x-auto">
+      <ul class="-mx-3 flex min-h-12 gap-1">
+        @for (department of categories.departments(); track department.id) {
+          <li>
+            <a
+              [routerLink]="language.home().concat('categories', department.slug)"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action aria-[current=page]:border-action"
+              >{{ department.name }}</a
+            >
+          </li>
+        }
+      </ul>
+    </nav>
+  }
 </header>

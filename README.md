@@ -2,7 +2,7 @@
 
 An open-source marketplace where several sellers offer their products in one shop. It is built to be copied: currency, country, languages and payment providers are configuration, so a fork can serve another market without changing code.
 
-**Status:** the project is being rebuilt from scratch, phase by phase. What works today: accounts (signing up and in, sessions, roles, mail, sign-in codes), the catalogue with search, and a storefront and account pages in Arabic, French and English. Cart, checkout, payments and the back office come next.
+**Status:** the project is being rebuilt from scratch, phase by phase. What works today: accounts (signing up and in, sessions, roles, mail, sign-in codes), the catalogue with search, a storefront in Arabic, French and English, orders paid on delivery, by bank transfer or online, and a back office for sellers and staff. Delivery to production comes next.
 
 ## What is in the repository
 
@@ -66,6 +66,8 @@ Each API module keeps its tables in a `*.schema.ts` file next to its code. After
 
 Anyone can sign up as a customer; the other roles (`seller`, `manager`, `admin`) are given by an administrator. To create the first one, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`, run `pnpm db:admin` (in a deployment, `node dist/create-admin.js`), and empty the password again.
 
+Sellers and staff find the back office at `/<language>/manage`, and in the menu under their name. A seller sees the orders, products, sales and delivery fees of their own shop. A manager sees those of all shops, and departments, shops, refunds and accounts. An administrator also changes accounts, and has the sign-in log, the failed tasks and the settings. For everybody else the page does not exist.
+
 `PUBLIC_ORIGIN` is the address people open the store on. The API accepts a request that changes something only from there: the browser has to say so, the request has to carry the header `X-CSRF-Protection: 1`, and its body has to be JSON. Every route of the API says in the code who may call it; one that does not is refused to everybody, and `pnpm check` fails.
 
 People can take a copy of everything the store knows of them, and delete their account, on their profile page. The last administrator and the owner of a shop cannot be deleted before somebody else has taken over.
@@ -78,9 +80,21 @@ A store works without mail. Then nobody can reset a forgotten password themselve
 
 Mails are sent by jobs, which wait in the database until they succeed. The texts are in `libs/i18n/messages/mail`, one file for each language. With mail on, an administrator can offer sign-in codes to everyone or require them of staff (`PATCH /api/v1/settings/security`).
 
+## Orders
+
+An order is one payment and one parcel for each shop in it. A shop confirms, sends and delivers its own part (`POST /api/v1/seller-orders/{id}/confirm`, `ship`, `deliver`, `cancel`); until the first shop begins, the customer can cancel all of it. What was paid for a cancelled part is given back.
+
+**Each shop says what sending costs**, by how far the parcel goes: within its city, within its region, or elsewhere in the country (`PATCH /api/v1/sellers/{id}/shipping`). A shop that has not said so cannot be ordered from. The regions of every country come from Unicode's CLDR in English; `libs/i18n/messages/regions` has the names in other languages, for Tunisia so far.
+
+Prices include tax. `STORE_TAX_RATE` shows the tax within them on the receipt. When an account is deleted, its orders stay, with their name and address for `ORDER_KEEP_YEARS`.
+
+**Ways to pay** are chosen by `PAYMENT_PROVIDERS`. Each is a folder in [`apps/api/src/modules/payments/providers`](apps/api/src/modules/payments/providers) with a README: [`manual`](apps/api/src/modules/payments/providers/manual/README.md) (cash on delivery, bank transfer) needs no account anywhere, [`stripe`](apps/api/src/modules/payments/providers/stripe/README.md) and [`konnect`](apps/api/src/modules/payments/providers/konnect/README.md) take cards on a page of their own. The checkout offers those that support the currency of the store. [How to add one](apps/api/src/modules/payments/providers/README.md).
+
+An order is paid online only when the store has asked the provider, never because somebody came back from its page. Staff give money back with `POST /api/v1/orders/{id}/refunds`; `GET /api/v1/refunds?status=by_hand` lists what a person has to send.
+
 ## Example data
 
-`pnpm seed` fills a development store with 194 products in 24 categories, six shops and an account for each role, and prints how to sign in. The products and their pictures come from [DummyJSON](https://dummyjson.com); they are fetched once and kept in `var/seed-cache`. Running it again adds only what is missing.
+`pnpm seed` fills a development store with 194 products in 24 categories, six shops, past orders and an account for each role, and prints how to sign in. The products and their pictures come from [DummyJSON](https://dummyjson.com); they are fetched once and kept in `var/seed-cache`. Running it again adds only what is missing.
 
 ```sh
 pnpm seed                  # everything
@@ -90,13 +104,13 @@ pnpm seed --offline        # with what an earlier run fetched
 pnpm seed --reset          # first removes the catalogue and the example accounts
 ```
 
-`--reset` removes every product, category and shop, also the ones the command did not make. The command refuses to run in production.
+`--reset` removes every order, product, category and shop, also the ones the command did not make. The command refuses to run in production.
 
 ## Web app
 
 `apps/web` is an Angular app rendered on the server. `core/` holds the API client, language and session, `ui/` the design system, `layout/` what is around every page and `features/` the pages. [docs/design](docs/design/README.md) explains the look; <http://localhost:4200/en/gallery> shows every component while developing.
 
-The language is the first part of every address (`/ar/products`). To add one, add a line to `libs/i18n/src/locales.ts` and a file to `messages/web` and `messages/mail`, then list it in `STORE_LOCALES`.
+The language is the first part of every address (`/ar/products`). To add one, add a line to `libs/i18n/src/locales.ts` and a file to `messages/web`, `messages/manage` and `messages/mail`, then list it in `STORE_LOCALES`.
 
 In a deployment, `node dist/server/server.mjs` serves the pages and hands `/api` and `/media` on to the API, so the store has one address. Set these, or all visitors share one limit of requests and the sign-in protection sees a single address:
 

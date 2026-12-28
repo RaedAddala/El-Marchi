@@ -10,7 +10,9 @@ import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../../../platform/auth/client.js';
 import { Db } from '../../../platform/db/db.js';
 import { toPage } from '../../../platform/db/listing.js';
-import { insertAuthEvent, selectAuthEvents, type AuthEventRow } from './auth-events.queries.js';
+import { insertAuthEvent, selectAuthEvents } from './auth-events.queries.js';
+
+type AuthEventRow = Awaited<ReturnType<typeof selectAuthEvents>>['rows'][number];
 
 interface NewAuthEvent {
   readonly type: AuthEventType;
@@ -54,7 +56,7 @@ export class AuthEventsService {
   async list(query: ListAuthEventsQuery): Promise<Page<AuthEvent>> {
     const { rows, total } = await selectAuthEvents(this.db.tx, query);
     return toPage(
-      rows.map((row) => ({ ...toActivity(row), userId: row.userId, actorId: row.actorId })),
+      rows.map((row) => ({ ...toActivity(row), user: row.user, actor: row.actor })),
       { total },
       query,
     );

@@ -27,7 +27,7 @@ import { StepUpDialog } from './step-up-dialog';
       class="sr-only z-50 rounded-control bg-action px-4 py-3 text-on-action focus:not-sr-only focus:absolute focus:inset-s-4 focus:top-4"
       >{{ 'common.skip' | transloco }}</a
     >
-    <app-header />
+    <app-header [isAtWork]="isAtWork()" />
     <main #content id="content" tabindex="-1" class="grow outline-none">
       @if (config.hasFailed()) {
         <app-error-page />
@@ -35,7 +35,9 @@ import { StepUpDialog } from './step-up-dialog';
         <router-outlet />
       }
     </main>
-    <app-footer />
+    @if (!isAtWork()) {
+      <app-footer />
+    }
     @defer (when stepUp.isAsked()) {
       <app-step-up-dialog />
     }
@@ -47,13 +49,15 @@ export class Shell {
   protected readonly stepUp = inject(StepUp);
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
 
+  private readonly navigation = inject(Router).lastSuccessfulNavigation;
+  private readonly path = computed(() => this.navigation()?.finalUrl?.toString().split(/[?#]/)[0]);
+  protected readonly isAtWork = computed(() => this.path()?.split('/')[2] === 'manage');
+
   constructor() {
-    const { lastSuccessfulNavigation } = inject(Router);
-    const path = computed(() => lastSuccessfulNavigation()?.finalUrl?.toString().split(/[?#]/)[0]);
     let before: string | undefined;
     // A new page is read out from its start. Another filter or tab of the same page is not one.
     afterRenderEffect(() => {
-      const now = path();
+      const now = this.path();
       if (before !== undefined && before !== now) this.focusContent();
       before = now;
     });

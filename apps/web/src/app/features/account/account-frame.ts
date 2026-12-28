@@ -1,12 +1,16 @@
-import { Component, computed, effect, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { Component, computed, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { leaveWhenSignedOut } from '../../core/guards';
 import { Head } from '../../core/head';
 import { Language } from '../../core/i18n/language';
 import { Session } from '../../core/session';
+import { SideNav } from '../../ui/side-nav';
 
 const PAGES = [
   { path: [], text: 'account.profile' },
+  { path: ['orders'], text: 'orders.title' },
+  { path: ['addresses'], text: 'address.title' },
   { path: ['security'], text: 'account.security' },
   { path: ['devices'], text: 'account.devices' },
   { path: ['activity'], text: 'account.activity' },
@@ -14,32 +18,14 @@ const PAGES = [
 
 @Component({
   selector: 'app-account-frame',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslocoPipe],
+  imports: [RouterOutlet, SideNav, TranslocoPipe],
   host: { class: 'page block pt-10' },
   template: `
     @if (session.account(); as account) {
       <h1 class="text-page">{{ 'account.title' | transloco }}</h1>
       <p class="pb-8 text-quiet">{{ account.name }}</p>
       <div class="gap-x-14 md:grid md:grid-cols-[14rem_1fr]">
-        <nav
-          [attr.aria-label]="'account.title' | transloco"
-          class="mb-8 overflow-x-auto border-b border-line md:mb-0 md:border-b-0"
-        >
-          <ul class="flex md:flex-col">
-            @for (page of pages(); track page.text) {
-              <li>
-                <a
-                  [routerLink]="page.link"
-                  routerLinkActive
-                  [routerLinkActiveOptions]="{ exact: true }"
-                  ariaCurrentWhenActive="page"
-                  class="flex min-h-12 items-center border-b-2 border-transparent px-3 whitespace-nowrap hover:text-action aria-[current=page]:border-action aria-[current=page]:font-semibold md:border-s-2 md:border-b-0"
-                  >{{ page.text | transloco }}</a
-                >
-              </li>
-            }
-          </ul>
-        </nav>
+        <app-side-nav [label]="'account.title' | transloco" [pages]="pages()" />
         <div class="max-w-2xl"><router-outlet /></div>
       </div>
     }
@@ -48,23 +34,19 @@ const PAGES = [
 export class AccountFrame {
   protected readonly session = inject(Session);
   private readonly language = inject(Language);
+  private readonly texts = inject(TranslocoService);
 
-  protected readonly pages = computed(() =>
-    PAGES.map(({ path, text }) => ({
-      text,
-      link: this.language.home().concat('account', ...path),
-    })),
-  );
+  protected readonly pages = computed(() => {
+    const home = this.language.home();
+    return PAGES.map(({ path, text }) => ({
+      text: this.texts.translate(text),
+      link: home.concat('account', ...path),
+      hasMore: path.length > 0,
+    }));
+  });
 
   constructor() {
-    const router = inject(Router);
     inject(Head).setTitle('account.title', { isPublic: false });
-    // The session can end while someone looks at the page: here, or on another device.
-    effect(() => {
-      if (this.session.isSignedIn()) return;
-      void router.navigate(this.language.home().concat('sign-in'), {
-        queryParams: { returnTo: router.url },
-      });
-    });
+    leaveWhenSignedOut();
   }
 }

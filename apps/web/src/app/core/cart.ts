@@ -34,13 +34,14 @@ export class CartStore {
   /** What was clicked and is not yet answered: 0 takes a line out. Shown as if it were done. */
   private readonly wanted = signal<ReadonlyMap<string, number>>(new Map());
   private readonly adding = signal(0);
+  private readonly loading = signal(0);
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private last: Promise<unknown> = Promise.resolve();
 
   readonly hasFailed = signal(false);
   readonly total = computed(() => this.known()?.total);
   /** The sum is the server's, and says nothing while a change is on its way there. */
-  readonly isSettled = computed(() => this.wanted().size === 0);
+  readonly isSettled = computed(() => this.wanted().size === 0 && this.loading() === 0);
   readonly lines = computed(() =>
     this.known()
       ?.lines.map((line) => ({
@@ -72,6 +73,7 @@ export class CartStore {
 
   load(): void {
     this.hasFailed.set(false);
+    this.loading.update((count) => count + 1);
     void this.inTurn(async () => {
       try {
         const cart = await this.api.get('/cart', cartSchema);
@@ -80,6 +82,8 @@ export class CartStore {
         );
       } catch {
         this.hasFailed.set(true);
+      } finally {
+        this.loading.update((count) => count - 1);
       }
     });
   }

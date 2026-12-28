@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, validateStandardSchema } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { accountSchema, personNameSchema, phoneSchema } from '@el-marchi/contracts';
+import { accountSchema, personNameSchema } from '@el-marchi/contracts';
 import { findLocale } from '@el-marchi/i18n';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import * as z from 'zod/mini';
@@ -10,6 +10,7 @@ import { problemOf } from '../../core/api/problem';
 import { sendForm } from '../../core/forms';
 import { Language } from '../../core/i18n/language';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
+import { barePhone, typedPhoneSchema } from '../../core/phone';
 import { Session } from '../../core/session';
 import { StoreConfigStore } from '../../core/store-config';
 import { Button } from '../../ui/button';
@@ -18,12 +19,9 @@ import { Notice } from '../../ui/notice';
 import { Control, Field } from '../../ui/field';
 import { Toasts } from '../../ui/toast';
 
-/** People write a phone number with spaces, dots and brackets; the API takes none of them. */
-const bare = (phone: string): string => phone.replace(/[\s().-]/g, '');
-
 const profileSchema = z.object({
   name: personNameSchema,
-  phone: z.pipe(z.string().check(z.overwrite(bare)), z.union([z.literal(''), phoneSchema])),
+  phone: z.union([z.literal(''), typedPhoneSchema]),
   birthDate: z.union([z.literal(''), z.iso.date()]),
   locale: z.string(),
 });
@@ -120,7 +118,7 @@ export class ProfilePage {
     const problem = await sendForm(this.form, async (value) => {
       const change = {
         ...value,
-        phone: bare(value.phone) || null,
+        phone: barePhone(value.phone) || null,
         birthDate: value.birthDate || null,
       };
       this.session.set(await this.api.send('PATCH', '/me', change, accountSchema));

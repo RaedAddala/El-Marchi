@@ -5,15 +5,15 @@ function unsetWhenEmpty(value: unknown): unknown {
   return typeof value === 'string' && value.trim() === '' ? undefined : value;
 }
 
-function required<Schema extends z.ZodType>(schema: Schema) {
+export function required<Schema extends z.ZodType>(schema: Schema) {
   return z.preprocess(unsetWhenEmpty, schema);
 }
 
-function optional<Schema extends z.ZodType>(schema: Schema) {
+export function optional<Schema extends z.ZodType>(schema: Schema) {
   return z.preprocess(unsetWhenEmpty, schema.optional());
 }
 
-function withDefault<Schema extends z.ZodType>(schema: Schema, value: z.output<Schema>) {
+export function withDefault<Schema extends z.ZodType>(schema: Schema, value: z.output<Schema>) {
   return z.preprocess(unsetWhenEmpty, schema.default(value as never));
 }
 
@@ -115,6 +115,9 @@ export const envSchema = z
         }),
     ),
     STORE_DEFAULT_LOCALE: required(text.min(1)),
+    STORE_TAX_RATE: optional(z.coerce.number().positive().max(100)),
+    ORDER_UNPAID_EXPIRY_MINUTES: withDefault(z.coerce.number().int().min(5).max(1440), 30),
+    ORDER_KEEP_YEARS: withDefault(z.coerce.number().positive().max(100), 10),
 
     // Any 32 characters nobody can guess. Keys the hashes of short codes, which
     // could otherwise be found by trying them all.

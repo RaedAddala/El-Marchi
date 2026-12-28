@@ -1,0 +1,291 @@
+{
+  "title": "Back office",
+  "nothing": "Nothing here.",
+  "any": "All",
+  "filter": "Search",
+  "state": "State",
+  "shop": "Shop",
+  "when": "When",
+  "slug": "Address of the page",
+  "slugHint": "Small letters, digits and hyphens. Links to the old address stop working.",
+  "slugHintNew": "Leave it empty to have it made from the name.",
+  "overtaken": "Somebody else has just saved a change.",
+  "overtakenText": "What you typed is still here. Look it over and save again.",
+  "clashes": "You both changed the following. Saving puts yours in place of theirs:",
+  "pages": {
+    "overview": "Overview",
+    "orders": "Orders",
+    "products": "Products",
+    "sales": "Sales",
+    "delivery": "Delivery",
+    "categories": "Departments",
+    "shops": "Shops",
+    "refunds": "Refunds",
+    "users": "Accounts",
+    "log": "Sign-in log",
+    "jobs": "Failed tasks",
+    "settings": "Settings"
+  },
+  "overview": {
+    "noTerms": "Nobody can order from your shop yet: say what delivery costs.",
+    "refunds": "{count, plural, one {# refund waits for somebody to send the money.} other {# refunds wait for somebody to send the money.}}",
+    "sales": "The last 30 days",
+    "lowStock": "Running out",
+    "allStocked": "There is enough of everything on sale.",
+    "allLow": "All {count}"
+  },
+  "states": {
+    "awaiting_payment": "Awaiting payment",
+    "pending": "To confirm",
+    "confirmed": "To send",
+    "shipped": "On the way",
+    "delivered": "{count, plural, other {Delivered}}",
+    "cancelled": "{count, plural, other {Cancelled}}"
+  },
+  "payment": {
+    "unpaid": "Not paid",
+    "to_collect": "On delivery",
+    "paid": "Paid",
+    "refunded": "Paid back",
+    "cancelled": "Nothing to pay"
+  },
+  "productStates": {
+    "draft": "Draft",
+    "active": "On sale",
+    "archived": "Withdrawn"
+  },
+  "accountStates": {
+    "active": "Open",
+    "suspended": "Closed for now",
+    "disabled": "Closed"
+  },
+  "refundStates": {
+    "pending": "On its way",
+    "by_hand": "To be sent",
+    "done": "Done"
+  },
+  "reasons": {
+    "cancelled": "Cancelled",
+    "late": "Paid too late",
+    "staff": "By the staff"
+  },
+  "orders": {
+    "number": "Number",
+    "placed": "Placed",
+    "total": "Total",
+    "payment": "Payment",
+    "items": "What was ordered",
+    "item": "Product",
+    "quantity": "Quantity",
+    "wait": "Wait before you begin: this order is not paid yet.",
+    "do": {
+      "confirm": "Confirm",
+      "ship": "It has been sent",
+      "deliver": "It has arrived",
+      "cancel": "Cancel"
+    },
+    "done": {
+      "confirm": "The order is confirmed.",
+      "ship": "The order is on its way.",
+      "deliver": "The order is delivered.",
+      "cancel": "The order is cancelled."
+    },
+    "cancelTitle": "Cancel this order?",
+    "cancelText": "The products go back into stock, and what was paid for them goes back to the customer.",
+    "forgotten": "No longer kept.",
+    "whole": "The whole order",
+    "refunded": "Paid back",
+    "arrived": "The transfer has arrived",
+    "giveBack": "Pay back ({currency})",
+    "atMost": "At most {amount}",
+    "giveBackNow": "Pay back",
+    "givenBack": "The refund is recorded."
+  },
+  "products": {
+    "add": "New product",
+    "create": "Save as a draft",
+    "added": "The product is saved. Add pictures, then put it on sale.",
+    "view": "See it in the store",
+    "name": "Name",
+    "description": "Description",
+    "price": "Price",
+    "priceHint": "In {currency}, tax included.",
+    "stock": "In stock",
+    "low": "{count} or fewer",
+    "left": "{count, plural, =0 {Sold out} other {# left}}",
+    "categoryId": "Department",
+    "brand": "Brand",
+    "sourceLocale": "Written in",
+    "sourceLocaleHint": "The language of the name and description above.",
+    "slug": "Address of the page",
+    "featured": "Put forward on the home page",
+    "translationHint": "Left empty, shoppers see the original.",
+    "do": {
+      "publish": "Put on sale",
+      "unpublish": "Take off sale",
+      "archive": "Withdraw",
+      "restore": "Bring back as a draft"
+    },
+    "done": {
+      "publish": "The product is on sale.",
+      "unpublish": "The product is a draft again.",
+      "archive": "The product is withdrawn.",
+      "restore": "The product is a draft again."
+    }
+  },
+  "images": {
+    "title": "Pictures",
+    "later": "Pictures can be added once the product is saved.",
+    "name": "Picture {number}",
+    "earlier": "Move picture {number} forward",
+    "later_": "Move picture {number} back",
+    "remove": "Remove picture {number}",
+    "add": "Add pictures",
+    "added": "The pictures are added.",
+    "hint": "Up to {count}, of 8 MB each. The first one stands for the product."
+  },
+  "sales": {
+    "note": "By the day the order was placed, delivery included. Cancelled parts are left out; refunds by the staff are not taken off.",
+    "from": "From",
+    "to": "To",
+    "orders": "{count, plural, =0 {No orders} one {# order} other {# orders}}",
+    "asTable": "Show as a table",
+    "byDay": "Sales by day",
+    "day": "Day",
+    "sold": "Sold",
+    "paid": "Of it, paid",
+    "byShop": "By shop",
+    "badPeriod": "Choose a period of a year at most, that ends after it begins."
+  },
+  "delivery": {
+    "note": "What a customer pays depends on how far the parcel goes from your shop.",
+    "missing": "Nobody can order from this shop until this is filled in.",
+    "region": "Region it sends from",
+    "city": "City it sends from",
+    "cityFee": "Within the city ({currency})",
+    "regionFee": "Within the region ({currency})",
+    "countryFee": "Elsewhere in the country ({currency})",
+    "countryHint": "Leave it empty if the shop does not send that far."
+  },
+  "categories": {
+    "add": "New department",
+    "change": "Change the department",
+    "up": "Move up: {name}",
+    "down": "Move down: {name}",
+    "edit": "Change: {name}",
+    "parent": "Within",
+    "none": "Nothing: a department of its own",
+    "delete": "Delete"
+  },
+  "shops": {
+    "add": "New shop",
+    "create": "Open the shop",
+    "added": "The shop is open. Say what delivery costs, so that people can order.",
+    "name": "Name",
+    "owner": "Owner",
+    "ownerHint": "They can manage the shop from then on.",
+    "handOver": "Hand it over to somebody else",
+    "noOwner": "Choose who the shop belongs to.",
+    "do": {
+      "suspend": "Close for now",
+      "reopen": "Open again"
+    }
+  },
+  "refunds": {
+    "note": "Some ways to pay cannot give money back by themselves. Send it, then say so here.",
+    "amount": "Amount",
+    "reason": "Reason",
+    "sent": "I have sent it",
+    "sentFor": "I have sent it: {number}",
+    "confirmed": "The refund is done."
+  },
+  "people": {
+    "find": "Name or email address",
+    "search": "Name or email address",
+    "none": "Nobody found.",
+    "role": "Role",
+    "since": "Since",
+    "roles": "What they may do",
+    "noRole": "Choose at least one role.",
+    "password": "Set a new password",
+    "passwordText": "For somebody who cannot get in. They are signed out everywhere.",
+    "setPassword": "Set the password",
+    "passwordSet": "The password is set. Tell them in person.",
+    "access": "Access",
+    "disableText": "They are signed out and cannot sign in again until the account is opened.",
+    "disable": "Close the account",
+    "enable": "Open the account again"
+  },
+  "roles": {
+    "admin": "Administrator",
+    "manager": "Manager",
+    "seller": "Seller",
+    "customer": "Customer"
+  },
+  "rolesText": {
+    "admin": "Everything, also accounts and settings.",
+    "manager": "Orders, products, shops and refunds of everybody.",
+    "seller": "The products and orders of their own shop.",
+    "customer": "Shopping."
+  },
+  "log": {
+    "who": "Whose account",
+    "nobody": "No account",
+    "by": "by"
+  },
+  "jobs": {
+    "note": "What the store tried in the background and gave up on: a mail, a refund, a file.",
+    "retryAll": "Try all again",
+    "job": "Task",
+    "reason": "What went wrong",
+    "tries": "{count, plural, one {# try} other {# tries}}",
+    "retried": "It is being tried again.",
+    "gone": "The task is deleted."
+  },
+  "settings": {
+    "noMail": "This store sends no mail, so it cannot send codes. Set SMTP_URL and MAIL_FROM on the server first.",
+    "modes": {
+      "off": "Off",
+      "optional": "Everybody chooses",
+      "required": "Required for staff"
+    },
+    "modesText": {
+      "off": "A password is enough.",
+      "optional": "People switch it on in their account.",
+      "required": "Administrators and managers get a code by mail each time. Others choose."
+    },
+    "store": "The store",
+    "storeText": "Set on the server, and changed there.",
+    "name": "Name",
+    "country": "Country",
+    "currency": "Currency",
+    "timeZone": "Time zone",
+    "languages": "Languages",
+    "mainLanguage": "Main language",
+    "payment": "Ways to pay",
+    "mail": "Mail",
+    "mailOn": "On",
+    "mailOff": "Off",
+    "byHand": "On delivery or by bank transfer"
+  },
+  "problems": {
+    "slug_taken": "That address is taken. Choose another one.",
+    "unknown_category": "That department no longer exists. Choose another one.",
+    "unknown_seller": "That shop no longer exists. Choose another one.",
+    "no_shop": "You have no shop yet. The staff of the store opens one for you.",
+    "unknown_owner": "That account no longer exists, or is closed. Choose another one.",
+    "owns_another_shop": "This person has a shop already.",
+    "category_in_use": "There are products or departments in it. Move them first.",
+    "invalid_parent": "A department within another one cannot have others in it.",
+    "categories_differ": "The departments have changed meanwhile. Try again.",
+    "too_many_images": "That is more pictures than a product can have.",
+    "images_differ": "The pictures have changed meanwhile. Try again.",
+    "invalid_image": "This file is no picture we can read. Use JPEG, PNG, WebP or AVIF.",
+    "image_too_many_pixels": "This picture is too large. Make it smaller first.",
+    "own_account": "You cannot take this away from yourself. Ask another administrator.",
+    "awaiting_payment": "This order is not paid yet.",
+    "precondition_failed": "Somebody else has just saved a change. What you typed is still here: look it over and save again.",
+    "payload_too_large": "This file is too large. 8 MB is the most.",
+    "unsupported_media_type": "This kind of file is not accepted."
+  }
+}

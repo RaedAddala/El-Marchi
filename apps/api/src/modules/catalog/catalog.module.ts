@@ -8,7 +8,7 @@ import { CategoriesService } from './categories.service.js';
 import { ImagesService } from './images.service.js';
 import { ProductImagesController, ProductsController } from './products.controller.js';
 import { ProductsService } from './products.service.js';
-import { SellersController } from './sellers.controller.js';
+import { MyShopController, SellersController } from './sellers.controller.js';
 import { SellersService } from './sellers.service.js';
 import { SuggestionsController } from './suggestions.controller.js';
 
@@ -19,9 +19,10 @@ import { SuggestionsController } from './suggestions.controller.js';
     ProductsController,
     ProductImagesController,
     SellersController,
+    MyShopController,
     SuggestionsController,
   ],
   providers: [CatalogCache, CategoriesService, ImagesService, ProductsService, SellersService],
-  exports: [ProductsService],
+  exports: [ProductsService, SellersService],
 })
 export class CatalogModule {}

@@ -237,6 +237,11 @@ function relevance(q: string): SQL {
   ) + ts_rank(${products.searchWords}, ${wordsOf(q)})`;
 }
 
+export interface StockChange {
+  readonly productId: string;
+  readonly change: number;
+}
+
 export interface RowPage<Row> {
   readonly rows: Row[];
   readonly total: number;
@@ -318,6 +323,7 @@ export async function selectOffers(tx: Database, ids: readonly string[], languag
     .select({
       ...summary,
       picture: pictureOf(first),
+      sellerId: products.sellerId,
       isOnSale: sql<boolean>`${products.status} = 'active' and ${sellers.status} = 'active'`,
     })
     .from(products)
@@ -326,6 +332,28 @@ export async function selectOffers(tx: Database, ids: readonly string[], languag
     .leftJoin(inFallback, on.fallback)
     .leftJoinLateral(first, sql`true`)
     .where(inArray(products.id, [...ids]));
+}
+
+/** In one order for everybody, so that two orders of the same products never wait for each other. */
+export async function holdProducts(tx: Database, ids: readonly string[]): Promise<void> {
+  await tx
+    .select({ id: products.id })
+    .from(products)
+    .where(inArray(products.id, [...ids]))
+    .orderBy(asc(products.id))
+    .for('update');
+}
+
+/** Raises the version too: an editor that was open would put back the number it had read. */
+export async function changeStock(tx: Database, changes: readonly StockChange[]): Promise<void> {
+  const ids = sql.param(changes.map(({ productId }) => productId));
+  const by = sql.param(changes.map(({ change }) => change));
+  // eslint-disable-next-line drizzle/enforce-update-with-where -- the rule does not see the `where` behind the `from`
+  await tx
+    .update(products)
+    .set({ stock: sql`${products.stock} + moved.change`, version: sql`${products.version} + 1` })
+    .from(sql`unnest(${ids}::uuid[], ${by}::integer[]) as moved (id, change)`)
+    .where(sql`${products.id} = moved.id`);
 }
 
 export async function findOnSaleBySlug(tx: Database, slug: string, languages: Languages) {
@@ -385,6 +413,7 @@ export async function selectManagedPage(
   const wanted = and(
     within(tx, worker),
     query.status === undefined ? undefined : eq(products.status, query.status),
+    query.maxStock === undefined ? undefined : lte(products.stock, query.maxStock),
   );
   const found = query.q === undefined ? undefined : await find(tx, query.q, wanted, query);
   const { limit, offset } = pageWindow(query);

@@ -1,6 +1,7 @@
 import {
   createSellerSchema,
   listManagedSellersQuerySchema,
+  managedSellerSchema,
   pageQuerySchema,
   pageSchema,
   sellerSchema,
@@ -8,6 +9,7 @@ import {
   updateSellerSchema,
   type CreateSeller,
   type ListManagedSellersQuery,
+  type ManagedSeller,
   type Page,
   type PageQuery,
   type Seller,
@@ -39,11 +41,17 @@ export class SellersController {
 
   @Get('managed')
   @Require('read', 'Seller')
-  @Returns(pageSchema(sellerSchema))
+  @Returns(pageSchema(managedSellerSchema))
   listManaged(
     @ValidQuery(listManagedSellersQuerySchema) query: ListManagedSellersQuery,
-  ): Promise<Page<Seller>> {
+  ): Promise<Page<ManagedSeller>> {
     return this.sellers.listManaged(query);
+  }
+
+  @sellers.Read()
+  @Require('read', 'Seller')
+  read(id: string): Promise<Seller> {
+    return this.sellers.read(id);
   }
 
   @sellers.Create({ body: createSellerSchema })
@@ -77,5 +85,17 @@ export class SellersController {
   @Require('update', 'Seller')
   reopen(id: string): Promise<Seller> {
     return this.sellers.act(id, 'reopen');
+  }
+}
+
+@Controller('me/shop')
+export class MyShopController {
+  constructor(private readonly sellers: SellersService) {}
+
+  @Get()
+  @Require('read', 'Product')
+  @Returns(sellerSchema)
+  read(@CurrentUser() user: CurrentUser): Promise<Seller> {
+    return this.sellers.shopOf(user.id);
   }
 }

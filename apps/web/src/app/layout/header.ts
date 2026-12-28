@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CartStore } from '../core/cart';
@@ -20,6 +20,8 @@ import { SearchBox } from './search-box';
   templateUrl: './header.html',
 })
 export class Header {
+  /** In the back office: without what is there for shoppers. */
+  readonly isAtWork = input(false);
   protected readonly cart = inject(CartStore);
   protected readonly session = inject(Session);
   protected readonly config = inject(StoreConfigStore);

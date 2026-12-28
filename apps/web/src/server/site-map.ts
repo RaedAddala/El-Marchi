@@ -12,6 +12,7 @@ export function robots(origin: string): string {
   return [
     'User-agent: *',
     'Disallow: /*/account',
+    'Disallow: /*/manage',
     'Disallow: /*/sign-in',
     'Disallow: /*/reset-password',
     'Disallow: /*/confirm-email',

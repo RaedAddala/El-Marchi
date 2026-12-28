@@ -6,7 +6,7 @@
 //   --no-images   leaves the pictures out
 //   --offline     uses only what an earlier run has fetched
 import { faker } from '@faker-js/faker';
-import type { Role } from '@el-marchi/contracts';
+import type { PaymentStatus, Role, SellerOrderStatus } from '@el-marchi/contracts';
 import { NestFactory } from '@nestjs/core';
 import { eq, inArray, like } from 'drizzle-orm';
 import { parseArgs } from 'node:util';
@@ -18,6 +18,7 @@ const DOMAIN = 'seed.example';
 const PASSWORD = 'souk-of-many-lamps';
 const SHOPS = 6;
 const CUSTOMERS = 5;
+const ORDERS = 24;
 const AT_ONCE = 6;
 
 const { values: flags } = parseArgs({
@@ -55,10 +56,10 @@ const { MediaService } = (await built(
   'platform/storage/media.service.js',
 )) as typeof import('../../src/platform/storage/media.service.js');
 const { Passwords } = (await built(
-  'modules/identity/passwords.js',
+  'modules/identity/auth/passwords.js',
 )) as typeof import('../../src/modules/identity/auth/passwords.js');
 const { findUserByEmail, insertUser, markEmailVerified } = (await built(
-  'modules/identity/users.queries.js',
+  'modules/identity/users/users.queries.js',
 )) as typeof import('../../src/modules/identity/users/users.queries.js');
 const { authEvents, users } = (await built(
   'modules/identity/identity.schema.js',
@@ -66,6 +67,15 @@ const { authEvents, users } = (await built(
 const { categories, categoryTranslations, productImages, products, sellers } = (await built(
   'modules/catalog/catalog.schema.js',
 )) as typeof import('../../src/modules/catalog/catalog.schema.js');
+const { addresses, orderItems, orders, sellerOrders } = (await built(
+  'modules/orders/orders.schema.js',
+)) as typeof import('../../src/modules/orders/orders.schema.js');
+const { PlacesService } = (await built(
+  'modules/shipping/index.js',
+)) as typeof import('../../src/modules/shipping/index.js');
+const { shippingTerms } = (await built(
+  'modules/shipping/shipping.schema.js',
+)) as typeof import('../../src/modules/shipping/shipping.schema.js');
 const { slugFrom } = (await built(
   'modules/catalog/slugs.js',
 )) as typeof import('../../src/modules/catalog/slugs.js');
@@ -102,6 +112,7 @@ async function each<Item>(items: readonly Item[], work: (item: Item) => Promise<
 }
 
 async function reset(): Promise<void> {
+  await db.tx.delete(orders);
   const images = await db.tx.delete(productImages).returning({ mediaId: productImages.mediaId });
   await each(images, ({ mediaId }) => media.delete(mediaId));
   await db.tx.delete(products);
@@ -113,7 +124,9 @@ async function reset(): Promise<void> {
     .delete(authEvents)
     .where(inArray(authEvents.userId, db.tx.select({ id: users.id }).from(users).where(isSeeded)));
   await db.tx.delete(users).where(isSeeded);
-  console.info(`Removed ${images.length} pictures, the catalogue and the accounts of the seed.`);
+  console.info(
+    `Removed ${images.length} pictures, all orders, the catalogue and the accounts of the seed.`,
+  );
 }
 
 const passwordHash = await new Passwords().hash(PASSWORD);
@@ -132,6 +145,19 @@ async function account(address: string, name: string, roles: Role[]): Promise<st
   return existing.id;
 }
 
+const { currency, locales, defaultLocale } = config.store;
+const digits =
+  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+    .maximumFractionDigits ?? 2;
+const units = (amount: number): number => Math.round(amount * 10 ** digits);
+
+const { regions } = await app.get(PlacesService).list(defaultLocale);
+/** The chief town of a region mostly has its name. */
+function placeOf(number: number): { readonly region: string | null; readonly city: string } {
+  const region = regions[(number * 7) % Math.max(1, regions.length)];
+  return region ? { region: region.code, city: region.name } : { region: null, city: 'Medina' };
+}
+
 async function shops(): Promise<string[]> {
   const made = Array.from({ length: SHOPS }, async (_, index) => {
     const number = index + 1;
@@ -147,6 +173,16 @@ async function shops(): Promise<string[]> {
       .from(sellers)
       .where(eq(sellers.ownerId, owner));
     if (!shop) throw new Error(`${name} was neither created nor found.`);
+    await db.tx
+      .insert(shippingTerms)
+      .values({
+        sellerId: shop.id,
+        ...placeOf(number),
+        cityFeeMinor: units(4),
+        regionFeeMinor: units(6),
+        countryFeeMinor: units(8 + (number % 3)),
+      })
+      .onConflictDoNothing({ target: shippingTerms.sellerId });
     return shop.id;
   });
   return Promise.all(made);
@@ -197,10 +233,133 @@ async function tree(): Promise<ReadonlyMap<string, string>> {
   return new Map(made.flat());
 }
 
-const { currency, locales, defaultLocale } = config.store;
-const digits =
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-    .maximumFractionDigits ?? 2;
+async function customer(number: number): Promise<string> {
+  const random = seeded(100 + number);
+  const name = random.person.fullName();
+  const id = await account(`customer${number}`, name, ['customer']);
+  if ((await db.tx.$count(addresses, eq(addresses.userId, id))) === 0) {
+    await db.tx.insert(addresses).values({ userId: id, ...deliveryOf(name, number) });
+  }
+  return id;
+}
+
+function deliveryOf(name: string, number: number) {
+  const random = seeded(200 + number);
+  return {
+    name,
+    phone: `+216${random.string.numeric({ length: 8, allowLeadingZeros: false })}`,
+    line1: random.location.streetAddress(),
+    line2: null,
+    postalCode: random.location.zipCode('####'),
+    ...placeOf(number),
+  };
+}
+
+const HISTORY: readonly (readonly [PaymentStatus, ...SellerOrderStatus[]])[] = [
+  ['paid', 'delivered', 'delivered'],
+  ['to_collect', 'shipped', 'confirmed'],
+  ['to_collect', 'pending'],
+  ['paid', 'delivered', 'cancelled'],
+  ['cancelled', 'cancelled'],
+  ['to_collect', 'confirmed', 'pending'],
+  ['unpaid', 'pending'],
+  ['paid', 'delivered'],
+];
+
+/** What was bought before today, for the back office and the customers' own lists. */
+async function history(customerIds: readonly string[], sellerIds: readonly string[]) {
+  const onSale = await db.tx
+    .select({
+      id: products.id,
+      sellerId: products.sellerId,
+      name: products.name,
+      locale: products.sourceLocale,
+      price: products.priceMinor,
+    })
+    .from(products)
+    .where(inArray(products.sellerId, [...sellerIds]))
+    .orderBy(products.slug);
+  const numbers = Array.from({ length: ORDERS }, (_, index) => index + 1);
+  await each(numbers, async (number) => {
+    const [paymentStatus = 'paid', ...statuses] = HISTORY[number % HISTORY.length] ?? [];
+    const parts = statuses.flatMap((status, index) => {
+      const sellerId = sellerIds[(number + index) % sellerIds.length] ?? '';
+      const own = onSale.filter((one) => one.sellerId === sellerId);
+      const items = [own[number % own.length], own[(number * 5 + 1) % own.length]]
+        .filter((item) => item !== undefined)
+        .filter((item, at, all) => all.indexOf(item) === at)
+        .map((item, at) => ({ ...item, quantity: ((number + at) % 3) + 1 }));
+      const subtotal = items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+      return items.length > 0 ? [{ status, sellerId, items, subtotal }] : [];
+    });
+    if (parts.length === 0) return;
+    const userId = customerIds[number % customerIds.length] ?? '';
+    const [person] = await db.tx
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, userId));
+    // The youngest waits for its money still: the job that gives up on them leaves it alone.
+    const createdAt = new Date(Date.now() - (ORDERS - number) * 61 * 3_600_000 - 3_600_000);
+    const isTransfer = paymentStatus === 'unpaid';
+    const subtotalMinor = parts.reduce((sum, { subtotal }) => sum + subtotal, 0);
+    const shippingMinor = parts.length * units(8);
+    await db.transaction(async () => {
+      const [order] = await db.tx
+        .insert(orders)
+        .values({
+          number: `SEED-${String(number).padStart(4, '0')}`,
+          userId,
+          locale: defaultLocale,
+          paymentStatus,
+          paymentMethod: isTransfer ? 'bank_transfer' : 'cash_on_delivery',
+          paymentInstructions: isTransfer ? 'IBAN TN59 1000 6035 1835 9847 8831' : null,
+          payBy: isTransfer ? new Date(Date.now() + 7 * 86_400_000) : null,
+          delivery: deliveryOf(person?.name ?? '', number),
+          currency,
+          subtotalMinor,
+          shippingMinor,
+          totalMinor: subtotalMinor + shippingMinor,
+          idempotencyKey: `seed-${number}`,
+          createdAt,
+        })
+        .onConflictDoNothing({ target: orders.number })
+        .returning({ id: orders.id });
+      if (!order) return;
+      for (const { sellerId, status, items, subtotal } of parts) {
+        // eslint-disable-next-line no-await-in-loop -- one connection, and two shops at the most
+        const [shop] = await db.tx
+          .select({ name: sellers.name })
+          .from(sellers)
+          .where(eq(sellers.id, sellerId));
+        // eslint-disable-next-line no-await-in-loop -- as above
+        const [part] = await db.tx
+          .insert(sellerOrders)
+          .values({
+            orderId: order.id,
+            sellerId,
+            shopName: shop?.name ?? '',
+            status,
+            subtotalMinor: subtotal,
+            shippingMinor: units(8),
+            createdAt,
+          })
+          .returning({ id: sellerOrders.id });
+        if (!part) throw new Error('A part of an order was not stored.');
+        // eslint-disable-next-line no-await-in-loop -- as above
+        await db.tx.insert(orderItems).values(
+          items.map(({ id: productId, name, locale, price, quantity }) => ({
+            sellerOrderId: part.id,
+            productId,
+            name,
+            locale,
+            priceMinor: price,
+            quantity,
+          })),
+        );
+      }
+    });
+  });
+}
 
 async function product(
   item: SourceProduct,
@@ -230,7 +389,7 @@ async function product(
         description: item.description,
         sourceLocale: locales.includes('en') ? 'en' : defaultLocale,
         brand: item.brand ?? null,
-        priceMinor: Math.round(item.price * 10 ** digits),
+        priceMinor: units(item.price),
         currency,
         stock: item.stock,
         featured: item.id % 9 === 1,
@@ -254,10 +413,8 @@ try {
 
   await account('admin', 'Amina Ben Salah', ['admin']);
   await account('manager', 'Karim Trabelsi', ['manager']);
-  await Promise.all(
-    Array.from({ length: CUSTOMERS }, (_, index) =>
-      account(`customer${index + 1}`, seeded(101 + index).person.fullName(), ['customer']),
-    ),
+  const customerIds = await Promise.all(
+    Array.from({ length: CUSTOMERS }, (_, index) => customer(index + 1)),
   );
   const sellerIds = await shops();
   const categoryIds = await tree();
@@ -273,6 +430,8 @@ try {
     }
     outcome[await product(item, { categoryId, sellerId }, source)] += 1;
   });
+
+  await history(customerIds, sellerIds);
 
   console.info(`${outcome.added} products added, ${outcome.there} were there already.`);
   console.info(`Everyone's password is ${PASSWORD}`);

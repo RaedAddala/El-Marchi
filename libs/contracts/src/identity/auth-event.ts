@@ -37,9 +37,12 @@ export const activitySchema = z.object({
 
 export type Activity = z.infer<typeof activitySchema>;
 
+const personSchema = z.nullable(z.object({ id: z.uuid(), name: z.string(), email: z.string() }));
+
 export const authEventSchema = z.extend(activitySchema, {
-  userId: z.nullable(z.uuid()),
-  actorId: z.nullable(z.uuid()),
+  user: personSchema,
+  /** Whoever did it to them, if somebody else did. */
+  actor: personSchema,
 });
 
 export type AuthEvent = z.infer<typeof authEventSchema>;

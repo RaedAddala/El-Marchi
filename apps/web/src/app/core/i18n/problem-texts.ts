@@ -22,6 +22,7 @@ export class ProblemTexts {
     }
     return (
       this.find(`problems.${problem.code}`, problem.params) ??
+      this.find(`manage.problems.${problem.code}`, problem.params) ??
       this.texts.translate('problems.unknown')
     );
   }

@@ -15,6 +15,14 @@ const mail =
     ? { SMTP_URL: '', MAIL_FROM: '' }
     : { SMTP_URL: 'smtp://localhost:1025', MAIL_FROM: 'shop@localhost' };
 
+const GATEWAY_URL = 'http://localhost:4300';
+const online = {
+  PAYMENT_PROVIDERS: 'manual,konnect',
+  KONNECT_API_KEY: 'key',
+  KONNECT_WALLET_ID: 'wallet',
+  KONNECT_API_URL: GATEWAY_URL,
+};
+
 export default defineConfig({
   testDir: './src',
   outputDir: './test-results',
@@ -32,15 +40,23 @@ export default defineConfig({
   ],
   // With settings of their own, so `pnpm dev` must not be running. The page answers 503 until
   // the API is there too.
-  webServer: {
-    command: 'pnpm exec nx run-many --target=serve --projects=api,web',
-    cwd: join(import.meta.dirname, '../..'),
-    url: `${webUrl}/fr`,
-    env: { ...mail, TRUST_PROXY: '1', WEB_TRUST_PROXY: '1', LOG_LEVEL: 'warn' },
-    reuseExistingServer: false,
-    timeout: 180_000,
-    // Ask Nx to stop, so that it stops the servers it started. The default
-    // kills Nx alone and leaves them running.
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-  },
+  webServer: [
+    {
+      command: 'node src/support/gateway.ts',
+      cwd: import.meta.dirname,
+      url: GATEWAY_URL,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'pnpm exec nx run-many --target=serve --projects=api,web',
+      cwd: join(import.meta.dirname, '../..'),
+      url: `${webUrl}/fr`,
+      env: { ...mail, ...online, TRUST_PROXY: '1', WEB_TRUST_PROXY: '1', LOG_LEVEL: 'warn' },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      // Ask Nx to stop, so that it stops the servers it started. The default
+      // kills Nx alone and leaves them running.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    },
+  ],
 });

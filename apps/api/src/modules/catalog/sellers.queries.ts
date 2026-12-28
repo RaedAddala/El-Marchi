@@ -54,6 +54,11 @@ export async function findSeller(tx: Database, id: string): Promise<SellerRow | 
   return row;
 }
 
+export async function findSellerOf(tx: Database, ownerId: string): Promise<SellerRow | undefined> {
+  const [row] = await tx.select().from(sellers).where(eq(sellers.ownerId, ownerId));
+  return row;
+}
+
 export async function insertSeller(
   tx: Database,
   seller: typeof sellers.$inferInsert,

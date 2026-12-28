@@ -2,17 +2,20 @@ import {
   categorySchema,
   categoryTreeSchema,
   createCategorySchema,
+  orderCategoriesSchema,
   updateCategorySchema,
   type Category,
   type CategoryTree,
   type CreateCategory,
+  type OrderCategories,
   type UpdateCategory,
 } from '@el-marchi/contracts';
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Post } from '@nestjs/common';
 import { Public, Require } from '../../platform/auth/access.js';
 import { PublicCache } from '../../platform/http/caching.js';
 import { resource } from '../../platform/http/resource.js';
-import { Returns } from '../../platform/http/response.js';
+import { Returns, ReturnsNothing } from '../../platform/http/response.js';
+import { ValidBody } from '../../platform/http/validation.js';
 import { RequestLocale } from '../../platform/i18n/request-locale.js';
 import { CategoriesService } from './categories.service.js';
 
@@ -34,6 +37,13 @@ export class CategoriesController {
   @Require('create', 'Category')
   create(body: CreateCategory): Promise<Category> {
     return this.categories.create(body);
+  }
+
+  @Post('order')
+  @Require('update', 'Category')
+  @ReturnsNothing()
+  async order(@ValidBody(orderCategoriesSchema) body: OrderCategories): Promise<void> {
+    await this.categories.order(body);
   }
 
   @categories.Read({ versioned: true })

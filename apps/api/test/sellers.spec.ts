@@ -1,6 +1,7 @@
 import {
   pageSchema,
   problemSchema,
+  managedSellerSchema,
   sellerSchema,
   sellerSummarySchema,
   type Seller,
@@ -102,7 +103,11 @@ describe('the shops', () => {
     expect((await shown()).some(({ slug }) => slug === shop.slug)).toBe(false);
     await api.http.get(`/api/v1/products/by-slug/${sold}`).expect(404);
     const managed = await staff.get('/api/v1/sellers/managed?status=suspended').expect(200);
-    expect(pageSchema(sellerSchema).parse(managed.body).items).toHaveLength(1);
+    expect(pageSchema(managedSellerSchema).parse(managed.body).items).toMatchObject([
+      { id: shop.id, owner: { email: expect.stringContaining('@') as string } },
+    ]);
+    const one = await staff.get(`/api/v1/sellers/${shop.id}`).expect(200);
+    expect(sellerSchema.parse(one.body)).toMatchObject({ status: 'suspended' });
 
     await act(shop.id, 'reopen').expect(200);
     await api.http.get(`/api/v1/products/by-slug/${sold}`).expect(200);

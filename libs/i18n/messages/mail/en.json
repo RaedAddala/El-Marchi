@@ -4,7 +4,10 @@
     "link_hint": "If the button does not work, open this address:",
     "details": "When: {time}\nAddress: {address}\nBrowser: {browser}",
     "advice": "If this was you, there is nothing to do. If it was not, change your password now and sign out your other devices.",
-    "sender": "{store} sent this mail because of something that happened on your account."
+    "sender": "{store} sent this mail because of something that happened on your account.",
+    "delivery": "Delivery, {shop}",
+    "total": "Total",
+    "tax": "Tax within it"
   },
   "verify_email": {
     "subject": "Confirm your email address",
@@ -57,5 +60,10 @@
   "session_replayed": {
     "subject": "We signed out one of your devices",
     "body": "A sign-in of yours was used from two places at once, which can mean that it was copied. We ended it."
+  },
+  "order_placed": {
+    "subject": "Your order {number}",
+    "body": "Thank you. We have received your order {number}. You can follow it at any time on its page.",
+    "action": "See the order"
   }
 }

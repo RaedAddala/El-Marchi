@@ -7,7 +7,7 @@ export interface Locale {
 }
 
 /**
- * To add one, add an entry here and a `<code>.json` file in `messages/web` and `messages/mail`.
+ * To add one, add an entry here and a `<code>.json` file in each folder of `messages`.
  */
 export const LOCALES = [
   { code: 'ar', name: 'العربية', dir: 'rtl' },

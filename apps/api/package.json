@@ -20,6 +20,8 @@
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/throttler": "^6.8.0",
     "cache-manager": "^7.2.12",
+    "cldr-core": "^49.1.0",
+    "cldr-subdivisions-full": "^49.1.0",
     "cookie": "^2.0.2",
     "drizzle-orm": "1.0.0-rc.6",
     "express": "catalog:",
@@ -39,6 +41,7 @@
     "rxjs": "catalog:",
     "send": "^1.2.1",
     "sharp": "^0.35.6",
+    "stripe": "^23.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {

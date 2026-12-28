@@ -13,9 +13,10 @@ const API_MODULE_DEPENDENCIES = {
   store: ['identity'],
   catalog: ['identity'],
   cart: ['catalog', 'identity'],
-  orders: ['cart', 'catalog', 'identity'],
-  payments: ['orders'],
-  privacy: ['cart', 'identity'],
+  shipping: ['catalog', 'identity'],
+  orders: ['cart', 'catalog', 'identity', 'shipping'],
+  payments: ['identity', 'orders'],
+  privacy: ['cart', 'identity', 'orders'],
 };
 
 /**

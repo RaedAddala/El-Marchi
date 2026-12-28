@@ -411,6 +411,9 @@ export default defineConfig(
             'reflect-metadata',
             'pino',
             'cache-manager',
+            // Read as data, not imported.
+            'cldr-core',
+            'cldr-subdivisions-full',
             'keyv',
             '@aws-sdk/s3-request-presigner',
           ],

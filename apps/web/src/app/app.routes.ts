@@ -1,5 +1,7 @@
+import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
-import { signedIn, signedOut, speakLocale } from './core/guards';
+import { onlyFor, signedIn, signedOut, speakLocale } from './core/guards';
+import { Language } from './core/i18n/language';
 import { Shell } from './layout/shell';
 
 /** Set by the Angular build: false in production, where the branch below is left out of the bundle. */
@@ -44,9 +46,29 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cart/cart-page').then((m) => m.CartPage),
       },
       {
+        path: 'checkout',
+        canActivate: [signedIn],
+        loadComponent: () =>
+          import('./features/checkout/checkout-page').then((m) => m.CheckoutPage),
+      },
+      {
         path: 'account',
         canActivate: [signedIn],
         loadChildren: () => import('./features/account/account.routes').then((m) => m.routes),
+      },
+      {
+        path: 'manage',
+        canMatch: [onlyFor('admin', 'manager', 'seller')],
+        canActivate: [
+          signedIn,
+          () =>
+            inject(Language)
+              .add('manage')
+              .then(() => true),
+        ],
+        // Another language is another file of texts.
+        runGuardsAndResolvers: 'always',
+        loadChildren: () => import('./features/manage/manage.routes').then((m) => m.routes),
       },
       ...GALLERY,
       {

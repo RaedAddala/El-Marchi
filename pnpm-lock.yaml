@@ -323,6 +323,12 @@ importers:
       cache-manager:
         specifier: ^7.2.12
         version: 7.2.12
+      cldr-core:
+        specifier: ^49.1.0
+        version: 49.1.0
+      cldr-subdivisions-full:
+        specifier: ^49.1.0
+        version: 49.1.0(cldr-core@49.1.0)
       cookie:
         specifier: ^2.0.2
         version: 2.0.2
@@ -380,6 +386,9 @@ importers:
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
+      stripe:
+        specifier: ^23.4.0
+        version: 23.4.0(@types/node@26.6.12)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4008,6 +4017,14 @@ packages:
   chownr@1.1.4:
     resolution: {integrity: sha512-jJ0bqzaylmJtVnNgzTeSOs8DPavpbYgEr/b0YL8/2GO3xJEhInFmhKMUnEJQjZumK7KXGFhUy89PrsJWlakBVg==}
 
+  cldr-core@49.1.0:
+    resolution: {integrity: sha512-PJ3npAl91v2ZMRGXC/Hk/8yS5RdvRVxMMe1LWWeWvaE0DEGT2or6ywa/jD85TJTEUtqxmQFUWWIgmMTv3fouvw==}
+
+  cldr-subdivisions-full@49.1.0:
+    resolution: {integrity: sha512-m/0sZ8ny5/vF/3Bpy4xl7ety32Ip2U/baGOmgHRRFEBIQdw5W5CRPTkKA5XwioM70bgzYSQJiReKrZ4tpPMBXg==}
+    peerDependencies:
+      cldr-core: 49.1.0
+
   cli-cursor@5.0.0:
     resolution: {integrity: sha512-aCj4O5wKyszjMmDT4tZj93kxyydN/K5zPWSCe6/0AV/AA1pqe5ZBIw0a2ZfPQV7lL5/yb5HsUreJ6UFAF1tEQw==}
     engines: {node: '>=18'}
@@ -6038,6 +6055,15 @@ packages:
   strip-json-comments@5.1.0:
     resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
     engines: {node: '>=22'}
+
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   strtok3@10.11.0:
     resolution: {integrity: sha512-ptaGBJqEqycXA16kl4C/uJMfGQS/zfg0mMOmkBUUS4yFf8R5m98aZNkvStLS1EhF/B2bEHFLnxFuZGPo7PRVZQ==}
@@ -9951,6 +9977,12 @@ snapshots:
 
   chownr@1.1.4: {}
 
+  cldr-core@49.1.0: {}
+
+  cldr-subdivisions-full@49.1.0(cldr-core@49.1.0):
+    dependencies:
+      cldr-core: 49.1.0
+
   cli-cursor@5.0.0:
     dependencies:
       restore-cursor: 5.1.0
@@ -12024,6 +12056,10 @@ snapshots:
   strip-json-comments@3.1.1: {}
 
   strip-json-comments@5.1.0: {}
+
+  stripe@23.4.0(@types/node@26.6.12):
+    optionalDependencies:
+      '@types/node': 26.6.12
 
   strtok3@10.11.0:
     dependencies:

@@ -190,6 +190,38 @@
     }
   }
 
+  textarea.control {
+    min-height: 7rem;
+    padding-block: 0.75rem;
+    field-sizing: content;
+  }
+
+  /* A radio button with its text, all of it to be pressed. */
+  .choice {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    cursor: pointer;
+    & > input {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-block-start: 0.2rem;
+      accent-color: var(--color-action);
+    }
+    &:has(:checked) {
+      border-color: var(--color-action);
+      outline: 1px solid var(--color-action);
+    }
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-action);
+      outline-offset: 2px;
+    }
+  }
+
   [role='switch'] {
     flex: none;
     width: 3rem;

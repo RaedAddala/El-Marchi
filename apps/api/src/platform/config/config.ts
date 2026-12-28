@@ -24,11 +24,19 @@ export class InvalidEnvironmentError extends Error {
   }
 }
 
-export function loadConfig(environment: Readonly<Record<string, string | undefined>>) {
-  const parsed = envSchema.safeParse(environment);
-  if (!parsed.success) throw new InvalidEnvironmentError(describe(parsed.error, environment));
+type Environment = Readonly<Record<string, string | undefined>>;
 
-  const env = parsed.data;
+export function readEnvironment<Schema extends z.ZodType>(
+  schema: Schema,
+  environment: Environment,
+): z.output<Schema> {
+  const parsed = schema.safeParse(environment);
+  if (!parsed.success) throw new InvalidEnvironmentError(describe(parsed.error, environment));
+  return parsed.data;
+}
+
+export function loadConfig(environment: Environment) {
+  const env = readEnvironment(envSchema, environment);
   return {
     env: env.NODE_ENV,
     port: env.API_PORT,
@@ -43,12 +51,15 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
       timeZone: env.STORE_TIME_ZONE,
       locales: env.STORE_LOCALES,
       defaultLocale: env.STORE_DEFAULT_LOCALE,
+      taxRate: env.STORE_TAX_RATE,
     },
     appSecret: env.APP_SECRET,
     mail:
       env.SMTP_URL !== undefined && env.MAIL_FROM !== undefined
         ? { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM }
         : undefined,
+    orderUnpaidMinutes: env.ORDER_UNPAID_EXPIRY_MINUTES,
+    orderKeepYears: env.ORDER_KEEP_YEARS,
     paymentProviders: env.PAYMENT_PROVIDERS,
     storage: storageConfig(env),
     sessions: {
@@ -90,10 +101,7 @@ function present(value: string | undefined, name: string): string {
   return value;
 }
 
-function describe(
-  error: z.ZodError,
-  environment: Readonly<Record<string, string | undefined>>,
-): string[] {
+function describe(error: z.ZodError, environment: Environment): string[] {
   return error.issues.map((issue) => {
     const name = String(issue.path[0] ?? 'environment');
     const value = environment[name];

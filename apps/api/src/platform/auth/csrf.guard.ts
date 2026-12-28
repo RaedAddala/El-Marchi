@@ -17,14 +17,15 @@ export class CsrfGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
-    if (SAFE_METHODS.includes(request.method)) return true;
+    const { upload, webhook } = routeContractOf(context.getHandler());
+    // It does nothing for whoever is signed in, so there is nothing to borrow a cookie for.
+    if (SAFE_METHODS.includes(request.method) || webhook) return true;
 
     if (!this.isSameOrigin(request) || request.get(CSRF_HEADER) !== CSRF_HEADER_VALUE) {
       throw new ProblemException(403, PROBLEM_CODES.csrfRejected);
     }
     // A form can send three kinds of body, and JSON is none of them. One of the
     // three carries a file, and only a route that takes one accepts it.
-    const { upload } = routeContractOf(context.getHandler());
     const expected = upload ? 'multipart/form-data' : 'application/json';
     if (hasBody(request) && !request.is(expected)) {
       throw new ProblemException(415, PROBLEM_CODES.unsupportedMediaType);

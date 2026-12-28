@@ -4,6 +4,7 @@ import {
   type Category,
   type CategoryTree,
   type CreateCategory,
+  type OrderCategories,
   type UpdateCategory,
 } from '@el-marchi/contracts';
 import { Injectable } from '@nestjs/common';
@@ -18,8 +19,10 @@ import {
   hasSubcategories,
   insertCategory,
   lockTree,
+  orderCategories,
   replaceNames,
   selectCategoryNodes,
+  selectChildren,
   selectNames,
   updateCategoryAt,
   type CategoryRow,
@@ -96,6 +99,20 @@ export class CategoriesService {
       }
       if (names) await replaceNames(this.db.tx, id, names);
       return this.read(id);
+    });
+  }
+
+  async order({ parentId, ids }: OrderCategories): Promise<void> {
+    await this.cache.change(async () => {
+      await lockTree(this.db.tx);
+      const existing = await selectChildren(this.db.tx, parentId);
+      const wanted = new Set(ids);
+      const isSame =
+        wanted.size === ids.length &&
+        existing.length === ids.length &&
+        existing.every((id) => wanted.has(id));
+      if (!isSame) throw refused(CATALOG_PROBLEM_CODES.categoriesDiffer);
+      await orderCategories(this.db.tx, ids);
     });
   }
 

@@ -1,0 +1,168 @@
+<p class="pb-2">
+  <a appLink [routerLink]="list()">{{ 'manage.pages.products' | transloco }}</a>
+</p>
+@if (loadProblem(); as text) {
+  <app-notice kind="danger">{{ text }}</app-notice>
+} @else if (!isNew() && !product()) {
+  <app-skeleton class="h-96" />
+} @else {
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-6">
+    <h1 class="text-section">
+      @if (product(); as known) {
+        <bdi>{{ known.name }}</bdi>
+      } @else {
+        {{ 'manage.products.add' | transloco }}
+      }
+    </h1>
+    @if (product(); as known) {
+      <app-state-badge of="productStates" [value]="known.status" />
+      @if (known.status === 'active') {
+        <a appLink [routerLink]="language.home().concat('products', known.slug)">{{
+          'manage.products.view' | transloco
+        }}</a>
+      }
+    }
+  </div>
+  @if (actions().length > 0) {
+    <div class="flex flex-wrap gap-3 pb-8">
+      @for (action of actions(); track action) {
+        <button
+          [appButton]="action === 'archive' ? 'danger' : 'secondary'"
+          type="button"
+          [busy]="acting.isBusy()"
+          (click)="act(action)"
+        >
+          {{ 'manage.products.do.' + action | transloco }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <form method="post" novalidate (submit)="save($event)" class="flex flex-col gap-5">
+      @if (problem(); as text) {
+        <app-notice kind="danger">{{ text }}</app-notice>
+      }
+      @if (isOvertaken()) {
+        <app-notice kind="danger">
+          <strong class="block font-semibold">{{ 'manage.overtaken' | transloco }}</strong>
+          {{ 'manage.overtakenText' | transloco }}
+          @if (clashes().length > 0) {
+            <p class="pt-3">{{ 'manage.clashes' | transloco }}</p>
+            <ul class="list-disc ps-5">
+              @for (clash of clashes(); track clash.label) {
+                <li>
+                  {{ clash.label }}: <bdi class="font-medium">{{ clash.saved }}</bdi>
+                </li>
+              }
+            </ul>
+          }
+        </app-notice>
+      }
+      @if (shops.value(); as page) {
+        <app-field [label]="'manage.shop' | transloco">
+          <select [formField]="form.sellerId">
+            <option value="">{{ 'address.choose' | transloco }}</option>
+            @for (shop of page.items; track shop.id) {
+              <option [value]="shop.id">{{ shop.name }}</option>
+            }
+          </select>
+        </app-field>
+      }
+      <app-field [label]="'manage.products.name' | transloco">
+        <input autocomplete="off" dir="auto" [formField]="form.name" />
+      </app-field>
+      <app-field [label]="'manage.products.description' | transloco">
+        <textarea dir="auto" [formField]="form.description"></textarea>
+      </app-field>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <app-field
+          [label]="'manage.products.price' | transloco"
+          [hint]="'manage.products.priceHint' | transloco: { currency: formats.currency() }"
+        >
+          <input inputmode="decimal" dir="ltr" autocomplete="off" [formField]="form.price" />
+        </app-field>
+        <app-field [label]="'manage.products.stock' | transloco">
+          <input inputmode="numeric" dir="ltr" autocomplete="off" [formField]="form.stock" />
+        </app-field>
+        <app-field [label]="'manage.products.categoryId' | transloco">
+          <select [formField]="form.categoryId">
+            <option value="">{{ 'address.choose' | transloco }}</option>
+            @for (department of categories.departments(); track department.id) {
+              <option [value]="department.id">{{ department.name }}</option>
+              @for (category of categories.within(department); track category.id) {
+                <option [value]="category.id">– {{ category.name }}</option>
+              }
+            }
+          </select>
+        </app-field>
+        <app-field
+          [label]="'manage.products.brand' | transloco"
+          [hint]="'address.optional' | transloco"
+        >
+          <input autocomplete="off" dir="auto" [formField]="form.brand" />
+        </app-field>
+        <app-field
+          [label]="'manage.products.sourceLocale' | transloco"
+          [hint]="'manage.products.sourceLocaleHint' | transloco"
+        >
+          <select [formField]="form.sourceLocale">
+            @for (one of languages(); track one.code) {
+              <option [value]="one.code">{{ one.name }}</option>
+            }
+          </select>
+        </app-field>
+        <app-field
+          [label]="'manage.slug' | transloco"
+          [hint]="(isNew() ? 'manage.slugHintNew' : 'manage.slugHint') | transloco"
+        >
+          <input dir="ltr" autocomplete="off" [formField]="form.slug" />
+        </app-field>
+      </div>
+      @if (session.isStaff() && !isNew()) {
+        <label class="flex min-h-11 items-center gap-3">
+          <input type="checkbox" [formField]="form.featured" class="size-5 accent-action" />
+          {{ 'manage.products.featured' | transloco }}
+        </label>
+      }
+
+      @for (translation of form.translations; track $index) {
+        @let own = translation().value();
+        @if (own.locale !== form.sourceLocale().value()) {
+          <fieldset class="flex flex-col gap-5 border-t border-line pt-5">
+            <legend class="float-start w-full text-lg font-semibold">
+              {{ languages()[$index]?.name }}
+            </legend>
+            <app-field
+              [label]="'manage.products.name' | transloco"
+              [hint]="'manage.products.translationHint' | transloco"
+            >
+              <input
+                autocomplete="off"
+                dir="auto"
+                [lang]="own.locale"
+                [formField]="translation.name"
+              />
+            </app-field>
+            <app-field [label]="'manage.products.description' | transloco">
+              <textarea
+                dir="auto"
+                [lang]="own.locale"
+                [formField]="translation.description"
+              ></textarea>
+            </app-field>
+          </fieldset>
+        }
+      }
+      <button appButton type="submit" [busy]="form().submitting()" class="self-start">
+        {{ (isNew() ? 'manage.products.create' : 'common.save') | transloco }}
+      </button>
+    </form>
+
+    @if (product(); as known) {
+      <app-product-images [product]="known" (changed)="refresh()" />
+    } @else {
+      <p class="text-quiet">{{ 'manage.images.later' | transloco }}</p>
+    }
+  </div>
+}

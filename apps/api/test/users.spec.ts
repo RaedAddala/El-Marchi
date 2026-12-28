@@ -228,7 +228,11 @@ describe('accounts, as staff work with them', () => {
       'roles_changed',
     ]);
     for (const event of events) {
-      expect(event).toMatchObject({ userId: person.id, actorId: admin.id, address: admin.address });
+      expect(event).toMatchObject({
+        user: { id: person.id, email: person.email },
+        actor: { id: admin.id },
+        address: admin.address,
+      });
     }
     const resets = await browser
       .get(`/api/v1/auth-events?userId=${person.id}&type=password_reset`)

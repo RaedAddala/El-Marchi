@@ -18,8 +18,12 @@ import { IntlMessageFormat } from 'intl-messageformat';
 
 @Service()
 class CatalogueLoader implements TranslocoLoader {
-  async getTranslation(code: string): Promise<Translation> {
-    const file = (await import(`../../../../../../libs/i18n/messages/web/${code}.json`)) as {
+  /** `fr`, or `manage/fr` for the texts that only the back office needs. */
+  async getTranslation(path: string): Promise<Translation> {
+    const code = path.split('/').at(-1) ?? '';
+    const file = (await (path === code
+      ? import(`../../../../../../libs/i18n/messages/web/${code}.json`)
+      : import(`../../../../../../libs/i18n/messages/manage/${code}.json`))) as {
       default: Translation;
     };
     return file.default;

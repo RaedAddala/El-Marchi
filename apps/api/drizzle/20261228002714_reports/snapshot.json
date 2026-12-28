@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "db1e29d2-553c-4856-bc31-2375922106cc",
+  "prevIds": ["7f80d5fe-d327-46a8-af5f-3110aa71c6e2"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "seller_orders", "seller_orders_created_at"],
+      "writes": [
+        "s|idx|public.seller_orders_created_at",
+        "n|idx|public.seller_orders_created_at",
+        "e|idx|public.seller_orders_created_at",
+        "n|rel|public.seller_orders_created_at"
+      ],
+      "reads": [
+        "n|tbl|public.seller_orders",
+        "n|sch|public",
+        "n|col|public.seller_orders.created_at",
+        "n|col|public.seller_orders.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "seller_orders",
+        "name": "seller_orders_created_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

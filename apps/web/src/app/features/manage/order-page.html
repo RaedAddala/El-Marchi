@@ -1,0 +1,145 @@
+<p class="pb-2">
+  <a appLink [routerLink]="orders()">{{ 'manage.pages.orders' | transloco }}</a>
+</p>
+@if (parcel(); as order) {
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <h1 class="text-section">
+      {{ 'order.number' | transloco }} <bdi dir="ltr">{{ order.number }}</bdi>
+    </h1>
+    <app-state-badge of="states" [value]="stateOf(order)" />
+  </div>
+  <p class="pb-6 text-quiet">
+    <time [dateTime]="order.createdAt">{{ formats.dateTime(order.createdAt) }}</time>
+    · <bdi>{{ order.shop.name }}</bdi>
+  </p>
+
+  @if (isAwaiting()) {
+    <app-notice class="mb-6">{{ 'manage.orders.wait' | transloco }}</app-notice>
+  }
+  @if (actions().length > 0) {
+    <div class="flex flex-wrap gap-3 pb-10">
+      @if (next(); as action) {
+        <button appButton type="button" [busy]="acting.isBusy()" (click)="act(action)">
+          {{ 'manage.orders.do.' + action | transloco }}
+        </button>
+      }
+      @if (actions().includes('cancel')) {
+        <button appButton="danger" type="button" (click)="isAsking.set(true)">
+          {{ 'manage.orders.do.cancel' | transloco }}
+        </button>
+      }
+    </div>
+    <app-dialog
+      [(open)]="isAsking"
+      [heading]="'manage.orders.cancelTitle' | transloco"
+      [closeLabel]="'common.close' | transloco"
+    >
+      <p class="pb-6">{{ 'manage.orders.cancelText' | transloco }}</p>
+      <button appButton="danger" type="button" [busy]="acting.isBusy()" (click)="act('cancel')">
+        {{ 'manage.orders.do.cancel' | transloco }}
+      </button>
+    </app-dialog>
+  }
+
+  <div class="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'manage.orders.items' | transloco"
+      class="overflow-x-auto border-t border-line"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'manage.orders.item' | transloco }}</th>
+            <th scope="col">{{ 'manage.orders.quantity' | transloco }}</th>
+            <th scope="col">{{ 'manage.products.price' | transloco }}</th>
+            <th scope="col">{{ 'manage.orders.total' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of order.items; track item.productId) {
+            <tr>
+              <td class="font-medium">
+                <bdi [attr.lang]="item.locale">{{ item.name }}</bdi>
+              </td>
+              <td>{{ formats.number(item.quantity) }}</td>
+              <td><app-price [value]="item.price" [locale]="formats.tag()" /></td>
+              <td><app-price [value]="item.total" [locale]="formats.tag()" /></td>
+            </tr>
+          }
+          <tr>
+            <td colspan="3">{{ 'order.shipping' | transloco }}</td>
+            <td><app-price [value]="order.shipping" [locale]="formats.tag()" /></td>
+          </tr>
+          <tr>
+            <th scope="row" colspan="3" class="text-base! font-semibold! text-ink!">
+              {{ 'manage.orders.total' | transloco }}
+            </th>
+            <td><app-price [value]="order.total" [locale]="formats.tag()" class="text-lg" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex flex-col gap-6">
+      <section>
+        <h2 class="pb-2 text-lg">{{ 'order.delivery' | transloco }}</h2>
+        @if (order.delivery; as delivery) {
+          <app-address-text [value]="delivery" />
+        } @else {
+          <p class="text-quiet">{{ 'manage.orders.forgotten' | transloco }}</p>
+        }
+      </section>
+      <section>
+        <h2 class="pb-2 text-lg">{{ 'manage.orders.payment' | transloco }}</h2>
+        <p class="font-medium">{{ 'payment.' + order.paymentMethod | transloco }}</p>
+        <p class="text-quiet">{{ 'manage.payment.' + order.paymentStatus | transloco }}</p>
+      </section>
+    </div>
+  </div>
+
+  @if (whole.value(); as all) {
+    <section class="mt-12 border-t border-line pt-8">
+      <h2 class="pb-4 text-2xl">{{ 'manage.orders.whole' | transloco }}</h2>
+      <ul class="max-w-2xl border-t border-line">
+        @for (part of all.parcels; track part.id) {
+          <li class="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2">
+            <a
+              [routerLink]="orders().concat(part.id)"
+              [attr.aria-current]="part.id === order.id ? 'true' : null"
+              class="flex min-h-11 grow items-center hover:underline aria-[current=true]:font-semibold"
+              ><bdi>{{ part.shop.name }}</bdi></a
+            >
+            <app-state-badge
+              of="states"
+              [value]="stateOf({ status: part.status, paymentStatus: all.paymentStatus })"
+            />
+            <app-price [value]="part.total" [locale]="formats.tag()" class="min-w-28 text-end" />
+          </li>
+        }
+      </ul>
+      <dl class="grid max-w-2xl grid-cols-[1fr_auto] gap-y-1 py-4">
+        <dt class="font-semibold">{{ 'manage.orders.total' | transloco }}</dt>
+        <dd class="text-end">
+          <app-price [value]="all.total" [locale]="formats.tag()" />
+        </dd>
+        @if (all.refunded.amount > 0) {
+          <dt>{{ 'manage.orders.refunded' | transloco }}</dt>
+          <dd class="text-end">
+            <app-price [value]="all.refunded" [locale]="formats.tag()" />
+          </dd>
+        }
+      </dl>
+      @if (all.paymentStatus === 'unpaid' && all.paymentInstructions !== null) {
+        <button appButton type="button" [busy]="acting.isBusy()" (click)="confirmPayment(all.id)">
+          {{ 'manage.orders.arrived' | transloco }}
+        </button>
+      }
+      <app-order-refunds [order]="all" (changed)="refresh()" class="block max-w-2xl pt-6" />
+    </section>
+  }
+} @else if (problem()) {
+  <app-notice kind="danger">{{ problem() }}</app-notice>
+} @else {
+  <app-skeleton class="h-96" />
+}

@@ -26,6 +26,8 @@ export const NEST_OPTIONS: NestApplicationOptions = {
   // The caller reports a failed start.
   abortOnError: false,
   bodyParser: false,
+  // The signature of a webhook is over the bytes that were sent.
+  rawBody: true,
   // A literal segment is matched before a parameter, wherever the two routes were declared:
   // `/products/by-slug/:slug` is never taken for `/products/:id/publish`.
   routeResolutionStrategy: 'specificity',

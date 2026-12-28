@@ -16,7 +16,17 @@ export type Action = 'read' | 'create' | 'update' | 'delete';
 
 /** `Account` is the signed-in person's own, `User` anybody's, as staff see it. */
 export type Subject =
-  'Account' | 'User' | 'AuthEvent' | 'Setting' | 'Job' | 'Category' | 'Product' | 'Seller';
+  | 'Account'
+  | 'User'
+  | 'AuthEvent'
+  | 'Setting'
+  | 'Job'
+  | 'Category'
+  | 'Product'
+  | 'Seller'
+  | 'Shipping'
+  | 'Order'
+  | 'Payment';
 
 type RouteAccess =
   | { readonly kind: 'public'; readonly knowsUser?: boolean }
@@ -30,6 +40,8 @@ export interface RouteContract {
   readonly versioned?: boolean;
   readonly access?: RouteAccess;
   readonly recentAuth?: boolean;
+  /** Called by the server of a payment provider, which knows nothing of our pages. */
+  readonly webhook?: boolean;
 }
 
 export type Awaitable<Value> = Value | Promise<Value>;

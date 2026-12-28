@@ -11,7 +11,7 @@ import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Skeleton } from '../../ui/skeleton';
 import { Toasts } from '../../ui/toast';
-import { DeviceName } from './device-name';
+import { DeviceName } from '../../core/device-name';
 
 @Component({
   selector: 'app-devices-page',

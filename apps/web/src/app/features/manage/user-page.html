@@ -1,0 +1,115 @@
+<p class="pb-2">
+  <a appLink [routerLink]="list()">{{ 'manage.pages.users' | transloco }}</a>
+</p>
+@if (user(); as person) {
+  <div class="flex flex-wrap items-center gap-4">
+    <h1 class="text-section">
+      <bdi>{{ person.name }}</bdi>
+    </h1>
+    <app-state-badge of="accountStates" [value]="person.status" />
+  </div>
+  <p class="pb-8 text-quiet">
+    <bdi>{{ person.email }}</bdi>
+    @if (person.phone; as phone) {
+      · <bdi dir="ltr">{{ phone }}</bdi>
+    }
+  </p>
+
+  @if (session.has('admin')) {
+    <div class="grid gap-x-14 gap-y-10 pb-12 lg:grid-cols-2">
+      <section>
+        <h2 class="pb-3 text-2xl">{{ 'manage.people.roles' | transloco }}</h2>
+        <form method="post" (submit)="setRoles($event)" class="flex max-w-md flex-col gap-2">
+          @for (role of ROLES; track role) {
+            <label class="choice">
+              <input type="checkbox" name="role" [value]="role" [checked]="has(person, role)" />
+              <span>
+                <span class="block font-medium">{{ 'manage.roles.' + role | transloco }}</span>
+                <span class="text-sm text-quiet">{{ 'manage.rolesText.' + role | transloco }}</span>
+              </span>
+            </label>
+          }
+          <button appButton type="submit" [busy]="acting.isBusy()" class="mt-2 self-start">
+            {{ 'common.save' | transloco }}
+          </button>
+        </form>
+      </section>
+      <div class="flex max-w-md flex-col gap-10">
+        <section>
+          <h2 class="pb-3 text-2xl">{{ 'manage.people.password' | transloco }}</h2>
+          <p class="pb-4 text-quiet">{{ 'manage.people.passwordText' | transloco }}</p>
+          <form
+            method="post"
+            novalidate
+            (submit)="resetPassword($event)"
+            class="flex flex-col gap-4"
+          >
+            @if (passwordProblem(); as text) {
+              <app-notice kind="danger">{{ text }}</app-notice>
+            }
+            <app-field
+              [label]="'fields.newPassword' | transloco"
+              [hint]="'fields.passwordHint' | transloco"
+            >
+              <input
+                #secret
+                type="password"
+                autocomplete="off"
+                dir="ltr"
+                [formField]="passwordForm.newPassword"
+                class="pe-12"
+              />
+              <app-reveal [field]="secret" />
+            </app-field>
+            <button
+              appButton="secondary"
+              type="submit"
+              [busy]="passwordForm().submitting()"
+              class="self-start"
+            >
+              {{ 'manage.people.setPassword' | transloco }}
+            </button>
+          </form>
+        </section>
+        <section>
+          <h2 class="pb-3 text-2xl">{{ 'manage.people.access' | transloco }}</h2>
+          @if (person.status === 'active') {
+            <p class="pb-4 text-quiet">{{ 'manage.people.disableText' | transloco }}</p>
+            <button
+              appButton="danger"
+              type="button"
+              [busy]="acting.isBusy()"
+              (click)="move('disable')"
+            >
+              {{ 'manage.people.disable' | transloco }}
+            </button>
+          } @else {
+            <button
+              appButton="secondary"
+              type="button"
+              [busy]="acting.isBusy()"
+              (click)="move('enable')"
+            >
+              {{ 'manage.people.enable' | transloco }}
+            </button>
+          }
+        </section>
+      </div>
+    </div>
+    <h2 class="pb-3 text-2xl">{{ 'activity.title' | transloco }}</h2>
+    <app-list-frame [list]="events" [label]="'activity.title' | transloco">
+      <app-events-table [events]="events.value()?.items" />
+    </app-list-frame>
+  } @else {
+    <h2 class="pb-3 text-2xl">{{ 'manage.people.roles' | transloco }}</h2>
+    <ul>
+      @for (role of person.roles; track role) {
+        <li>{{ 'manage.roles.' + role | transloco }}</li>
+      }
+    </ul>
+  }
+} @else if (loadProblem()) {
+  <app-notice kind="danger">{{ loadProblem() }}</app-notice>
+} @else {
+  <app-skeleton class="h-96" />
+}

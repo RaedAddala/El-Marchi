@@ -40,7 +40,7 @@ describe('GET /api/v1/config', () => {
         STORE_DEFAULT_LOCALE: 'ar',
         SMTP_URL: 'smtp://localhost:1025',
         MAIL_FROM: 'Store <shop@example.test>',
-        PAYMENT_PROVIDERS: 'manual,stripe',
+        PAYMENT_PROVIDERS: 'manual',
       },
     });
 
@@ -55,7 +55,7 @@ describe('GET /api/v1/config', () => {
       defaultLocale: 'ar',
       mailEnabled: true,
       twoFactor: 'off',
-      paymentProviders: ['manual', 'stripe'],
+      paymentProviders: ['manual'],
     });
   });
 

@@ -1,4 +1,4 @@
-import { eq, and, asc, inArray, or, sql } from 'drizzle-orm';
+import { eq, and, asc, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Changes, Database } from '../../platform/db/database.js';
 import { escaped } from '../../platform/db/listing.js';
 import { media } from '../../platform/storage/media.schema.js';
@@ -167,6 +167,22 @@ export async function replaceNames(
 ): Promise<void> {
   await tx.delete(categoryTranslations).where(eq(categoryTranslations.categoryId, id));
   await insertNames(tx, id, names);
+}
+
+export async function selectChildren(tx: Database, parentId: string | null): Promise<string[]> {
+  const rows = await tx
+    .select({ id: categories.id })
+    .from(categories)
+    .where(parentId === null ? isNull(categories.parentId) : eq(categories.parentId, parentId));
+  return rows.map(({ id }) => id);
+}
+
+/** No new version: an open editor has not lost anything by it. */
+export async function orderCategories(tx: Database, ids: readonly string[]): Promise<void> {
+  await tx
+    .update(categories)
+    .set({ position: sql`array_position(${sql.param([...ids])}::uuid[], ${categories.id})` })
+    .where(inArray(categories.id, [...ids]));
 }
 
 export async function hasSubcategories(tx: Database, id: string): Promise<boolean> {

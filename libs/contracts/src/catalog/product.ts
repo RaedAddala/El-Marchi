@@ -136,7 +136,10 @@ export const listManagedProductsQuerySchema = z.extend(
     listQuerySchema(['updated_at', 'name', 'price', 'stock'], 'desc'),
     searchQuerySchema.shape,
   ),
-  { status: z.optional(productStatusSchema) },
+  {
+    status: z.optional(productStatusSchema),
+    maxStock: z.optional(z.coerce.number().check(z.int(), z.minimum(0))),
+  },
 );
 
 export type ListManagedProductsQuery = z.infer<typeof listManagedProductsQuerySchema>;

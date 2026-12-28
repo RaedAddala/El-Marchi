@@ -42,7 +42,7 @@ const shapeOf = (texts: Texts, code: string) =>
     ]),
   );
 
-describe.each(['web', 'mail'])('the %s texts', (kind) => {
+describe.each(['web', 'manage', 'mail'])('the %s texts', (kind) => {
   it('have one file for each language', async () => {
     const files = await readdir(new URL(kind, messages));
     expect(new Set(files)).toEqual(new Set(codes.map((code) => `${code}.json`)));

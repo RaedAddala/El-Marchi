@@ -11,6 +11,18 @@ export const routes: Routes = [
         loadComponent: () => import('./profile-page').then((m) => m.ProfilePage),
       },
       {
+        path: 'orders',
+        loadComponent: () => import('./orders-page').then((m) => m.OrdersPage),
+      },
+      {
+        path: 'orders/:id',
+        loadComponent: () => import('./order-page').then((m) => m.OrderPage),
+      },
+      {
+        path: 'addresses',
+        loadComponent: () => import('./addresses-page').then((m) => m.AddressesPage),
+      },
+      {
         path: 'security',
         loadComponent: () => import('./security-page').then((m) => m.SecurityPage),
       },

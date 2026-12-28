@@ -30,10 +30,12 @@ import { selectCategoriesNamed, selectCategoryPath, type Languages } from './cat
 import { ImagesService } from './images.service.js';
 import { requireLocales } from './locales.js';
 import {
+  changeStock,
   checkManaged,
   findManaged,
   findOnSaleBySlug,
   findShopOf,
+  holdProducts,
   insertProduct,
   moveProduct,
   replaceTranslations,
@@ -46,6 +48,7 @@ import {
   updateProductAt,
   type ProductRow,
   type ProductTranslation,
+  type StockChange,
   type SummaryRow,
 } from './products.queries.js';
 import { slugsFor } from './slugs.js';
@@ -60,6 +63,7 @@ const refused = (code: string): ProblemException => new ProblemException(409, co
 
 export interface Offer {
   readonly product: ProductSummary & { readonly stock: number };
+  readonly sellerId: string;
   readonly isAvailable: boolean;
 }
 
@@ -101,9 +105,20 @@ export class ProductsService {
       rows.map((row) => {
         const image = this.images.describe(row.picture);
         const isAvailable = row.isOnSale && row.stock > 0;
-        return [row.id, { product: { ...toOffer(row), image, stock: row.stock }, isAvailable }];
+        const product = { ...toOffer(row), image, stock: row.stock };
+        return [row.id, { product, sellerId: row.sellerId, isAvailable }];
       }),
     );
+  }
+
+  /** Until the transaction ends, nobody else buys or edits them. */
+  async hold(ids: readonly string[]): Promise<void> {
+    await holdProducts(this.db.tx, ids);
+  }
+
+  async changeStock(changes: readonly StockChange[]): Promise<void> {
+    await this.hold(changes.map(({ productId }) => productId));
+    await changeStock(this.db.tx, changes);
   }
 
   async related(id: string, locale: string): Promise<RelatedProducts> {

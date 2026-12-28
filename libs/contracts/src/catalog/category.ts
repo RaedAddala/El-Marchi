@@ -58,4 +58,12 @@ export const updateCategorySchema = z.object({
   names: z.optional(categoryNamesSchema),
 });
 
+/** All that have this parent, in their new order. */
+export const orderCategoriesSchema = z.object({
+  parentId: z.nullable(z.uuid()),
+  ids: z.array(z.uuid()).check(z.minLength(1), z.maxLength(1000)),
+});
+
+export type OrderCategories = z.infer<typeof orderCategoriesSchema>;
+
 export type UpdateCategory = z.infer<typeof updateCategorySchema>;

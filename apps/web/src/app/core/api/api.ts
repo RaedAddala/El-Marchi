@@ -20,8 +20,14 @@ import { StepUp } from './step-up';
 
 const API_ROOT = '/api/v1';
 const LONGEST_WAIT_MS = 15_000;
+const LONGEST_UPLOAD_MS = 120_000;
 
 type ApiPath = `/${string}`;
+
+/** Refused with 412 when somebody else has changed it since this version. */
+export const ifStill = (version: number): Record<string, string> => ({
+  'If-Match': `"${version}"`,
+});
 
 export type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
@@ -57,20 +63,27 @@ export class Api {
     path: ApiPath,
     body: object | null,
     schema: Schema,
+    headers: Readonly<Record<string, string>> = {},
   ): Promise<z.output<Schema>> {
-    return z.parse(schema, await this.change(method, path, body));
+    return z.parse(schema, await this.change(method, path, body, headers));
   }
 
   async run(
     method: 'POST' | 'PATCH' | 'DELETE',
     path: ApiPath,
     body: object | null = null,
+    headers: Readonly<Record<string, string>> = {},
   ): Promise<void> {
-    await this.change(method, path, body);
+    await this.change(method, path, body, headers);
   }
 
-  private async change(method: string, path: ApiPath, body: object | null): Promise<unknown> {
-    const options = { body, headers: { [CSRF_HEADER]: CSRF_HEADER_VALUE } };
+  private async change(
+    method: string,
+    path: ApiPath,
+    body: object | null,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<unknown> {
+    const options = { body, headers: { ...headers, [CSRF_HEADER]: CSRF_HEADER_VALUE } };
     try {
       return await this.request(method, path, options);
     } catch (error) {
@@ -93,7 +106,7 @@ export class Api {
       body,
       headers,
       params: present(params),
-      timeout: LONGEST_WAIT_MS,
+      timeout: body instanceof FormData ? LONGEST_UPLOAD_MS : LONGEST_WAIT_MS,
     });
     try {
       return await firstValueFrom(answer);
@@ -112,6 +125,13 @@ export interface ApiData<Value> {
   reload(): void;
 }
 
+interface Wanted {
+  readonly path: ApiPath;
+  readonly query?: Query;
+  /** `no-cache` for whoever has just changed what shoppers may see a minute late. */
+  readonly cache?: RequestCache;
+}
+
 interface Keeping {
   /** What is shown stays until the next answer, for as long as this gives the same. */
   readonly sameWhile?: () => unknown;
@@ -121,7 +141,7 @@ interface Keeping {
 
 export function apiResource<Schema extends z.core.$ZodType>(
   schema: Schema,
-  request: () => { readonly path: ApiPath; readonly query?: Query } | undefined,
+  request: () => Wanted | undefined,
   { sameWhile, isRemembered = false }: Keeping = {},
 ): ApiData<z.output<Schema>> {
   type Value = z.output<Schema>;
@@ -137,6 +157,7 @@ export function apiResource<Schema extends z.core.$ZodType>(
           params: present(wanted.query),
           headers: { [LOCALE_HEADER]: language.code() },
           timeout: LONGEST_WAIT_MS,
+          ...(wanted.cache && { cache: wanted.cache }),
         }
       );
     },

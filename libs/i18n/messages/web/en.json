@@ -17,7 +17,9 @@
     "signIn": "Sign in",
     "departments": "Departments",
     "signOut": "Sign out",
-    "signedOut": "You are signed out."
+    "signedOut": "You are signed out.",
+    "manageStore": "Manage the store",
+    "manageShop": "Manage my shop"
   },
   "footer": {
     "languages": "Languages",
@@ -107,7 +109,34 @@
     "gone": "No longer for sale. It does not count.",
     "onlyLeft": "{count, plural, one {Only # left} other {Only # left}}",
     "priceWas": "was",
-    "total": "Total"
+    "total": "Total",
+    "shippingLater": "Delivery is added at the next step.",
+    "checkout": "Go to checkout"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "where": "Where should it go?",
+    "how": "How do you want to pay?",
+    "summary": "Your order",
+    "place": "Place the order",
+    "toCart": "Back to the cart",
+    "addressFirst": "Tell us where it should go, and you will see here what delivery costs.",
+    "notThere": "This shop does not deliver there.",
+    "zone": {
+      "city": "Delivery within the city",
+      "region": "Delivery within the region",
+      "country": "Delivery to another region"
+    }
+  },
+  "payment": {
+    "cash_on_delivery": "Cash on delivery",
+    "cash_on_delivery_text": "You pay when the parcel is handed to you.",
+    "bank_transfer": "Bank transfer",
+    "bank_transfer_text": "You get our bank details with the order. The shops begin once the money is here.",
+    "stripe": "Card",
+    "stripe_text": "You pay on the secure page of Stripe.",
+    "konnect": "Card or e-DINAR",
+    "konnect_text": "You pay on the secure page of Konnect."
   },
   "fields": {
     "email": "Email address",
@@ -180,6 +209,71 @@
     "devices": "Devices",
     "activity": "Activity"
   },
+  "orders": {
+    "title": "Orders",
+    "none": "No orders yet",
+    "noneText": "What you order is listed here.",
+    "all": "All my orders"
+  },
+  "order": {
+    "number": "Order",
+    "thanks": "Thank you, your order is placed.",
+    "thanksText": "You can follow each parcel on this page.",
+    "tax": "Tax included",
+    "shipping": "Delivery",
+    "notCharged": "Cancelled, not charged",
+    "delivery": "Goes to",
+    "payment": "Payment",
+    "transferBy": "Please transfer the total by {day} to:",
+    "reference": "Give the number {number} with it.",
+    "cancel": "Cancel the order",
+    "cancelTitle": "Cancel this order?",
+    "cancelText": "All of it is cancelled. You can order again at any time.",
+    "cancelled": "The order is cancelled.",
+    "status": {
+      "pending": "Waiting for the shop",
+      "confirmed": "Being prepared",
+      "shipped": "On its way",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "paid": {
+      "unpaid": "We are waiting for your transfer.",
+      "to_collect": "To be paid on delivery.",
+      "paid": "Paid.",
+      "cancelled": "Nothing to pay.",
+      "refunded": "Paid back."
+    },
+    "pay": "Pay now",
+    "payAgain": "Go back to the payment",
+    "notPaid": "Not paid yet.",
+    "payBy": "You can pay until {time}. After that the order is given up.",
+    "payOver": "The time to pay is over. If you have paid, it will show here in a few minutes. If not, the order is given up.",
+    "checking": "We are checking your payment.",
+    "checkingText": "This page changes by itself as soon as it has arrived. If something went wrong, you can go back to the payment.",
+    "refunded": "Paid back",
+    "cancelPaidText": "What you paid is paid back to you.",
+    "refundDue": "On its way back to you"
+  },
+  "address": {
+    "title": "Addresses",
+    "add": "Another address",
+    "name": "Who receives it",
+    "phoneHint": "For whoever brings the parcel. With the country code, such as +216 12 345 678.",
+    "line1": "Street and number",
+    "line2": "Building, floor, door",
+    "optional": "You may leave it empty.",
+    "region": "Region",
+    "choose": "Choose…",
+    "city": "City",
+    "postalCode": "Postal code",
+    "save": "Save the address",
+    "cancel": "Cancel",
+    "edit": "Change",
+    "editNamed": "Change: {line}",
+    "delete": "Delete",
+    "deleteNamed": "Delete: {line}"
+  },
   "profile": {
     "title": "Your profile"
   },
@@ -244,7 +338,7 @@
       "two_factor_disabled": "Sign-in codes switched off",
       "two_factor_failed": "Wrong sign-in code",
       "password_reset": "Password set anew",
-      "roles_changed": "Your role was changed",
+      "roles_changed": "Role changed",
       "account_disabled": "Account closed by the store",
       "account_enabled": "Account opened again by the store",
       "security_settings_changed": "Security settings of the store changed"
@@ -280,6 +374,17 @@
     "last_admin": "This is the only administrator. Name another one first.",
     "owns_shop": "Your shop needs another owner first. Write to the store.",
     "waitSeconds": "{count, plural, one {Try again in # second.} other {Try again in # seconds.}}",
-    "waitMinutes": "{count, plural, one {Try again in # minute.} other {Try again in # minutes.}}"
+    "waitMinutes": "{count, plural, one {Try again in # minute.} other {Try again in # minutes.}}",
+    "unknown_region": "Choose a region from the list.",
+    "too_many_addresses": "You have {max} addresses already. Delete one first.",
+    "cart_empty": "Your cart is empty.",
+    "cart_changed": "Something in your cart is sold out or no longer for sale. Look at the cart again.",
+    "total_changed": "A price has changed. Look at the new total before you order.",
+    "not_delivered": "A shop does not deliver to this address. Choose another address, or take its products out of the cart.",
+    "payment_unavailable": "This way to pay is not possible for this order. Choose another one.",
+    "invalid_transition": "This is no longer possible. Look at the order again.",
+    "payment_provider_unavailable": "The payment page does not answer. Your order is kept: try again in a moment.",
+    "not_paid": "This order is not paid, so there is nothing to pay back.",
+    "refund_too_large": "That is more than what is left to pay back."
   }
 }

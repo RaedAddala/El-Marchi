@@ -61,6 +61,20 @@ export class CartService implements OnModuleInit {
     return this.show(owner, locale, user !== undefined && cookie.read() !== undefined);
   }
 
+  async linesOf(userId: string): Promise<CartLineRow[]> {
+    return selectLinesOf(this.db.tx, { userId });
+  }
+
+  /** The same, and until the transaction ends nobody else orders or changes them. */
+  async holdLinesOf(userId: string): Promise<CartLineRow[]> {
+    await holdCart(this.db.tx, { userId }, null);
+    return this.linesOf(userId);
+  }
+
+  async empty(userId: string): Promise<void> {
+    await deleteLines(this.db.tx, { userId });
+  }
+
   /** What is there already adds up. */
   async add(shopper: Shopper, { productId, quantity }: AddToCart): Promise<Cart> {
     return this.change(shopper, productId, (before) => before + quantity);

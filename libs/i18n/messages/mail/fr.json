@@ -4,7 +4,10 @@
     "link_hint": "Si le bouton ne fonctionne pas, ouvrez cette adresse :",
     "details": "Quand : {time}\nAdresse : {address}\nNavigateur : {browser}",
     "advice": "Si c’était vous, il n’y a rien à faire. Sinon, changez votre mot de passe maintenant et déconnectez vos autres appareils.",
-    "sender": "{store} vous envoie ce message à la suite d’un événement sur votre compte."
+    "sender": "{store} vous envoie ce message à la suite d’un événement sur votre compte.",
+    "delivery": "Livraison, {shop}",
+    "total": "Total",
+    "tax": "Dont taxes"
   },
   "verify_email": {
     "subject": "Confirmez votre adresse e-mail",
@@ -57,5 +60,10 @@
   "session_replayed": {
     "subject": "Nous avons déconnecté un de vos appareils",
     "body": "Une de vos connexions a été utilisée depuis deux endroits à la fois, ce qui peut vouloir dire qu’elle a été copiée. Nous y avons mis fin."
+  },
+  "order_placed": {
+    "subject": "Votre commande {number}",
+    "body": "Merci. Nous avons bien reçu votre commande {number}. Vous pouvez la suivre à tout moment sur sa page.",
+    "action": "Voir la commande"
   }
 }

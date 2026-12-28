@@ -33,6 +33,11 @@ export class Language {
     this.document.documentElement.dir = locale.dir;
   }
 
+  /** The texts of one part of the site, on top of those everybody needs. */
+  async add(part: string): Promise<void> {
+    await firstValueFrom(this.texts.load(`${part}/${this.code()}`));
+  }
+
   negotiate(offered: readonly string[], defaultLocale: string): string {
     const cookies = this.isInBrowser ? this.document.cookie : this.request?.headers.get('cookie');
     const languages = this.isInBrowser

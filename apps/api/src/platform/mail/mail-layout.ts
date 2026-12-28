@@ -1,5 +1,11 @@
 import { findLocale } from '@el-marchi/i18n';
 
+export interface MailRow {
+  readonly label: string;
+  readonly value: string;
+  readonly isSum?: boolean;
+}
+
 export interface MailContent {
   readonly locale: string;
   readonly storeName: string;
@@ -7,6 +13,7 @@ export interface MailContent {
   readonly paragraphs: readonly string[];
   readonly action?: { readonly label: string; readonly url: string; readonly hint: string };
   readonly code?: string;
+  readonly rows?: readonly MailRow[];
   readonly footer: string;
 }
 
@@ -23,11 +30,22 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (sign) => ESCA
 export function toText(mail: MailContent): string {
   return [
     ...mail.paragraphs,
+    ...(mail.rows ? [mail.rows.map(({ label, value }) => `${label}: ${value}`).join('\n')] : []),
     ...(mail.code === undefined ? [] : [mail.code]),
     ...(mail.action ? [`${mail.action.label}:\n${mail.action.url}`] : []),
     `-- \n${mail.footer}`,
   ].join('\n\n');
 }
+
+const CELL = 'padding:9px 0;border-top:1px solid #D5DEEA;vertical-align:top';
+
+const tableOf = (rows: readonly MailRow[]): string =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 18px;font-size:16px;line-height:1.5">${rows
+    .map(({ label, value, isSum }) => {
+      const style = `${CELL}${isSum ? ';font-weight:600' : ''}`;
+      return `<tr><td style="${style}">${escape(label)}</td><td align="end" style="${style};padding-inline-start:16px;white-space:nowrap;text-align:end"><bdi>${escape(value)}</bdi></td></tr>`;
+    })
+    .join('')}</table>`;
 
 /**
  * A table and inline styles, because that is what mail programs agree on. Nothing is loaded
@@ -41,6 +59,7 @@ export function toHtml(mail: MailContent): string {
 
   const body = [
     ...mail.paragraphs.map((content) => paragraph(lines(content))),
+    ...(mail.rows ? [tableOf(mail.rows)] : []),
     ...(mail.code === undefined
       ? []
       : [

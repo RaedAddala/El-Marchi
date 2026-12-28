@@ -1,5 +1,6 @@
-import { inject } from '@angular/core';
-import { type CanActivateFn, Router } from '@angular/router';
+import { effect, inject } from '@angular/core';
+import { type CanActivateFn, type CanMatchFn, Router } from '@angular/router';
+import type { Role } from '@el-marchi/contracts';
 import { Language } from './i18n/language';
 import { Session } from './session';
 import { StoreConfigStore } from './store-config';
@@ -35,6 +36,27 @@ export const signedIn: CanActivateFn = async (_route, state) => {
     queryParams: { returnTo: state.url },
   });
 };
+
+/** For everybody else there is no such page. Whoever is signed out is asked to sign in first. */
+export const onlyFor =
+  (...roles: Role[]): CanMatchFn =>
+  async () => {
+    const session = inject(Session);
+    await session.ready();
+    const own = session.account()?.roles;
+    return own === undefined || roles.some((role) => own.includes(role));
+  };
+
+/** The session can end while someone looks at the page: here, or on another device. */
+export function leaveWhenSignedOut(): void {
+  const [router, session, language] = [inject(Router), inject(Session), inject(Language)];
+  effect(() => {
+    if (session.isSignedIn()) return;
+    void router.navigate(language.home().concat('sign-in'), {
+      queryParams: { returnTo: router.url },
+    });
+  });
+}
 
 export const signedOut: CanActivateFn = async () => {
   const session = inject(Session);

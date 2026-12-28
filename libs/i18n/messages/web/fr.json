@@ -17,7 +17,9 @@
     "signIn": "Se connecter",
     "departments": "Rayons",
     "signOut": "Se déconnecter",
-    "signedOut": "Vous êtes déconnecté."
+    "signedOut": "Vous êtes déconnecté.",
+    "manageStore": "Gérer le marché",
+    "manageShop": "Gérer ma boutique"
   },
   "footer": {
     "languages": "Langues",
@@ -107,7 +109,34 @@
     "gone": "N’est plus en vente. Il ne compte pas.",
     "onlyLeft": "{count, plural, one {Il n’en reste que #} other {Il n’en reste que #}}",
     "priceWas": "au lieu de",
-    "total": "Total"
+    "total": "Total",
+    "shippingLater": "La livraison s’ajoute à l’étape suivante.",
+    "checkout": "Passer la commande"
+  },
+  "checkout": {
+    "title": "Commande",
+    "where": "Où livrer ?",
+    "how": "Comment souhaitez-vous payer ?",
+    "summary": "Votre commande",
+    "place": "Commander",
+    "toCart": "Retour au panier",
+    "addressFirst": "Dites-nous où livrer, et le prix de la livraison s’affichera ici.",
+    "notThere": "Cette boutique ne livre pas à cet endroit.",
+    "zone": {
+      "city": "Livraison dans la ville",
+      "region": "Livraison dans la région",
+      "country": "Livraison dans une autre région"
+    }
+  },
+  "payment": {
+    "cash_on_delivery": "Paiement à la livraison",
+    "cash_on_delivery_text": "Vous payez quand le colis vous est remis.",
+    "bank_transfer": "Virement bancaire",
+    "bank_transfer_text": "Vous recevez nos coordonnées bancaires avec la commande. Les boutiques commencent dès que l’argent est arrivé.",
+    "stripe": "Carte bancaire",
+    "stripe_text": "Vous payez sur la page sécurisée de Stripe.",
+    "konnect": "Carte bancaire ou e-DINAR",
+    "konnect_text": "Vous payez sur la page sécurisée de Konnect."
   },
   "fields": {
     "email": "Adresse e-mail",
@@ -180,6 +209,71 @@
     "devices": "Appareils",
     "activity": "Activité"
   },
+  "orders": {
+    "title": "Commandes",
+    "none": "Aucune commande pour l’instant",
+    "noneText": "Ce que vous commandez apparaît ici.",
+    "all": "Toutes mes commandes"
+  },
+  "order": {
+    "number": "Commande",
+    "thanks": "Merci, votre commande est passée.",
+    "thanksText": "Vous pouvez suivre chaque colis sur cette page.",
+    "tax": "Dont taxes",
+    "shipping": "Livraison",
+    "notCharged": "Annulé, non facturé",
+    "delivery": "Livrée à",
+    "payment": "Paiement",
+    "transferBy": "Merci de virer le total avant le {day} à :",
+    "reference": "Indiquez le numéro {number}.",
+    "cancel": "Annuler la commande",
+    "cancelTitle": "Annuler cette commande ?",
+    "cancelText": "Elle est annulée en entier. Vous pourrez commander à nouveau à tout moment.",
+    "cancelled": "La commande est annulée.",
+    "status": {
+      "pending": "En attente de la boutique",
+      "confirmed": "En préparation",
+      "shipped": "En route",
+      "delivered": "Livré",
+      "cancelled": "Annulé"
+    },
+    "paid": {
+      "unpaid": "Nous attendons votre virement.",
+      "to_collect": "À payer à la livraison.",
+      "paid": "Payée.",
+      "cancelled": "Rien à payer.",
+      "refunded": "Remboursée."
+    },
+    "pay": "Payer maintenant",
+    "payAgain": "Retourner au paiement",
+    "notPaid": "Pas encore payée.",
+    "payBy": "Vous pouvez payer jusqu’au {time}. Ensuite, la commande est abandonnée.",
+    "payOver": "Le délai de paiement est passé. Si vous avez payé, cela s’affichera ici dans quelques minutes. Sinon, la commande est abandonnée.",
+    "checking": "Nous vérifions votre paiement.",
+    "checkingText": "Cette page se met à jour toute seule dès qu’il est arrivé. En cas de problème, vous pouvez retourner au paiement.",
+    "refunded": "Remboursé",
+    "cancelPaidText": "Ce que vous avez payé vous est remboursé.",
+    "refundDue": "Remboursement en cours"
+  },
+  "address": {
+    "title": "Adresses",
+    "add": "Une autre adresse",
+    "name": "Qui reçoit le colis",
+    "phoneHint": "Pour la personne qui livre. Avec l’indicatif du pays, par exemple +216 12 345 678.",
+    "line1": "Rue et numéro",
+    "line2": "Bâtiment, étage, porte",
+    "optional": "Facultatif.",
+    "region": "Région",
+    "choose": "Choisissez…",
+    "city": "Ville",
+    "postalCode": "Code postal",
+    "save": "Enregistrer l’adresse",
+    "cancel": "Annuler",
+    "edit": "Modifier",
+    "editNamed": "Modifier : {line}",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer : {line}"
+  },
   "profile": {
     "title": "Votre profil"
   },
@@ -244,7 +338,7 @@
       "two_factor_disabled": "Codes de connexion désactivés",
       "two_factor_failed": "Code de connexion erroné",
       "password_reset": "Mot de passe réinitialisé",
-      "roles_changed": "Votre rôle a été modifié",
+      "roles_changed": "Rôle modifié",
       "account_disabled": "Compte désactivé par la boutique",
       "account_enabled": "Compte réactivé par la boutique",
       "security_settings_changed": "Réglages de sécurité de la boutique modifiés"
@@ -280,6 +374,17 @@
     "last_admin": "C’est le seul compte administrateur. Nommez-en d’abord un autre.",
     "owns_shop": "Votre boutique a d’abord besoin d’un autre propriétaire. Écrivez au magasin.",
     "waitSeconds": "{count, plural, one {Réessayez dans # seconde.} other {Réessayez dans # secondes.}}",
-    "waitMinutes": "{count, plural, one {Réessayez dans # minute.} other {Réessayez dans # minutes.}}"
+    "waitMinutes": "{count, plural, one {Réessayez dans # minute.} other {Réessayez dans # minutes.}}",
+    "unknown_region": "Choisissez une région dans la liste.",
+    "too_many_addresses": "Vous avez déjà {max} adresses. Supprimez-en une d’abord.",
+    "cart_empty": "Votre panier est vide.",
+    "cart_changed": "Un produit de votre panier est épuisé ou n’est plus en vente. Revoyez le panier.",
+    "total_changed": "Un prix a changé. Regardez le nouveau total avant de commander.",
+    "not_delivered": "Une boutique ne livre pas à cette adresse. Choisissez une autre adresse ou retirez ses produits du panier.",
+    "payment_unavailable": "Ce moyen de paiement n’est pas possible pour cette commande. Choisissez-en un autre.",
+    "invalid_transition": "Ce n’est plus possible. Regardez de nouveau la commande.",
+    "payment_provider_unavailable": "La page de paiement ne répond pas. Votre commande est gardée : réessayez dans un instant.",
+    "not_paid": "Cette commande n’est pas payée : il n’y a rien à rembourser.",
+    "refund_too_large": "C’est plus que ce qu’il reste à rembourser."
   }
 }

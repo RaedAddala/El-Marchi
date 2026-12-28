@@ -1,5 +1,5 @@
 import type { ListUsersQuery, Role } from '@el-marchi/contracts';
-import { and, count, eq, exists, getColumns, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, count, eq, exists, getColumns, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Changes, Database } from '../../../platform/db/database.js';
 import { databaseFailure, PG_ERROR } from '../../../platform/db/errors.js';
 import { containsText, pageWindow, sortOrder } from '../../../platform/db/listing.js';
@@ -221,4 +221,12 @@ export async function changeUserEmail(tx: Database, id: string, email: string): 
     if (databaseFailure(error)?.code === PG_ERROR.uniqueViolation) return false;
     throw error;
   }
+}
+
+export async function selectNames(tx: Database, ids: readonly string[]) {
+  if (ids.length === 0) return [];
+  return tx
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(inArray(users.id, [...ids]));
 }

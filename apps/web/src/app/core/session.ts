@@ -7,7 +7,7 @@ import {
   REQUEST,
   TransferState,
 } from '@angular/core';
-import { type Account, accountSchema, isStaff } from '@el-marchi/contracts';
+import { type Account, accountSchema, isStaff, type Role } from '@el-marchi/contracts';
 import { Api } from './api/api';
 
 /** The cookie itself is out of a script's reach; its name tells the server that there is one. */
@@ -29,7 +29,13 @@ export class Session {
 
   readonly account = this.known.asReadonly();
   readonly isSignedIn = computed(() => this.known() !== null);
+  /** Has a back office to go to. */
+  readonly isWorking = computed(() => this.isStaff() || this.has('seller'));
   readonly isStaff = computed(() => isStaff(this.known()?.roles ?? []));
+
+  has(role: Role): boolean {
+    return this.known()?.roles.includes(role) ?? false;
+  }
 
   ready(): Promise<void> {
     this.loading ??= this.load();

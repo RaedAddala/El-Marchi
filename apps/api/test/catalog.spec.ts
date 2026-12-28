@@ -78,6 +78,24 @@ describe('the catalogue', () => {
       expect(await read('en')).toMatchObject([{ name: 'Maison' }, { name: 'Lamps' }]);
     });
 
+    it('are put in another order, all of one level at once', async () => {
+      const top = await addCategory(staff);
+      const [a, b, c] = [
+        await addCategory(staff, undefined, top.id),
+        await addCategory(staff, undefined, top.id),
+        await addCategory(staff, undefined, top.id),
+      ] as const;
+      const order = (ids: string[]) =>
+        staff.post('/api/v1/categories/order').send({ parentId: top.id, ids });
+      await order([c.id, a.id, b.id]).expect(204);
+
+      const { items } = categoryTreeSchema.parse((await api.http.get('/api/v1/categories')).body);
+      const inner = items.filter(({ parentId }) => parentId === top.id);
+      expect(inner.map(({ id }) => id)).toEqual([c.id, a.id, b.id]);
+      expect(codeOf(await order([a.id, b.id]).expect(409))).toBe('categories_differ');
+      expect(codeOf(await order([a.id, b.id, top.id]).expect(409))).toBe('categories_differ');
+    });
+
     it('have two levels and no more', async () => {
       const top = await addCategory(staff);
       const inner = await addCategory(staff, undefined, top.id);
@@ -487,6 +505,17 @@ describe('the catalogue', () => {
   });
 
   describe('working on a product', () => {
+    it('begins with finding what runs out', async () => {
+      const own = await addShop(api);
+      const category = await addCategory(staff);
+      const few = await addProduct(own, category, { stock: 2 });
+      await addProduct(own, category, { stock: 3 });
+      const response = await own.browser.get('/api/v1/products/managed?maxStock=2').expect(200);
+      expect((response.body as { items: { id: string }[] }).items.map(({ id }) => id)).toEqual([
+        few.id,
+      ]);
+    });
+
     it('begins with a draft whose slug comes from its name', async () => {
       const category = await addCategory(staff);
       const name = 'Théière gravée, œuvre n° 7';

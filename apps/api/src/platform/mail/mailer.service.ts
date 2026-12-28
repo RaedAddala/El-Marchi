@@ -1,8 +1,27 @@
 import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { InjectConfig, type Config } from '../config/config.js';
-import { toHtml, toText, type MailContent } from './mail-layout.js';
+import { toHtml, toText, type MailContent, type MailRow } from './mail-layout.js';
 import { format, loadMailTexts, type MailTemplate, type MailTexts } from './mail-texts.js';
+
+interface Money {
+  readonly amount: number;
+  readonly currency: string;
+}
+
+interface Receipt {
+  readonly parcels: readonly {
+    readonly shop: string;
+    readonly items: readonly {
+      readonly name: string;
+      readonly quantity: number;
+      readonly total: Money;
+    }[];
+    readonly shipping: Money;
+  }[];
+  readonly total: Money;
+  readonly tax: Money | null;
+}
 
 export interface Mail {
   readonly to: string;
@@ -12,6 +31,9 @@ export interface Mail {
   readonly values?: Readonly<Record<string, string | number>>;
   readonly path?: string;
   readonly code?: string;
+  /** Shown as it is, after the text. */
+  readonly note?: string;
+  readonly receipt?: Receipt;
   readonly occasion?: {
     readonly at: Date;
     readonly address: string | null;
@@ -82,7 +104,7 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
     if (!texts) throw new Error(`No mail texts for ${locale}`);
 
     const values = { ...mail.values, name: mail.name, store: store.name };
-    const say = (message: string, more = {}): string =>
+    const say = (message: string, more: Readonly<Record<string, string | number>> = {}): string =>
       format(message, locale, { ...values, ...more });
     const { subject, body, action } = texts[mail.template];
     const { occasion } = mail;
@@ -107,7 +129,9 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
               say(texts.common.advice),
             ]
           : []),
+        ...(mail.note === undefined ? [] : [mail.note]),
       ],
+      ...(mail.receipt && { rows: this.rowsOf(mail.receipt, locale, texts, say) }),
       ...(mail.path !== undefined &&
         action !== undefined && {
           action: {
@@ -119,6 +143,31 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
       ...(mail.code !== undefined && { code: mail.code }),
       footer: say(texts.common.sender),
     };
+  }
+
+  private rowsOf(
+    { parcels, total, tax }: Receipt,
+    locale: string,
+    { common }: MailTexts,
+    say: (message: string, more?: Readonly<Record<string, string | number>>) => string,
+  ): MailRow[] {
+    const money = ({ amount, currency }: Money): string => {
+      // With the country, as on the pages: Arabic has other digits in Tunisia than in Egypt.
+      const tag = `${locale}-${this.config.store.country}`;
+      const format = new Intl.NumberFormat(tag, { style: 'currency', currency });
+      return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+    };
+    return [
+      ...parcels.flatMap(({ shop, items, shipping }) => [
+        ...items.map(({ name, quantity, total: sum }) => ({
+          label: `${quantity} × ${name}`,
+          value: money(sum),
+        })),
+        { label: say(common.delivery, { shop }), value: money(shipping) },
+      ]),
+      { label: common.total, value: money(total), isSum: true },
+      ...(tax ? [{ label: common.tax, value: money(tax) }] : []),
+    ];
   }
 
   onApplicationShutdown(): void {

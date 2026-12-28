@@ -108,6 +108,10 @@
               }
             </dd>
           </dl>
+          <p class="pt-1 pb-5 text-sm text-quiet">{{ 'cart.shippingLater' | transloco }}</p>
+          <a appButton [routerLink]="language.home().concat('checkout')" class="w-full">{{
+            'cart.checkout' | transloco
+          }}</a>
         </aside>
       </div>
     }

@@ -6,7 +6,7 @@ import { Formats } from '../../core/i18n/formats';
 import { Notice } from '../../ui/notice';
 import { Pagination } from '../../ui/pagination';
 import { Skeleton } from '../../ui/skeleton';
-import { DeviceName } from './device-name';
+import { DeviceName } from '../../core/device-name';
 
 const PAGE_SIZE = 20;
 

@@ -19,6 +19,7 @@ const MAIL_TEMPLATES = [
   'confirm_new_email',
   'two_factor_code',
   'account_deleted',
+  'order_placed',
   ...NOTICES,
 ] as const;
 
@@ -27,7 +28,16 @@ export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
 const text = z.string().min(1);
 
 const textsSchema = z.object({
-  common: z.object({ greeting: text, link_hint: text, details: text, advice: text, sender: text }),
+  common: z.object({
+    greeting: text,
+    link_hint: text,
+    details: text,
+    advice: text,
+    sender: text,
+    delivery: text,
+    total: text,
+    tax: text,
+  }),
   ...(Object.fromEntries(
     MAIL_TEMPLATES.map((name) => [
       name,

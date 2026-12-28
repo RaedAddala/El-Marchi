@@ -37,6 +37,7 @@ import {
   selectUserPage,
   updateUser,
   type UserRow,
+  selectNames,
 } from './users.queries.js';
 
 interface StaffAction {
@@ -58,6 +59,13 @@ export class UsersService {
   async list(query: ListUsersQuery): Promise<Page<User>> {
     const { rows, total } = await selectUserPage(this.db.tx, query);
     return toPage(rows.map(toUser), { total }, query);
+  }
+
+  async readNames(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly name: string; readonly email: string }>> {
+    const rows = await selectNames(this.db.tx, ids);
+    return new Map(rows.map(({ id, name, email }) => [id, { name, email }]));
   }
 
   async read(id: string): Promise<User> {

@@ -13,11 +13,11 @@ const RULES: Readonly<Record<Role, Rules>> = {
   },
   manager: (allow) => {
     allow('manage', 'Account');
-    allow('manage', ['Category', 'Product', 'Seller']);
+    allow('manage', ['Category', 'Product', 'Seller', 'Shipping', 'Order', 'Payment']);
     allow('read', 'User');
   },
   seller: (allow) => {
-    allow('manage', ['Account', 'Product']);
+    allow('manage', ['Account', 'Product', 'Shipping', 'Order']);
   },
   customer: (allow) => {
     allow('manage', 'Account');

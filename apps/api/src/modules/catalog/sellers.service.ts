@@ -1,10 +1,12 @@
 import {
   CATALOG_PROBLEM_CODES,
+  isStaff,
   next,
   PROBLEM_CODES,
   SELLER_TRANSITIONS,
   type CreateSeller,
   type ListManagedSellersQuery,
+  type ManagedSeller,
   type Page,
   type PageQuery,
   type Seller,
@@ -23,6 +25,7 @@ import { UsersService } from '../identity/index.js';
 import { CatalogCache } from './catalog.cache.js';
 import {
   findSeller,
+  findSellerOf,
   insertSeller,
   moveSeller,
   selectManagedSellers,
@@ -55,9 +58,20 @@ export class SellersService {
     });
   }
 
-  async listManaged(query: ListManagedSellersQuery): Promise<Page<Seller>> {
+  async listManaged(query: ListManagedSellersQuery): Promise<Page<ManagedSeller>> {
     const { rows, total } = await selectManagedSellers(this.db.tx, query);
-    return toPage(rows.map(toSeller), { total }, query);
+    const owners = await this.users.readNames(rows.map(({ ownerId }) => ownerId));
+    const items = rows.flatMap((row) => {
+      const owner = owners.get(row.ownerId);
+      return owner ? [{ ...toSeller(row), owner }] : [];
+    });
+    return toPage(items, { total }, query);
+  }
+
+  async read(id: string): Promise<Seller> {
+    const seller = await findSeller(this.db.tx, id);
+    if (!seller) throw notFound();
+    return toSeller(seller);
   }
 
   async create({ slug, ...shop }: CreateSeller, action: StaffAction): Promise<Seller> {
@@ -90,6 +104,18 @@ export class SellersService {
       if (!moved) throw refused(CATALOG_PROBLEM_CODES.invalidTransition);
       return toSeller(moved);
     });
+  }
+
+  /** Somebody else's shop is as good as none. */
+  async requireManaged(id: string, worker: CurrentUser): Promise<void> {
+    const seller = await findSeller(this.db.tx, id);
+    if (!seller || (!isStaff(worker.roles) && seller.ownerId !== worker.id)) throw notFound();
+  }
+
+  async shopOf(ownerId: string): Promise<Seller> {
+    const seller = await findSellerOf(this.db.tx, ownerId);
+    if (!seller) throw notFound();
+    return toSeller(seller);
   }
 
   private async makeSeller(ownerId: string, action: StaffAction): Promise<void> {

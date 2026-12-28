@@ -16,6 +16,14 @@ const READ_ELSEWHERE = [
   'WEB_PORT',
   'WEB_TRUST_PROXY',
   'NG_ALLOWED_HOSTS',
+  // By the payment providers, each its own.
+  'BANK_TRANSFER_DETAILS',
+  'BANK_TRANSFER_DAYS',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'KONNECT_API_KEY',
+  'KONNECT_WALLET_ID',
+  'KONNECT_API_URL',
 ];
 
 const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');

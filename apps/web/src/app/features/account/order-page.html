@@ -1,0 +1,176 @@
+@if (order(); as order) {
+  @if (isThanked()) {
+    <app-notice kind="success" class="mb-8">
+      <strong class="block text-lg font-semibold">{{ 'order.thanks' | transloco }}</strong>
+      {{ 'order.thanksText' | transloco }}
+    </app-notice>
+  }
+  <h2 class="text-part">
+    {{ 'order.number' | transloco }} <bdi dir="ltr">{{ order.number }}</bdi>
+  </h2>
+  <p class="pb-8 text-quiet">
+    <time [dateTime]="order.createdAt">{{ formats.dateTime(order.createdAt) }}</time>
+  </p>
+
+  @if (order.paymentInstructions; as details) {
+    <app-notice class="mb-8">
+      <p class="pb-2 font-medium">
+        @if (order.payBy; as day) {
+          {{ 'order.transferBy' | transloco: { day: formats.dateTime(day) } }}
+        }
+      </p>
+      <p class="whitespace-pre-line">
+        <bdi>{{ details }}</bdi>
+      </p>
+      <p class="pt-2">{{ 'order.reference' | transloco: { number: order.number } }}</p>
+    </app-notice>
+  }
+
+  @if (isUnpaidOnline()) {
+    <app-notice class="mb-8">
+      <strong class="block text-lg font-semibold">{{
+        (isWaiting() ? 'order.checking' : 'order.notPaid') | transloco
+      }}</strong>
+      @if (!order.canBePaid) {
+        {{ 'order.payOver' | transloco }}
+      } @else if (isWaiting()) {
+        {{ 'order.checkingText' | transloco }}
+      } @else if (order.payBy) {
+        {{ 'order.payBy' | transloco: { time: formats.dateTime(order.payBy) } }}
+      }
+    </app-notice>
+    @if (order.canBePaid) {
+      <button
+        [appButton]="isWaiting() ? 'secondary' : 'primary'"
+        type="button"
+        [busy]="payment.isOpening()"
+        (click)="payment.open(order.id)"
+        class="mb-10"
+      >
+        {{ (isWaiting() ? 'order.payAgain' : 'order.pay') | transloco }}
+      </button>
+    }
+  }
+
+  @for (parcel of order.parcels; track parcel.id) {
+    <section class="pb-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+        <h3 class="text-lg">
+          <bdi>{{ parcel.shop.name }}</bdi>
+        </h3>
+        <app-order-status [value]="parcel.status" />
+      </div>
+      <ul [class.text-quiet]="parcel.status === 'cancelled'">
+        @for (item of parcel.items; track item.productId) {
+          <li class="flex items-center gap-4 border-b border-line py-3">
+            <div
+              class="size-16 shrink-0 rounded-control p-1"
+              [class]="plateFor(item.productId)"
+              [class.opacity-60]="parcel.status === 'cancelled'"
+            >
+              @if (item.image; as image) {
+                <app-picture [source]="image" alt="" sizes="4rem" class="on-plate size-full" />
+              }
+            </div>
+            <div class="min-w-0 grow">
+              <a
+                [routerLink]="language.home().concat('products', item.slug)"
+                class="font-medium hover:underline"
+              >
+                <bdi [attr.lang]="item.locale">{{ item.name }}</bdi>
+              </a>
+              <p class="text-sm text-quiet">
+                {{ formats.number(item.quantity) }} ×
+                <app-price [value]="item.price" [locale]="formats.tag()" />
+              </p>
+            </div>
+            <app-price [value]="item.total" [locale]="formats.tag()" />
+          </li>
+        }
+        <li class="flex justify-between gap-4 py-3 text-note text-quiet">
+          {{ 'order.shipping' | transloco }}
+          <app-price [value]="parcel.shipping" [locale]="formats.tag()" />
+        </li>
+      </ul>
+    </section>
+  }
+
+  <dl class="grid grid-cols-[1fr_auto] items-baseline gap-y-1 border-t-2 border-action pt-4 pb-10">
+    <dt>{{ 'cart.total' | transloco }}</dt>
+    <dd class="text-end">
+      <app-price [value]="order.total" [locale]="formats.tag()" class="text-part" />
+    </dd>
+    @if (order.tax; as tax) {
+      <dt class="text-sm text-quiet">{{ 'order.tax' | transloco }}</dt>
+      <dd class="text-end text-sm text-quiet">
+        <app-price [value]="tax" [locale]="formats.tag()" />
+      </dd>
+    }
+    @if (order.cancelled.amount > 0) {
+      <dt class="text-danger">
+        {{ (isPaid() ? 'order.status.cancelled' : 'order.notCharged') | transloco }}
+      </dt>
+      <dd class="text-end text-danger">
+        <app-price [value]="order.cancelled" [locale]="formats.tag()" />
+      </dd>
+    }
+    @if (refundDue(); as due) {
+      <dt>{{ 'order.refundDue' | transloco }}</dt>
+      <dd class="text-end">
+        <app-price [value]="due" [locale]="formats.tag()" />
+      </dd>
+    }
+    @if (order.refunded.amount > 0) {
+      <dt>{{ 'order.refunded' | transloco }}</dt>
+      <dd class="text-end">
+        <app-price [value]="order.refunded" [locale]="formats.tag()" />
+      </dd>
+    }
+  </dl>
+
+  <div class="grid gap-8 pb-10 sm:grid-cols-2">
+    @if (order.delivery; as delivery) {
+      <section>
+        <h3 class="pb-2 text-lg">{{ 'order.delivery' | transloco }}</h3>
+        <app-address-text [value]="delivery" />
+      </section>
+    }
+    <section>
+      <h3 class="pb-2 text-lg">{{ 'order.payment' | transloco }}</h3>
+      <p class="font-medium">{{ 'payment.' + order.paymentMethod | transloco }}</p>
+      <p class="text-quiet">
+        {{ (isUnpaidOnline() ? 'order.notPaid' : 'order.paid.' + order.paymentStatus) | transloco }}
+      </p>
+    </section>
+  </div>
+
+  @if (order.canBeCancelled) {
+    <button appButton="danger" type="button" (click)="isAsking.set(true)">
+      {{ 'order.cancel' | transloco }}
+    </button>
+    <app-dialog
+      [(open)]="isAsking"
+      [heading]="'order.cancelTitle' | transloco"
+      [closeLabel]="'common.close' | transloco"
+    >
+      <p class="pb-6">
+        {{ 'order.cancelText' | transloco }}
+        @if (isPaid()) {
+          {{ 'order.cancelPaidText' | transloco }}
+        }
+      </p>
+      <button appButton="danger" type="button" [busy]="isCancelling()" (click)="cancel()">
+        {{ 'order.cancel' | transloco }}
+      </button>
+    </app-dialog>
+  }
+  <p class="pt-6">
+    <a appLink [routerLink]="language.home().concat('account', 'orders')">{{
+      'orders.all' | transloco
+    }}</a>
+  </p>
+} @else if (problem()) {
+  <app-notice kind="danger">{{ problem() }}</app-notice>
+} @else {
+  <app-skeleton class="h-96" />
+}

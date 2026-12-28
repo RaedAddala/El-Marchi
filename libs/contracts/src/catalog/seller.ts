@@ -29,6 +29,12 @@ export const sellerSchema = z.object({
 
 export type Seller = z.infer<typeof sellerSchema>;
 
+export const managedSellerSchema = z.extend(sellerSchema, {
+  owner: z.object({ name: z.string(), email: z.string() }),
+});
+
+export type ManagedSeller = z.infer<typeof managedSellerSchema>;
+
 /** As shoppers see it. */
 export const sellerSummarySchema = z.object({
   slug: slugSchema,

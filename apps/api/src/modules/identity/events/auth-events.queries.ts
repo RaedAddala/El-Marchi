@@ -1,10 +1,12 @@
 import type { ListAuthEventsQuery } from '@el-marchi/contracts';
-import { and, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, eq, getColumns, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Database } from '../../../platform/db/database.js';
 import { pageWindow, sortOrder } from '../../../platform/db/listing.js';
 import { authEvents, users } from '../identity.schema.js';
 
-export type AuthEventRow = typeof authEvents.$inferSelect;
+const actors = alias(users, 'actors');
+const { id, type, ip, userAgent, createdAt } = getColumns(authEvents);
 
 export async function insertAuthEvent(
   tx: Database,
@@ -13,10 +15,7 @@ export async function insertAuthEvent(
   await tx.insert(authEvents).values(event);
 }
 
-export async function selectAuthEvents(
-  tx: Database,
-  query: ListAuthEventsQuery,
-): Promise<{ rows: AuthEventRow[]; total: number }> {
+export async function selectAuthEvents(tx: Database, query: ListAuthEventsQuery) {
   const wanted = and(
     query.userId === undefined ? undefined : eq(authEvents.userId, query.userId),
     query.type === undefined ? undefined : eq(authEvents.type, query.type),
@@ -24,8 +23,14 @@ export async function selectAuthEvents(
   const { limit, offset } = pageWindow(query);
   const [rows, [counted]] = await Promise.all([
     tx
-      .select()
+      .select({
+        ...{ id, type, ip, userAgent, createdAt },
+        user: { id: users.id, name: users.name, email: users.email },
+        actor: { id: actors.id, name: actors.name, email: actors.email },
+      })
       .from(authEvents)
+      .leftJoin(users, eq(users.id, authEvents.userId))
+      .leftJoin(actors, eq(actors.id, authEvents.actorId))
       .where(wanted)
       .orderBy(...sortOrder(query, { created_at: authEvents.createdAt }, authEvents.id))
       .limit(limit)

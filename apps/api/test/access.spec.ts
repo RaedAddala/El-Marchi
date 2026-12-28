@@ -58,10 +58,12 @@ const MATRIX: Readonly<Record<string, 'public' | readonly Role[]>> = {
   'GET /api/v1/sellers': 'public',
   'GET /api/v1/sellers/managed': ['admin', 'manager'],
   'POST /api/v1/sellers': ['admin', 'manager'],
+  'GET /api/v1/sellers/:id': ['admin', 'manager'],
   'PATCH /api/v1/sellers/:id': ['admin', 'manager'],
   'POST /api/v1/sellers/:id/suspend': ['admin', 'manager'],
   'POST /api/v1/sellers/:id/reopen': ['admin', 'manager'],
   'GET /api/v1/categories': 'public',
+  'POST /api/v1/categories/order': ['admin', 'manager'],
   'POST /api/v1/categories': ['admin', 'manager'],
   'GET /api/v1/categories/:id': ['admin', 'manager'],
   'PATCH /api/v1/categories/:id': ['admin', 'manager'],
@@ -82,6 +84,35 @@ const MATRIX: Readonly<Record<string, 'public' | readonly Role[]>> = {
   'POST /api/v1/products/:productId/images': ['admin', 'manager', 'seller'],
   'DELETE /api/v1/products/:productId/images/:id': ['admin', 'manager', 'seller'],
   'PATCH /api/v1/settings/security': ['admin'],
+  'GET /api/v1/places': 'public',
+  'GET /api/v1/me/shop': ['admin', 'manager', 'seller'],
+  'GET /api/v1/sellers/:sellerId/shipping': ['admin', 'manager', 'seller'],
+  'PATCH /api/v1/sellers/:sellerId/shipping': ['admin', 'manager', 'seller'],
+  'GET /api/v1/me/addresses': EVERYONE,
+  'POST /api/v1/me/addresses': EVERYONE,
+  'PATCH /api/v1/me/addresses/:id': EVERYONE,
+  'DELETE /api/v1/me/addresses/:id': EVERYONE,
+  'GET /api/v1/me/checkout': EVERYONE,
+  'GET /api/v1/me/orders': EVERYONE,
+  'POST /api/v1/me/orders': EVERYONE,
+  'GET /api/v1/me/orders/:id': EVERYONE,
+  'POST /api/v1/me/orders/:id/cancel': EVERYONE,
+  'GET /api/v1/orders/:id': ['admin', 'manager'],
+  'GET /api/v1/reports/orders': ['admin', 'manager', 'seller'],
+  'GET /api/v1/reports/sales': ['admin', 'manager', 'seller'],
+  'POST /api/v1/orders/:id/confirm-payment': ['admin', 'manager'],
+  'POST /api/v1/me/orders/:id/pay': EVERYONE,
+  'POST /api/v1/payments/webhooks/:provider': 'public',
+  'GET /api/v1/payments/webhooks/:provider': 'public',
+  'POST /api/v1/orders/:orderId/refunds': ['admin', 'manager'],
+  'GET /api/v1/refunds': ['admin', 'manager'],
+  'POST /api/v1/refunds/:id/confirm': ['admin', 'manager'],
+  'GET /api/v1/seller-orders': ['admin', 'manager', 'seller'],
+  'GET /api/v1/seller-orders/:id': ['admin', 'manager', 'seller'],
+  'POST /api/v1/seller-orders/:id/confirm': ['admin', 'manager', 'seller'],
+  'POST /api/v1/seller-orders/:id/ship': ['admin', 'manager', 'seller'],
+  'POST /api/v1/seller-orders/:id/deliver': ['admin', 'manager', 'seller'],
+  'POST /api/v1/seller-orders/:id/cancel': ['admin', 'manager', 'seller'],
   // The last: afterwards there is nobody left to ask the others.
   'POST /api/v1/me/delete': EVERYONE,
 };
@@ -96,6 +127,8 @@ const NEEDS_THE_PASSWORD_AGAIN = [
   'POST /api/v1/users/:id/disable',
   'POST /api/v1/users/:id/enable',
   'POST /api/v1/users/:id/reset-password',
+  'POST /api/v1/orders/:orderId/refunds',
+  'POST /api/v1/refunds/:id/confirm',
 ];
 
 const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
@@ -268,6 +301,14 @@ describe('who may call the API', () => {
         expect(codeOf(response)).toBe('unsupported_media_type');
       },
     );
+
+    it('is let in by the routes for payment providers, and by no others', () => {
+      const open = routes.filter(({ contract }) => contract.webhook);
+      expect(open.map(({ name }) => name)).toEqual([
+        'POST /api/v1/payments/webhooks/:provider',
+        'GET /api/v1/payments/webhooks/:provider',
+      ]);
+    });
 
     it('lets anyone read, whatever led them here', async () => {
       const token = await sessionOf(api, await addPerson(api));

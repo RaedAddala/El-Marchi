@@ -1,0 +1,291 @@
+{
+  "title": "Gestion",
+  "nothing": "Rien ici.",
+  "any": "Tous",
+  "filter": "Chercher",
+  "state": "État",
+  "shop": "Boutique",
+  "when": "Quand",
+  "slug": "Adresse de la page",
+  "slugHint": "Lettres minuscules, chiffres et tirets. Les liens vers l’ancienne adresse ne marcheront plus.",
+  "slugHintNew": "Laissez vide pour la créer à partir du nom.",
+  "overtaken": "Quelqu’un d’autre vient d’enregistrer une modification.",
+  "overtakenText": "Ce que vous avez saisi est toujours là. Vérifiez et enregistrez à nouveau.",
+  "clashes": "Vous avez tous deux modifié ce qui suit. Si vous enregistrez, votre version remplace la sienne :",
+  "pages": {
+    "overview": "Aperçu",
+    "orders": "Commandes",
+    "products": "Produits",
+    "sales": "Ventes",
+    "delivery": "Livraison",
+    "categories": "Rayons",
+    "shops": "Boutiques",
+    "refunds": "Remboursements",
+    "users": "Comptes",
+    "log": "Journal des connexions",
+    "jobs": "Tâches échouées",
+    "settings": "Réglages"
+  },
+  "overview": {
+    "noTerms": "Personne ne peut encore commander chez vous : indiquez vos frais de livraison.",
+    "refunds": "{count, plural, one {# remboursement attend que quelqu’un envoie l’argent.} other {# remboursements attendent que quelqu’un envoie l’argent.}}",
+    "sales": "Les 30 derniers jours",
+    "lowStock": "Bientôt épuisés",
+    "allStocked": "Il y a assez de tout ce qui est en vente.",
+    "allLow": "Voir les {count}"
+  },
+  "states": {
+    "awaiting_payment": "En attente du paiement",
+    "pending": "À confirmer",
+    "confirmed": "À expédier",
+    "shipped": "En route",
+    "delivered": "{count, plural, one {Livrée} other {Livrées}}",
+    "cancelled": "{count, plural, one {Annulée} other {Annulées}}"
+  },
+  "payment": {
+    "unpaid": "Non payée",
+    "to_collect": "À la livraison",
+    "paid": "Payée",
+    "refunded": "Remboursée",
+    "cancelled": "Rien à payer"
+  },
+  "productStates": {
+    "draft": "Brouillon",
+    "active": "En vente",
+    "archived": "Retiré"
+  },
+  "accountStates": {
+    "active": "En service",
+    "suspended": "En pause",
+    "disabled": "Fermé"
+  },
+  "refundStates": {
+    "pending": "En cours",
+    "by_hand": "À envoyer",
+    "done": "Fait"
+  },
+  "reasons": {
+    "cancelled": "Annulation",
+    "late": "Payé trop tard",
+    "staff": "Par l’équipe"
+  },
+  "orders": {
+    "number": "Numéro",
+    "placed": "Passée le",
+    "total": "Total",
+    "payment": "Paiement",
+    "items": "Ce qui a été commandé",
+    "item": "Produit",
+    "quantity": "Quantité",
+    "wait": "Attendez avant de commencer : cette commande n’est pas encore payée.",
+    "do": {
+      "confirm": "Confirmer",
+      "ship": "Elle est expédiée",
+      "deliver": "Elle est livrée",
+      "cancel": "Annuler"
+    },
+    "done": {
+      "confirm": "La commande est confirmée.",
+      "ship": "La commande est en route.",
+      "deliver": "La commande est livrée.",
+      "cancel": "La commande est annulée."
+    },
+    "cancelTitle": "Annuler cette commande ?",
+    "cancelText": "Les produits retournent en stock, et ce qui a été payé est rendu au client.",
+    "forgotten": "N’est plus conservée.",
+    "whole": "Toute la commande",
+    "refunded": "Remboursé",
+    "arrived": "Le virement est arrivé",
+    "giveBack": "Rembourser ({currency})",
+    "atMost": "Au plus {amount}",
+    "giveBackNow": "Rembourser",
+    "givenBack": "Le remboursement est enregistré."
+  },
+  "products": {
+    "add": "Nouveau produit",
+    "create": "Enregistrer comme brouillon",
+    "added": "Le produit est enregistré. Ajoutez des photos, puis mettez-le en vente.",
+    "view": "Voir dans la boutique",
+    "name": "Nom",
+    "description": "Description",
+    "price": "Prix",
+    "priceHint": "En {currency}, taxes comprises.",
+    "stock": "En stock",
+    "low": "{count} ou moins",
+    "left": "{count, plural, =0 {Épuisé} one {Reste #} other {Reste #}}",
+    "categoryId": "Rayon",
+    "brand": "Marque",
+    "sourceLocale": "Rédigé en",
+    "sourceLocaleHint": "La langue du nom et de la description ci-dessus.",
+    "slug": "Adresse de la page",
+    "featured": "Mettre en avant sur la page d’accueil",
+    "translationHint": "Laissé vide, les clients voient l’original.",
+    "do": {
+      "publish": "Mettre en vente",
+      "unpublish": "Retirer de la vente",
+      "archive": "Archiver",
+      "restore": "Reprendre comme brouillon"
+    },
+    "done": {
+      "publish": "Le produit est en vente.",
+      "unpublish": "Le produit est de nouveau un brouillon.",
+      "archive": "Le produit est archivé.",
+      "restore": "Le produit est de nouveau un brouillon."
+    }
+  },
+  "images": {
+    "title": "Photos",
+    "later": "Les photos s’ajoutent une fois le produit enregistré.",
+    "name": "Photo {number}",
+    "earlier": "Avancer la photo {number}",
+    "later_": "Reculer la photo {number}",
+    "remove": "Supprimer la photo {number}",
+    "add": "Ajouter des photos",
+    "added": "Les photos sont ajoutées.",
+    "hint": "Jusqu’à {count}, de 8 Mo chacune. La première représente le produit."
+  },
+  "sales": {
+    "note": "Au jour de la commande, livraison comprise. Sans ce qui a été annulé ; les remboursements décidés par l’équipe ne sont pas déduits.",
+    "from": "Du",
+    "to": "Au",
+    "orders": "{count, plural, =0 {Aucune commande} one {# commande} other {# commandes}}",
+    "asTable": "Afficher en tableau",
+    "byDay": "Ventes par jour",
+    "day": "Jour",
+    "sold": "Vendu",
+    "paid": "Dont payé",
+    "byShop": "Par boutique",
+    "badPeriod": "Choisissez une période d’un an au plus, qui finit après avoir commencé."
+  },
+  "delivery": {
+    "note": "Ce que paie le client dépend de la distance entre votre boutique et lui.",
+    "missing": "Personne ne peut commander dans cette boutique tant que ceci n’est pas rempli.",
+    "region": "Région d’expédition",
+    "city": "Ville d’expédition",
+    "cityFee": "Dans la ville ({currency})",
+    "regionFee": "Dans la région ({currency})",
+    "countryFee": "Ailleurs dans le pays ({currency})",
+    "countryHint": "Laissez vide si la boutique n’envoie pas si loin."
+  },
+  "categories": {
+    "add": "Nouveau rayon",
+    "change": "Modifier le rayon",
+    "up": "Monter : {name}",
+    "down": "Descendre : {name}",
+    "edit": "Modifier : {name}",
+    "parent": "Dans",
+    "none": "Rien : un rayon à part entière",
+    "delete": "Supprimer"
+  },
+  "shops": {
+    "add": "Nouvelle boutique",
+    "create": "Ouvrir la boutique",
+    "added": "La boutique est ouverte. Indiquez ses frais de livraison pour qu’on puisse y commander.",
+    "name": "Nom",
+    "owner": "Propriétaire",
+    "ownerHint": "Cette personne pourra alors gérer la boutique.",
+    "handOver": "La confier à quelqu’un d’autre",
+    "noOwner": "Choisissez à qui appartient la boutique.",
+    "do": {
+      "suspend": "Fermer pour l’instant",
+      "reopen": "Rouvrir"
+    }
+  },
+  "refunds": {
+    "note": "Certains moyens de paiement ne remboursent pas d’eux-mêmes. Envoyez l’argent, puis indiquez-le ici.",
+    "amount": "Montant",
+    "reason": "Raison",
+    "sent": "Je l’ai envoyé",
+    "sentFor": "Je l’ai envoyé : {number}",
+    "confirmed": "Le remboursement est fait."
+  },
+  "people": {
+    "find": "Nom ou adresse e-mail",
+    "search": "Nom ou adresse e-mail",
+    "none": "Personne trouvé.",
+    "role": "Rôle",
+    "since": "Depuis",
+    "roles": "Ce que cette personne peut faire",
+    "noRole": "Choisissez au moins un rôle.",
+    "password": "Définir un nouveau mot de passe",
+    "passwordText": "Pour quelqu’un qui ne peut plus entrer. La personne est déconnectée partout.",
+    "setPassword": "Définir le mot de passe",
+    "passwordSet": "Le mot de passe est défini. Communiquez-le de vive voix.",
+    "access": "Accès",
+    "disableText": "La personne est déconnectée et ne peut plus entrer tant que le compte n’est pas rouvert.",
+    "disable": "Fermer le compte",
+    "enable": "Rouvrir le compte"
+  },
+  "roles": {
+    "admin": "Administration",
+    "manager": "Gestion",
+    "seller": "Vente",
+    "customer": "Client"
+  },
+  "rolesText": {
+    "admin": "Tout, y compris les comptes et les réglages.",
+    "manager": "Les commandes, produits, boutiques et remboursements de tous.",
+    "seller": "Les produits et commandes de sa propre boutique.",
+    "customer": "Acheter."
+  },
+  "log": {
+    "who": "Compte",
+    "nobody": "Aucun compte",
+    "by": "par"
+  },
+  "jobs": {
+    "note": "Ce que le marché a tenté en arrière-plan, puis abandonné : un e-mail, un remboursement, un fichier.",
+    "retryAll": "Tout réessayer",
+    "job": "Tâche",
+    "reason": "Ce qui n’a pas marché",
+    "tries": "{count, plural, one {# essai} other {# essais}}",
+    "retried": "Un nouvel essai est en cours.",
+    "gone": "La tâche est supprimée."
+  },
+  "settings": {
+    "noMail": "Ce marché n’envoie pas d’e-mails et ne peut donc pas envoyer de codes. Définissez d’abord SMTP_URL et MAIL_FROM sur le serveur.",
+    "modes": {
+      "off": "Désactivés",
+      "optional": "Chacun choisit",
+      "required": "Obligatoires pour l’équipe"
+    },
+    "modesText": {
+      "off": "Un mot de passe suffit.",
+      "optional": "À activer dans son compte.",
+      "required": "L’administration et la gestion reçoivent un code par e-mail à chaque fois. Les autres choisissent."
+    },
+    "store": "Le marché",
+    "storeText": "Défini sur le serveur, et modifié là-bas.",
+    "name": "Nom",
+    "country": "Pays",
+    "currency": "Devise",
+    "timeZone": "Fuseau horaire",
+    "languages": "Langues",
+    "mainLanguage": "Langue principale",
+    "payment": "Moyens de paiement",
+    "mail": "E-mails",
+    "mailOn": "Activés",
+    "mailOff": "Désactivés",
+    "byHand": "À la livraison ou par virement"
+  },
+  "problems": {
+    "slug_taken": "Cette adresse est prise. Choisissez-en une autre.",
+    "unknown_category": "Ce rayon n’existe plus. Choisissez-en un autre.",
+    "unknown_seller": "Cette boutique n’existe plus. Choisissez-en une autre.",
+    "no_shop": "Vous n’avez pas encore de boutique. L’équipe du marché en ouvre une pour vous.",
+    "unknown_owner": "Ce compte n’existe plus ou est fermé. Choisissez-en un autre.",
+    "owns_another_shop": "Cette personne a déjà une boutique.",
+    "category_in_use": "Il contient des produits ou des rayons. Déplacez-les d’abord.",
+    "invalid_parent": "Un rayon placé dans un autre ne peut pas en contenir.",
+    "categories_differ": "Les rayons ont changé entre-temps. Réessayez.",
+    "too_many_images": "C’est plus de photos qu’un produit ne peut en avoir.",
+    "images_differ": "Les photos ont changé entre-temps. Réessayez.",
+    "invalid_image": "Ce fichier n’est pas une image lisible. Utilisez JPEG, PNG, WebP ou AVIF.",
+    "image_too_many_pixels": "Cette image est trop grande. Réduisez-la d’abord.",
+    "own_account": "Vous ne pouvez pas vous retirer cela. Demandez à une autre personne de l’administration.",
+    "awaiting_payment": "Cette commande n’est pas encore payée.",
+    "precondition_failed": "Quelqu’un d’autre vient d’enregistrer une modification. Ce que vous avez saisi est toujours là : vérifiez et enregistrez à nouveau.",
+    "payload_too_large": "Ce fichier est trop lourd : 8 Mo au maximum.",
+    "unsupported_media_type": "Ce type de fichier n’est pas accepté."
+  }
+}

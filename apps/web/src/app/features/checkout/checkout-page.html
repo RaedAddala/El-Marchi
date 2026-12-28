@@ -1,0 +1,153 @@
+<div class="page pt-10">
+  <h1 class="pb-8 text-page">{{ 'checkout.title' | transloco }}</h1>
+
+  @if (isEmpty()) {
+    <app-state-message [heading]="'cart.empty' | transloco" [text]="'cart.emptyText' | transloco">
+      <a appButton [routerLink]="language.home().concat('products')">{{
+        'cart.browse' | transloco
+      }}</a>
+    </app-state-message>
+  } @else {
+    <div class="gap-x-14 md:grid md:grid-cols-[1fr_22rem]">
+      <div>
+        <section class="pb-12">
+          <h2 id="where" class="pb-4 text-part">{{ 'checkout.where' | transloco }}</h2>
+          @if (addresses.value(); as list) {
+            @if (list.total > 0) {
+              <div role="radiogroup" aria-labelledby="where" class="grid gap-3 pb-4 sm:grid-cols-2">
+                @for (address of list.items; track address.id) {
+                  <label class="choice">
+                    <input
+                      type="radio"
+                      name="address"
+                      [value]="address.id"
+                      [checked]="address.id === addressId()"
+                      (change)="choose(address.id)"
+                    />
+                    <app-address-text [value]="address" />
+                  </label>
+                }
+              </div>
+            }
+            @if (list.total === 0 || isAdding()) {
+              <app-address-form (saved)="use($event)">
+                @if (list.total > 0) {
+                  <button appButton="quiet" type="button" (click)="isAdding.set(false)">
+                    {{ 'address.cancel' | transloco }}
+                  </button>
+                }
+              </app-address-form>
+            } @else if (list.total < most) {
+              <button appButton="secondary" type="button" (click)="isAdding.set(true)">
+                {{ 'address.add' | transloco }}
+              </button>
+            }
+          } @else if (addresses.error()) {
+            <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+          } @else {
+            <app-skeleton class="h-40" />
+          }
+        </section>
+
+        @if (quote.value(); as offer) {
+          <section class="pb-12">
+            <h2 id="how" class="pb-4 text-part">{{ 'checkout.how' | transloco }}</h2>
+            <div role="radiogroup" aria-labelledby="how" class="grid gap-3">
+              @for (id of offer.paymentMethods; track id) {
+                <label class="choice">
+                  <input
+                    type="radio"
+                    name="method"
+                    [value]="id"
+                    [checked]="id === method()"
+                    (change)="method.set(id)"
+                  />
+                  <span>
+                    <span class="block font-medium">{{ 'payment.' + id | transloco }}</span>
+                    <span class="block text-sm text-quiet">{{
+                      'payment.' + id + '_text' | transloco
+                    }}</span>
+                  </span>
+                </label>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <aside [attr.aria-label]="'checkout.summary' | transloco">
+        @if (quote.value(); as offer) {
+          <div [attr.aria-busy]="!cart.isSettled()" class="transition-opacity aria-busy:opacity-60">
+            @for (parcel of offer.parcels; track parcel.shop.slug) {
+              <section class="border-b border-line pb-5 not-first:pt-5">
+                <h2 class="pb-2 text-lg">
+                  <bdi>{{ parcel.shop.name }}</bdi>
+                </h2>
+                <ul class="text-note">
+                  @for (item of parcel.items; track item.productId) {
+                    <li class="flex justify-between gap-4 py-1">
+                      <span
+                        >{{ formats.number(item.quantity) }} ×
+                        <bdi [attr.lang]="item.locale">{{ item.name }}</bdi></span
+                      >
+                      <app-price [value]="item.total" [locale]="formats.tag()" />
+                    </li>
+                  }
+                </ul>
+                <p class="flex justify-between gap-4 py-1 text-note text-quiet">
+                  @if (parcel.shipping; as fee) {
+                    <span>{{ 'checkout.zone.' + parcel.zone | transloco }}</span>
+                    <app-price [value]="fee" [locale]="formats.tag()" />
+                  } @else {
+                    <span class="text-danger">{{ 'checkout.notThere' | transloco }}</span>
+                  }
+                </p>
+              </section>
+            }
+            <dl class="flex flex-wrap items-baseline justify-between gap-y-1 pt-5">
+              <dt>{{ 'cart.total' | transloco }}</dt>
+              <dd>
+                <app-price [value]="offer.total" [locale]="formats.tag()" class="text-part" />
+              </dd>
+              @if (offer.tax; as tax) {
+                <dt class="basis-1/2 text-sm text-quiet">{{ 'order.tax' | transloco }}</dt>
+                <dd class="text-sm text-quiet">
+                  <app-price [value]="tax" [locale]="formats.tag()" />
+                </dd>
+              }
+            </dl>
+            <div class="flex flex-col gap-4 pt-5">
+              @if (problem(); as text) {
+                <app-notice kind="danger">{{ text }}</app-notice>
+              }
+              @if (offer.problem; as code) {
+                @if (!problem()) {
+                  <app-notice>{{ 'problems.' + code | transloco }}</app-notice>
+                }
+                <a appButton="secondary" [routerLink]="language.home().concat('cart')">{{
+                  'checkout.toCart' | transloco
+                }}</a>
+              } @else {
+                <button appButton type="button" [busy]="isPlacing()" (click)="place()">
+                  {{ 'checkout.place' | transloco }}
+                </button>
+                <a appLink [routerLink]="language.home().concat('cart')" class="py-2 text-center">{{
+                  'checkout.toCart' | transloco
+                }}</a>
+              }
+            </div>
+          </div>
+        } @else if (quote.error()) {
+          <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+          <button appButton="secondary" type="button" class="mt-4" (click)="quote.reload()">
+            {{ 'common.retry' | transloco }}
+          </button>
+        } @else if (addresses.value()?.total === 0) {
+          <p class="text-quiet">{{ 'checkout.addressFirst' | transloco }}</p>
+        } @else {
+          <app-skeleton class="h-72" />
+        }
+      </aside>
+    </div>
+  }
+</div>

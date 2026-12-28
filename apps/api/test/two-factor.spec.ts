@@ -153,7 +153,7 @@ describe('the code at sign-in', () => {
       expect(row?.minutes).toBe(10);
       await runSql(
         api.database.url,
-        `update two_factor_challenges set expires_at = now() where user_id = '${person.id}'`,
+        `update two_factor_challenges set expires_at = now() - interval '1 minute' where user_id = '${person.id}'`,
       );
 
       const late = await browser.post('/api/v1/auth/two-factor/verify').send({ code }).expect(401);

@@ -64,7 +64,7 @@ export class Field {
 
 @Directive({
   // eslint-disable-next-line @angular-eslint/directive-selector -- goes wherever Angular's own `formField` goes
-  selector: 'input[formField], select[formField]',
+  selector: 'input[formField]:not([type=checkbox]), select[formField], textarea[formField]',
   host: {
     class: 'control',
     '[attr.aria-invalid]': 'field.error() ? true : null',
