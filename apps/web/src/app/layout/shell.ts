@@ -55,7 +55,6 @@ export class Shell {
 
   constructor() {
     let before: string | undefined;
-    // A new page is read out from its start. Another filter or tab of the same page is not one.
     afterRenderEffect(() => {
       const now = this.path();
       if (before !== undefined && before !== now) this.focusContent();

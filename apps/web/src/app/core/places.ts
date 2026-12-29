@@ -2,12 +2,9 @@ import { computed, Service } from '@angular/core';
 import { placesSchema } from '@el-marchi/contracts';
 import { apiResource } from './api/api';
 
-/** The regions of the country, and the towns that shops send from. */
 @Service()
 export class Places {
-  private readonly places = apiResource(placesSchema, () => ({ path: '/places' }), {
-    sameWhile: () => true,
-  });
+  private readonly places = apiResource(placesSchema, () => ({ path: '/places' }));
 
   readonly regions = computed(() => this.places.value()?.regions ?? []);
 

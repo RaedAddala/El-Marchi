@@ -62,22 +62,6 @@ export default defineConfig(
   },
 
   {
-    name: 'el-marchi/extensions',
-    files: ['**/*.mts', '**/*.cts', '**/*.tsx', '**/*.jsx'],
-    languageOptions: { parser: tseslint.parser },
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'Program',
-          message:
-            'Name this file .ts: the lint rules of this workspace are scoped by that extension, and none of them reads this file.',
-        },
-      ],
-    },
-  },
-
-  {
     name: 'el-marchi/typescript',
     files: ['**/*.ts'],
     extends: [
@@ -99,7 +83,6 @@ export default defineConfig(
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
-      // Without the options left out here, the rule falls back to laxer defaults.
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {
@@ -147,7 +130,6 @@ export default defineConfig(
       ...REGEXP_WARNINGS_AS_ERRORS,
       'regexp/no-super-linear-move': 'error',
 
-      // Reported already by @typescript-eslint:
       'sonarjs/no-unused-vars': 'off',
       'sonarjs/unused-import': 'off',
       'sonarjs/deprecation': 'off',
@@ -155,7 +137,6 @@ export default defineConfig(
       'sonarjs/prefer-regexp-exec': 'off',
       'sonarjs/no-duplicate-in-composite': 'off',
       'sonarjs/void-use': 'off',
-      // Reported already by ESLint:
       'sonarjs/no-fallthrough': 'off',
       'sonarjs/no-useless-catch': 'off',
       'sonarjs/no-identical-conditions': 'off',
@@ -163,7 +144,6 @@ export default defineConfig(
       'sonarjs/no-control-regex': 'off',
       'sonarjs/no-regex-spaces': 'off',
       'sonarjs/no-misleading-character-class': 'off',
-      // Reported already by regexp:
       'sonarjs/no-invalid-regexp': 'off',
       'sonarjs/no-empty-character-class': 'off',
       'sonarjs/duplicates-in-character-class': 'off',
@@ -177,42 +157,21 @@ export default defineConfig(
       'sonarjs/slow-regex': 'off',
       'sonarjs/super-linear-regex': 'off',
       'sonarjs/existing-groups': 'off',
-      // Reported already by ESLint or the compiler:
       'sonarjs/no-dead-store': 'off',
       'sonarjs/no-useless-increment': 'off',
       'sonarjs/for-loop-increment-sign': 'off',
       'sonarjs/updated-const-var': 'off',
       'sonarjs/no-implicit-global': 'off',
       'sonarjs/no-delete-var': 'off',
-      // Reported already by another sonarjs rule:
       'sonarjs/no-unthrown-error': 'off',
       'sonarjs/no-case-label-in-switch': 'off',
       'sonarjs/label-position': 'off',
-
-      // For libraries this workspace does not use:
-      'sonarjs/prefer-cypress-should': 'off',
-      'sonarjs/avoid-mutating-nested-properties-of-shallow-clones': 'off',
-      'sonarjs/memoize-cache-key': 'off',
-      'sonarjs/prefer-native-lodash-alternative': 'off',
-      'sonarjs/no-default-utility-imports': 'off',
-      'sonarjs/prefer-native-axios-alternative': 'off',
-      'sonarjs/prefer-native-jquery-alternative': 'off',
-      'sonarjs/dompurify-unsafe-config': 'off',
-      'sonarjs/review-blockchain-mnemonic': 'off',
-      'sonarjs/chai-determinate-assertion': 'off',
-      'sonarjs/disabled-timeout': 'off',
-      'sonarjs/no-code-after-done': 'off',
-      'sonarjs/stable-tests': 'off',
-      'sonarjs/synchronous-suite-callback': 'off',
-      'sonarjs/inverted-assertion-arguments': 'off',
-      'sonarjs/no-same-argument-assert': 'off',
     },
   },
   {
     name: 'el-marchi/code-quality/typescript',
     files: ['**/*.ts'],
     rules: {
-      // Reported already by the compiler:
       'sonarjs/no-extra-arguments': 'off',
       'sonarjs/argument-type': 'off',
       'sonarjs/in-operator-type-error': 'off',
@@ -225,7 +184,6 @@ export default defineConfig(
       'sonarjs/comma-or-logical-or-case': 'off',
       'sonarjs/bitwise-operators': 'off',
       'sonarjs/future-reserved-words': 'off',
-      // Reported already by @typescript-eslint:
       'sonarjs/no-gratuitous-expressions': 'off',
       'sonarjs/no-use-of-empty-return-value': 'off',
       'sonarjs/no-useless-intersection': 'off',
@@ -267,23 +225,29 @@ export default defineConfig(
   {
     name: 'el-marchi/api/source',
     files: API_SOURCE,
-    plugins: { drizzle },
+    plugins: { drizzle, n },
     rules: {
       'no-console': ['error', {}],
       'no-restricted-properties': ['error', MATH_RANDOM],
       'sonarjs/pseudo-random': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(select|selectDistinct|returning)$/]:matches([arguments.length=0], [arguments.0.callee.name="getColumns"])',
+          message: 'Name the columns: a query reads what its caller uses, and nothing else.',
+        },
+        {
+          selector:
+            'CallExpression[callee.property.name="execute"] > :matches(Literal, TemplateLiteral, BinaryExpression).arguments',
+          message: 'Use the sql tag: a plain string carries its values unescaped.',
+        },
+      ],
       'drizzle/enforce-delete-with-where': ['error', { drizzleObjectName: DATABASE_HANDLES }],
       'drizzle/enforce-update-with-where': ['error', { drizzleObjectName: DATABASE_HANDLES }],
       'el-marchi/banned-packages': 'error',
       'el-marchi/singleton-providers': 'error',
       'el-marchi/no-forward-ref': 'error',
-    },
-  },
-  {
-    name: 'el-marchi/api/serving',
-    files: API_SOURCE,
-    plugins: { n, security },
-    rules: {
       'n/no-sync': 'error',
       'security/detect-child-process': 'error',
       'security/detect-non-literal-fs-filename': 'error',
@@ -302,7 +266,6 @@ export default defineConfig(
     rules: { 'el-marchi/problem-errors': 'error' },
   },
   {
-    // Replaces the setting of el-marchi/api/source, so it repeats MATH_RANDOM.
     name: 'el-marchi/api/outside-platform-db',
     files: API_SOURCE,
     ignores: ['apps/api/src/platform/db/**'],
@@ -382,13 +345,11 @@ export default defineConfig(
     name: 'el-marchi/web-texts',
     files: ['apps/web/src/app/**/*.html'],
     ignores: ['apps/web/src/app/features/gallery/**'],
-    plugins: { 'el-marchi': elMarchi },
     rules: { 'el-marchi/translated-templates': 'error' },
   },
 
   {
     name: 'el-marchi/package-manifests',
-    // Not the web app: Angular's tooling needs packages that no source file imports.
     files: ['apps/api/package.json', 'libs/*/package.json'],
     languageOptions: {
       parser: await import('jsonc-eslint-parser'),
@@ -406,15 +367,11 @@ export default defineConfig(
             '{projectRoot}/test/**/*',
             '{projectRoot}/scripts/seed/**/*',
           ],
-          // Peers of other packages; no source file imports them.
           ignoredDependencies: [
             'reflect-metadata',
             'pino',
-            'cache-manager',
-            // Read as data, not imported.
             'cldr-core',
             'cldr-subdivisions-full',
-            'keyv',
             '@aws-sdk/s3-request-presigner',
           ],
         },

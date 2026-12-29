@@ -6,10 +6,9 @@ export interface ClientInfo {
   readonly userAgent: string | null;
 }
 
-/** A browser's name for itself is under 200 characters; what is longer was made up. */
 const MAX_USER_AGENT_LENGTH = 300;
 
-/** How a server that listens on both kinds of address writes an IPv4 one: `::ffff:192.0.2.1`. */
+/** An IPv4 address on a dual-stack socket: `::ffff:192.0.2.1`. */
 const IPV4_IN_IPV6 = /^::ffff:(?=\d+\.)/;
 
 export function clientOf(request: Request): ClientInfo {

@@ -28,7 +28,7 @@ import { newId } from './new-id';
               type="button"
               [attr.aria-label]="closeLabel()"
               (click)="open.set(false)"
-              class="-me-2 -mt-1.5 grid size-11 place-items-center rounded-control hover:bg-tint"
+              class="-me-2 -mt-1.5 icon-button"
             >
               <app-icon name="close" />
             </button>

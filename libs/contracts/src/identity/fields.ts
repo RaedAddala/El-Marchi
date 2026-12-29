@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-/** An address is compared and stored in lower case, so one person cannot have two accounts by typing it differently. */
+/** Lower case, so that one address cannot have two accounts. */
 export const emailSchema = z.email().check(z.maxLength(254), z.toLowerCase());
 
 const MIN_PASSWORD_LENGTH = 12;

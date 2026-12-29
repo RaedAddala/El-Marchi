@@ -5,32 +5,26 @@ import {
   orderCountsSchema,
   pageSchema,
   refundSchema,
-  salesSchema,
   shippingTermsSchema,
 } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
 import { Formats } from '../../core/i18n/formats';
 import { Language } from '../../core/i18n/language';
 import { Session } from '../../core/session';
-import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
-import { daysBefore } from './days';
 import { OwnShop } from './own-shop';
 import { LOW_STOCK } from './products-page';
-import { SalesChart } from './sales-chart';
 
 @Component({
   selector: 'app-overview-page',
-  imports: [Link, Notice, RouterLink, SalesChart, Skeleton, TranslocoPipe],
+  imports: [Notice, RouterLink, TranslocoPipe],
   template: `
     <h1 class="pb-6 text-section">{{ 'manage.pages.overview' | transloco }}</h1>
     @if (hasNoTerms()) {
       <app-notice kind="danger" class="mb-8">
         {{ 'manage.overview.noTerms' | transloco }}
-        <a appLink [routerLink]="home().concat('delivery')">{{
+        <a class="link" [routerLink]="home().concat('delivery')">{{
           'manage.pages.delivery' | transloco
         }}</a>
       </app-notice>
@@ -38,9 +32,12 @@ import { SalesChart } from './sales-chart';
     @if (refunds.value()?.total; as count) {
       <app-notice class="mb-8">
         {{ 'manage.overview.refunds' | transloco: { count } }}
-        <a appLink [routerLink]="home().concat('refunds')" [queryParams]="{ status: 'by_hand' }">{{
-          'manage.pages.refunds' | transloco
-        }}</a>
+        <a
+          class="link"
+          [routerLink]="home().concat('refunds')"
+          [queryParams]="{ status: 'by_hand' }"
+          >{{ 'manage.pages.refunds' | transloco }}</a
+        >
       </app-notice>
     }
 
@@ -68,16 +65,7 @@ import { SalesChart } from './sales-chart';
           }
         </ul>
       } @else {
-        <app-skeleton class="h-24" />
-      }
-    </section>
-
-    <section class="max-w-4xl pb-12">
-      <h2 class="pb-3 text-2xl">{{ 'manage.overview.sales' | transloco }}</h2>
-      @if (sales.value(); as report) {
-        <app-sales-chart [days]="report.days" />
-      } @else {
-        <app-skeleton class="h-72" />
+        <div class="skeleton h-24"></div>
       }
     </section>
 
@@ -103,7 +91,7 @@ import { SalesChart } from './sales-chart';
         } @else if (list.total > list.items.length) {
           <p class="pt-4">
             <a
-              appLink
+              class="link"
               [routerLink]="home().concat('products')"
               [queryParams]="{ status: 'active', maxStock: LOW_STOCK }"
               >{{ 'manage.overview.allLow' | transloco: { count: list.total } }}</a
@@ -111,12 +99,12 @@ import { SalesChart } from './sales-chart';
           </p>
         }
       } @else {
-        <app-skeleton class="h-40" />
+        <div class="skeleton h-40"></div>
       }
     </section>
   `,
 })
-export class OverviewPage {
+export default class OverviewPage {
   private readonly own = inject(OwnShop);
   private readonly session = inject(Session);
   private readonly language = inject(Language);
@@ -128,19 +116,12 @@ export class OverviewPage {
     const shop = this.own.shop();
     return shop && { path: `/sellers/${shop.id}/shipping` };
   });
-  protected readonly hasNoTerms = computed(() => {
-    const error = this.terms.error();
-    return error !== undefined && problemOf(error).isNotFound;
-  });
+  protected readonly hasNoTerms = computed(() => this.terms.problem()?.isNotFound);
 
   protected readonly counts = apiResource(orderCountsSchema, () => ({ path: '/reports/orders' }));
-  protected readonly sales = apiResource(salesSchema, () => {
-    const to = this.formats.today();
-    return { path: '/reports/sales', query: { from: daysBefore(to, 29), to } };
-  });
   protected readonly low = apiResource(pageSchema(managedProductSchema), () => ({
     path: '/products/managed',
-    query: { status: 'active', maxStock: LOW_STOCK, sort: 'stock', order: 'asc', pageSize: 5 },
+    query: { status: 'active', maxStock: LOW_STOCK, pageSize: 5 },
   }));
   protected readonly refunds = apiResource(pageSchema(refundSchema), () =>
     this.session.isStaff()

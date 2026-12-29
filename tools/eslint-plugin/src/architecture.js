@@ -2,10 +2,8 @@
 import path from 'node:path';
 
 /**
- * API modules and the modules each may import. A module is imported through
- * its index file; only a schema may name the tables of another module's schema
- * directly, because the whole index would make the two files import each other. Arrows point one way so the graph has no cycles;
- * a module that is not listed here may not take part in any cross-module import.
+ * API modules and the modules each may import, through their index. A schema may import another
+ * schema directly, because two indexes would import each other. No cycles.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 const API_MODULE_DEPENDENCIES = {
@@ -20,8 +18,7 @@ const API_MODULE_DEPENDENCIES = {
 };
 
 /**
- * Folders of the web app and the folders each may import.
- * A feature may also import its own files, but never another feature.
+ * Folders of the web app and the folders each may import. No feature may import another.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 const WEB_LAYER_DEPENDENCIES = {
@@ -36,7 +33,7 @@ const WEB_SOURCE = '/apps/web/src/app/';
 const MODULE_ENTRY = /^(?:index(?:\.[jt]s)?)?$/;
 const CONTROLLER_FILE = /\.controller\.ts$/;
 const SCHEMA_FILE = /^\w[\w-]*\.schema\.[jt]s$/;
-const DATA_ACCESS_FILE = /\.(?:queries|schema)(?:\.[jt]s)?$/;
+const DATA_ACCESS_FILE = /(?:\.(?:queries|schema)|\/db\/db)(?:\.[jt]s)?$/;
 const DATA_ACCESS_PACKAGE = /^(?:(?:node:)?fs(?:\/.*)?|drizzle-orm(?:\/.*)?|pg)$/;
 
 /**
@@ -47,8 +44,7 @@ const DATA_ACCESS_PACKAGE = /^(?:(?:node:)?fs(?:\/.*)?|drizzle-orm(?:\/.*)?|pg)$
  */
 
 /**
- * Says where in the architecture an absolute file path sits.
- * @param {string} file
+ * @param {string} file An absolute path.
  * @returns {Place | undefined}
  */
 function locate(file) {
@@ -121,7 +117,6 @@ function checkWeb(from, to) {
 }
 
 /**
- * An import from one app into the other is not this rule's to judge.
  * @param {Place} from
  * @param {Place} to
  * @returns {{ messageId: string, data?: Record<string, string> } | undefined}

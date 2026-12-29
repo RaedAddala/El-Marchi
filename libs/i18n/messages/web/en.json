@@ -145,9 +145,8 @@
     "passwordHint": "At least 12 characters. A few words in a row work well.",
     "name": "Name",
     "phone": "Phone",
-    "phoneHint": "With the country code, such as +216 12 345 678. You may leave it empty.",
+    "phoneHint": "With the country code, starting with +. You may leave it empty.",
     "birthDate": "Birth date",
-    "birthDateHint": "You may leave it empty.",
     "language": "Language of our mails",
     "code": "Code",
     "showPassword": "Show the password",
@@ -159,8 +158,7 @@
     "invalid_email": "Enter a full address, such as amina@example.com.",
     "too_small": "{minimum, plural, one {At least # character.} other {At least # characters.}}",
     "too_big": "{maximum, plural, one {At most # character.} other {At most # characters.}}",
-    "contains_email": "Leave your email address out of your password.",
-    "invalid_format": "This does not look right. Check it again."
+    "contains_email": "Leave your email address out of your password."
   },
   "signIn": {
     "title": "Welcome back",
@@ -231,6 +229,7 @@
     "cancelText": "All of it is cancelled. You can order again at any time.",
     "cancelled": "The order is cancelled.",
     "status": {
+      "awaiting_payment": "Waiting for your payment",
       "pending": "Waiting for the shop",
       "confirmed": "Being prepared",
       "shipped": "On its way",
@@ -259,7 +258,7 @@
     "title": "Addresses",
     "add": "Another address",
     "name": "Who receives it",
-    "phoneHint": "For whoever brings the parcel. With the country code, such as +216 12 345 678.",
+    "phoneHint": "For whoever brings the parcel. With the country code, starting with +.",
     "line1": "Street and number",
     "line2": "Building, floor, door",
     "optional": "You may leave it empty.",
@@ -381,8 +380,8 @@
     "cart_changed": "Something in your cart is sold out or no longer for sale. Look at the cart again.",
     "total_changed": "A price has changed. Look at the new total before you order.",
     "not_delivered": "A shop does not deliver to this address. Choose another address, or take its products out of the cart.",
-    "payment_unavailable": "This way to pay is not possible for this order. Choose another one.",
-    "invalid_transition": "This is no longer possible. Look at the order again.",
+    "payment_unavailable": "Payment is not possible for this order.",
+    "invalid_transition": "This is no longer possible: something has changed in the meantime. Load the page again.",
     "payment_provider_unavailable": "The payment page does not answer. Your order is kept: try again in a moment.",
     "not_paid": "This order is not paid, so there is nothing to pay back.",
     "refund_too_large": "That is more than what is left to pay back."

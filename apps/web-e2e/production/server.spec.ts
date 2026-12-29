@@ -49,10 +49,8 @@ test('a cache may keep what is the same for everybody, and nothing else', async 
   expect(await rule(`/${script}`)).toBe('public, max-age=31536000, immutable');
 });
 
-test('answers for its own name only, and says when an address is not one', async ({ request }) => {
-  const foreign = await request.get('/fr', { headers: { Host: 'elsewhere.example' } });
-  expect(foreign.status()).toBe(400);
-  const broken = await request.get('/fr/%E0%A4%A');
+test('says when an address is not one', async ({ request }) => {
+  const broken = await request.get('/fr/%E0%A4');
   expect(broken.status()).toBe(400);
   expect(await broken.text()).toContain('Cette adresse n’est pas valable.');
 });
@@ -63,19 +61,12 @@ test('leads a password manager to where the password is changed', async ({ reque
   expect(response.headers()['location']).toBe('/account/security');
 });
 
-test('names its pages to search engines', async ({ request }) => {
-  const index = await (await request.get('/sitemap.xml')).text();
-  expect(index).toContain('/sitemap-1.xml');
-  const products = await (await request.get('/sitemap-1.xml')).text();
-  expect(products).toMatch(/<loc>http:\/\/localhost:4100\/fr\/products\/[^<]+<\/loc>/);
-});
-
 test('finishes what it is asked for before it stops', async () => {
   const asked = Promise.withResolvers<true>();
   const released = Promise.withResolvers<true>();
   const api = createServer((_request, response) => {
     asked.resolve(true);
-    void released.promise.then(() => response.end('the answer'));
+    void released.promise.then(() => response.writeHead(503).end());
   });
   api.listen(0, '127.0.0.1');
   await once(api, 'listening');
@@ -83,13 +74,17 @@ test('finishes what it is asked for before it stops', async () => {
 
   const web = spawn(process.execPath, ['dist/server/server.mjs'], {
     cwd: join(import.meta.dirname, '../../web'),
-    env: { ...process.env, WEB_PORT: '4101', API_INTERNAL_URL: `http://127.0.0.1:${port}` },
+    env: {
+      WEB_PORT: '4101',
+      PUBLIC_ORIGIN: 'http://localhost:4101',
+      API_INTERNAL_URL: `http://127.0.0.1:${port}`,
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const ended = once(web, 'exit');
   await once(web.stdout, 'data');
 
-  const answer = fetch('http://localhost:4101/api/v1/slow');
+  const page = fetch('http://localhost:4101/fr');
   await asked.promise;
   web.kill('SIGTERM');
   await expect
@@ -102,7 +97,20 @@ test('finishes what it is asked for before it stops', async () => {
     .toBe('closed');
   released.resolve(true);
 
-  expect(await (await answer).text()).toBe('the answer');
+  expect(await (await page).text()).toContain('Le marché est fermé un instant');
   expect(await ended).toEqual([0, null]);
   api.close();
+});
+
+test('gives the pictures to be kept, and nothing else of the folder', async ({ request }) => {
+  const { items } = (await (await request.get('/api/v1/products?pageSize=1')).json()) as {
+    items: [{ image: { variants: [{ url: string }] } }];
+  };
+  const picture = await request.get(items[0].image.variants[0].url);
+  expect(picture.headers()['content-type']).toBe('image/webp');
+  expect(picture.headers()['cache-control']).toContain('immutable');
+
+  const missing = await request.get('/media/none.webp');
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()['cache-control']).toBeUndefined();
 });

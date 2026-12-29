@@ -1,11 +1,11 @@
 import * as z from 'zod/mini';
 import { listQuerySchema, searchQuerySchema } from '../common/list.js';
 import { MAX_AMOUNT, moneySchema } from '../common/money.js';
+import { pageQuerySchema } from '../common/pagination.js';
 import { slugSchema } from '../common/slug.js';
 import type { Transition } from '../common/transitions.js';
 import { productImageSchema } from './image.js';
 
-/** `draft`: only its seller and staff see it. `active`: on sale. `archived`: withdrawn, and kept for the orders that name it. */
 export const PRODUCT_STATUSES = ['draft', 'active', 'archived'] as const;
 
 const productStatusSchema = z.enum(PRODUCT_STATUSES);
@@ -22,26 +22,24 @@ export const PRODUCT_TRANSITIONS = [
   { from: 'archived', action: 'restore', to: 'draft' },
 ] as const satisfies readonly Transition<ProductStatus, ProductAction>[];
 
-const shopSchema = z.object({ slug: slugSchema, name: z.string() });
-
-export type Shop = z.infer<typeof shopSchema>;
+export const shopSchema = z.object({ slug: slugSchema, name: z.string() });
 
 export const productSummarySchema = z.object({
   id: z.uuid(),
   slug: slugSchema,
   name: z.string(),
-  /** Code of the language `name` is in: not always the one that was asked for. */
   locale: z.string(),
-  brand: z.nullable(z.string()),
   price: moneySchema,
   inStock: z.boolean(),
   image: z.nullable(productImageSchema),
-  seller: shopSchema,
+  seller: z.pick(shopSchema, { name: true }),
 });
 
 export type ProductSummary = z.infer<typeof productSummarySchema>;
 
 export const productDetailSchema = z.extend(z.omit(productSummarySchema, { image: true }), {
+  seller: shopSchema,
+  brand: z.nullable(z.string()),
   description: z.string(),
   stock: z.int(),
   images: z.array(productImageSchema),
@@ -58,12 +56,8 @@ const amountInQuery = z.optional(
   z.coerce.number().check(z.int(), z.minimum(0), z.maximum(MAX_AMOUNT)),
 );
 
-/** The first sort is by how well a product fits the search text; without one, by age. */
 export const listProductsQuerySchema = z.extend(
-  z.extend(
-    listQuerySchema(['relevance', 'created_at', 'price', 'name'], 'desc'),
-    searchQuerySchema.shape,
-  ),
+  z.extend(listQuerySchema(['relevance', 'created_at', 'price', 'name']), searchQuerySchema.shape),
   {
     category: z.optional(slugSchema),
     seller: z.optional(slugSchema),
@@ -95,7 +89,6 @@ export const productSchema = z.object({
   id: z.uuid(),
   slug: slugSchema,
   status: productStatusSchema,
-  sellerId: z.uuid(),
   categoryId: z.uuid(),
   name: z.string(),
   description: z.string(),
@@ -107,35 +100,21 @@ export const productSchema = z.object({
   price: moneySchema,
   stock: z.int(),
   featured: z.boolean(),
-  images: z.array(productImageSchema),
+  images: z.array(z.extend(productImageSchema, { id: z.uuid() })),
   version: z.int(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
 });
 
 export type Product = z.infer<typeof productSchema>;
 
 export const managedProductSchema = z.extend(
-  z.pick(productSchema, {
-    id: true,
-    slug: true,
-    status: true,
-    name: true,
-    price: true,
-    stock: true,
-    featured: true,
-    updatedAt: true,
-  }),
-  { image: z.nullable(productImageSchema), seller: shopSchema },
+  z.pick(productSchema, { id: true, status: true, name: true, price: true, stock: true }),
+  { image: z.nullable(productImageSchema), seller: z.pick(shopSchema, { name: true }) },
 );
 
 export type ManagedProduct = z.infer<typeof managedProductSchema>;
 
 export const listManagedProductsQuerySchema = z.extend(
-  z.extend(
-    listQuerySchema(['updated_at', 'name', 'price', 'stock'], 'desc'),
-    searchQuerySchema.shape,
-  ),
+  z.extend(pageQuerySchema, searchQuerySchema.shape),
   {
     status: z.optional(productStatusSchema),
     maxStock: z.optional(z.coerce.number().check(z.int(), z.minimum(0))),
@@ -149,7 +128,6 @@ const stock = z.int().check(z.minimum(0), z.maximum(1_000_000));
 const brand = z.string().check(z.trim(), z.minLength(1), z.maxLength(100));
 
 export const createProductSchema = z.object({
-  /** Whose it is. Left out by a seller, whose own shop it is then. */
   sellerId: z.optional(z.uuid()),
   categoryId: z.uuid(),
   slug: z.optional(slugSchema),
@@ -158,14 +136,12 @@ export const createProductSchema = z.object({
   sourceLocale: localeSchema,
   translations: z._default(translationsSchema, []),
   brand: z._default(z.nullable(brand), null),
-  /** In the smallest unit of the store's currency. */
   price: amount,
   stock: z._default(stock, 0),
 });
 
 export type CreateProduct = z.infer<typeof createProductSchema>;
 
-/** Only the fields sent change. `translations` replaces them all. */
 export const updateProductSchema = z.object({
   categoryId: z.optional(z.uuid()),
   slug: z.optional(slugSchema),

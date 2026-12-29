@@ -9,11 +9,10 @@ type SortOrder = z.infer<typeof sortOrderSchema>;
 
 export function listQuerySchema<const Field extends string>(
   sortFields: readonly [Field, ...Field[]],
-  defaultOrder: SortOrder = 'asc',
 ) {
   return z.extend(pageQuerySchema, {
     sort: z._default(z.enum(sortFields), sortFields[0]),
-    order: z._default(sortOrderSchema, defaultOrder),
+    order: z._default(sortOrderSchema, 'desc'),
   });
 }
 

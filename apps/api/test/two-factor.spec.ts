@@ -1,10 +1,11 @@
-import { problemSchema, signInResultSchema, type TwoFactorMode } from '@el-marchi/contracts';
+import { signInResultSchema, type TwoFactorMode } from '@el-marchi/contracts';
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
 import { codeTo, mailOn, mailsTo, mailTo } from './support/mailbox.js';
 import {
   addPerson,
+  confirmEmail,
   holding,
   newAddress,
   PASSWORD,
@@ -12,8 +13,7 @@ import {
   type Person,
 } from './support/people.js';
 import { createTestDatabase, runSql } from './support/postgres.js';
-
-const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
+import { codeOf, refusal } from './support/problems.js';
 
 describe('the code at sign-in', () => {
   let api: TestApp;
@@ -30,10 +30,7 @@ describe('the code at sign-in', () => {
 
   const verified = async (...roles: Parameters<typeof addPerson>[1][]): Promise<Person> => {
     const person = await addPerson(api, ...roles);
-    await runSql(
-      api.database.url,
-      `update users set email_verified_at = now() where id = '${person.id}'`,
-    );
+    await confirmEmail(api, person);
     return person;
   };
 
@@ -53,6 +50,13 @@ describe('the code at sign-in', () => {
   };
 
   const wrong = (code: string): string => (code === '000000' ? '111111' : '000000');
+
+  it('is off until an administrator changes it', async () => {
+    const mode = async () => (await api.http.get('/api/v1/config').expect(200)).body as object;
+    expect(await mode()).toMatchObject({ twoFactor: 'off' });
+    expect((await setMode('optional')).status).toBe(200);
+    expect(await mode()).toMatchObject({ twoFactor: 'optional' });
+  });
 
   describe('when the store leaves it to each person', () => {
     beforeEach(async () => {
@@ -109,7 +113,7 @@ describe('the code at sign-in', () => {
       for (let count = 0; count < 5; count += 1) answers.push(codeOf(await guess(wrong(code))));
 
       expect(answers).toEqual([...Array<string>(4).fill('invalid_code'), 'challenge_expired']);
-      expect(codeOf(await guess(code).expect(401))).toBe('challenge_expired');
+      expect(refusal(await guess(code))).toEqual([401, 'challenge_expired']);
       const again = await begin(person);
       await mailTo(person.email, 3);
       await again.browser
@@ -251,12 +255,6 @@ describe('the code at sign-in', () => {
       expect((await begin(await verified('customer'))).next).toBe('done');
       const refused = await choose(manager, false);
       expect([refused.status, codeOf(refused)]).toEqual([409, 'two_factor_required']);
-    });
-
-    it('shows in the public configuration', async () => {
-      const response = await api.http.get('/api/v1/config').expect(200);
-
-      expect(response.body).toMatchObject({ twoFactor: 'required' });
     });
 
     it('cannot be switched on by someone whose own address is not confirmed', async () => {

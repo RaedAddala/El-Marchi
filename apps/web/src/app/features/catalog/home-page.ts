@@ -7,7 +7,6 @@ import { Categories } from '../../core/categories';
 import { Head } from '../../core/head';
 import { Language } from '../../core/i18n/language';
 import { StoreConfigStore } from '../../core/store-config';
-import { Link } from '../../ui/link';
 import { Picture } from '../../ui/picture';
 import { ProductGrid } from './product-grid';
 
@@ -20,14 +19,14 @@ const PLATES = [
 ] as const;
 
 const SHOWN = 8;
-const LASTING = { sameWhile: () => true, isRemembered: true };
+const LASTING = { isRemembered: true };
 
 @Component({
   selector: 'app-home-page',
-  imports: [Link, Picture, ProductGrid, RouterLink, TranslocoPipe],
+  imports: [Picture, ProductGrid, RouterLink, TranslocoPipe],
   templateUrl: './home-page.html',
 })
-export class HomePage {
+export default class HomePage {
   protected readonly categories = inject(Categories);
   protected readonly language = inject(Language);
   private readonly page = pageSchema(productSummarySchema);

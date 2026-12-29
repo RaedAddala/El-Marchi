@@ -8,9 +8,8 @@ import {
 import { parseCookie } from 'cookie';
 import type { Request } from 'express';
 import { InjectConfig, type Config } from '../config/config.js';
-import { describeRouteOfParameter } from '../http/contract.js';
+import { describeRoute } from '../http/contract.js';
 
-/** The language of the page, else the saved choice, else what the browser prefers, else the default. */
 @Injectable()
 class RequestLocalePipe implements PipeTransform<Request, string> {
   constructor(@InjectConfig() private readonly config: Config) {}
@@ -34,9 +33,13 @@ const currentRequest = createParamDecorator((_data: unknown, context: ExecutionC
 
 export function RequestLocale(): ParameterDecorator {
   return (target, method, index) => {
+    const descriptor = method && Object.getOwnPropertyDescriptor(target, method);
+    if (!descriptor) throw new Error('Only a route can take the locale.');
     currentRequest(RequestLocalePipe)(target, method, index);
-    describeRouteOfParameter(target, method, {
-      varies: [LOCALE_HEADER, 'Cookie', 'Accept-Language'],
-    });
+    describeRoute({ varies: [LOCALE_HEADER, 'Cookie', 'Accept-Language'] })(
+      target,
+      method,
+      descriptor,
+    );
   };
 }

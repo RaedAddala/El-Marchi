@@ -5,6 +5,7 @@ import {
   next,
   PROBLEM_CODES,
   PRODUCT_TRANSITIONS,
+  type Created,
   type CreateProduct,
   type ListManagedProductsQuery,
   type ListProductsQuery,
@@ -24,48 +25,44 @@ import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
 import { databaseFailure, PG_ERROR } from '../../platform/db/errors.js';
 import { toPage } from '../../platform/db/listing.js';
-import { ProblemException } from '../../platform/http/problem.js';
+import { notFound, ProblemException, refused } from '../../platform/http/problem.js';
 import { CatalogCache } from './catalog.cache.js';
 import { selectCategoriesNamed, selectCategoryPath, type Languages } from './categories.queries.js';
 import { ImagesService } from './images.service.js';
 import { requireLocales } from './locales.js';
 import {
   changeStock,
-  checkManaged,
   findManaged,
   findOnSaleBySlug,
-  findShopOf,
   holdProducts,
   insertProduct,
   moveProduct,
   replaceTranslations,
+  selectCards,
   selectManagedPage,
   selectOffers,
   selectProductPage,
   selectRelated,
+  selectShelf,
   selectSlugPage,
+  selectSuggested,
   selectTranslations,
+  STORED,
   updateProductAt,
   type ProductRow,
-  type ProductTranslation,
+  type ShelfFields,
   type StockChange,
   type SummaryRow,
 } from './products.queries.js';
+import { findSellerIdOf } from './sellers.queries.js';
 import { slugsFor } from './slugs.js';
+
+const OFFERED = ['id', 'name', 'locale', 'priceMinor', 'currency', 'stock', 'isOnSale'] as const;
 
 const RELATED = 8;
 const SUGGESTED_PRODUCTS = 6;
 const SUGGESTED_CATEGORIES = 2;
 const SLUGS_IN_A_PAGE = 1000;
-
-const notFound = (): ProblemException => new ProblemException(404, PROBLEM_CODES.notFound);
-const refused = (code: string): ProblemException => new ProblemException(409, code);
-
-export interface Offer {
-  readonly product: ProductSummary & { readonly stock: number };
-  readonly sellerId: string;
-  readonly isAvailable: boolean;
-}
 
 @Injectable()
 export class ProductsService {
@@ -81,7 +78,6 @@ export class ProductsService {
       const { rows, ...count } = await selectProductPage(this.db.tx, query, this.languages(locale));
       return toPage(this.toSummaries(rows), count, query);
     };
-    // The searches and the pages further on are too many different ones to be asked for twice.
     if (query.q !== undefined || query.page > 1) return read();
     return this.cache.read(`products ${locale} ${JSON.stringify(query)}`, read);
   }
@@ -94,24 +90,48 @@ export class ProductsService {
       this.images.of(row.id),
       selectCategoryPath(this.db.tx, row.categoryId, languages),
     ]);
-    return { ...toOffer(row), description: row.description, stock: row.stock, images, categories };
+    const { seller, brand, description, stock } = row;
+    return { ...toOffer(row), seller, brand, description, stock, images, categories };
   }
 
-  /** For a cart, by id: with the price of this moment, and never from the cache. */
-  async offers(ids: readonly string[], locale: string): Promise<ReadonlyMap<string, Offer>> {
-    if (ids.length === 0) return new Map();
-    const rows = await selectOffers(this.db.tx, ids, this.languages(locale));
+  /** Never from the cache: a cart shows the price of this moment. */
+  async inCart(ids: readonly string[], locale: string) {
+    if (ids.length === 0) return new Map<string, never>();
+    const [rows, cards] = await Promise.all([
+      selectOffers(this.db.tx, ids, this.languages(locale), ...OFFERED, 'seller'),
+      this.cardsOf(ids),
+    ]);
     return new Map(
-      rows.map((row) => {
-        const image = this.images.describe(row.picture);
-        const isAvailable = row.isOnSale && row.stock > 0;
-        const product = { ...toOffer(row), image, stock: row.stock };
-        return [row.id, { product, sellerId: row.sellerId, isAvailable }];
+      rows.map(({ isOnSale, priceMinor, currency, ...row }) => {
+        const product = {
+          ...row,
+          slug: cards.get(row.id)?.slug ?? '',
+          price: { amount: priceMinor, currency },
+          image: cards.get(row.id)?.image ?? null,
+        };
+        return [row.id, { product, isAvailable: isOnSale && row.stock > 0 }];
       }),
     );
   }
 
-  /** Until the transaction ends, nobody else buys or edits them. */
+  async toOrder(ids: readonly string[], locale: string) {
+    if (ids.length === 0) return new Map<string, never>();
+    const languages = this.languages(locale);
+    const rows = await selectOffers(this.db.tx, ids, languages, ...OFFERED, 'sellerId', 'shopName');
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  async onShelf<Named extends ShelfFields>(ids: readonly string[], ...names: Named) {
+    return selectShelf(this.db.tx, ids, ...names);
+  }
+
+  async cardsOf(ids: readonly string[]) {
+    const rows = await selectCards(this.db.tx, ids);
+    return new Map(
+      rows.map(({ id, slug, picture }) => [id, { slug, image: this.images.describe(picture) }]),
+    );
+  }
+
   async hold(ids: readonly string[]): Promise<void> {
     await holdProducts(this.db.tx, ids);
   }
@@ -136,8 +156,8 @@ export class ProductsService {
       page: 1,
       pageSize: SUGGESTED_PRODUCTS,
     } as const;
-    const [{ rows }, categories] = await Promise.all([
-      selectProductPage(this.db.tx, best, languages),
+    const [rows, categories] = await Promise.all([
+      selectSuggested(this.db.tx, best, languages),
       selectCategoriesNamed(this.db.tx, q, SUGGESTED_CATEGORIES, languages),
     ]);
     return {
@@ -161,28 +181,21 @@ export class ProductsService {
     worker: CurrentUser,
   ): Promise<Page<ManagedProduct>> {
     const { rows, ...count } = await selectManagedPage(this.db.tx, query, worker);
-    const items = rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      status: row.status,
-      name: row.name,
-      price: { amount: row.priceMinor, currency: row.currency },
-      stock: row.stock,
-      featured: row.featured,
-      updatedAt: row.updatedAt.toISOString(),
-      image: this.images.describe(row.picture),
-      seller: row.seller,
+    const items = rows.map(({ priceMinor, currency, picture, ...row }) => ({
+      ...row,
+      price: { amount: priceMinor, currency },
+      image: this.images.describe(picture),
     }));
     return toPage(items, count, query);
   }
 
   async read(id: string, worker: CurrentUser): Promise<Product> {
-    const row = await findManaged(this.db.tx, id, worker);
+    const row = await findManaged(this.db.tx, { id, worker }, ...STORED);
     if (!row) throw notFound();
     return this.describe(row);
   }
 
-  async create(body: CreateProduct, worker: CurrentUser): Promise<Product> {
+  async create(body: CreateProduct, worker: CurrentUser): Promise<Created> {
     this.requireMaySell(worker);
     const { translations, price, slug, sellerId: _sellerId, ...fields } = body;
     this.requireTexts(fields.sourceLocale, translations);
@@ -194,9 +207,9 @@ export class ProductsService {
       currency: this.config.store.currency,
     };
     return this.cache.change(async () => {
-      const row = await this.insert(product, slug);
-      await replaceTranslations(this.db.tx, row.id, translations);
-      return this.describe(row);
+      const id = await this.insert(product, slug);
+      await replaceTranslations(this.db.tx, id, translations);
+      return { id };
     });
   }
 
@@ -207,15 +220,13 @@ export class ProductsService {
     worker: CurrentUser,
   ): Promise<Product> {
     const { translations, price, ...fields } = change;
-    // A seller would always put their own forward.
     if (change.featured !== undefined && !isStaff(worker.roles)) {
       throw new ProblemException(403, PROBLEM_CODES.forbidden);
     }
     return this.cache.change(async () => {
-      const row = await checkManaged(this.db.tx, id, worker);
+      const row = await findManaged(this.db.tx, { id, worker }, 'sourceLocale');
       if (!row) throw notFound();
-      // Checked together, also when only one of them changes: the original is never its own translation.
-      const texts = translations ?? (await selectTranslations(this.db.tx, id));
+      const texts = translations ?? (await selectTranslations(this.db.tx, id, 'locale'));
       this.requireTexts(fields.sourceLocale ?? row.sourceLocale, texts);
 
       const changed = await this.attempt(() =>
@@ -233,11 +244,11 @@ export class ProductsService {
   async act(id: string, action: ProductAction, worker: CurrentUser): Promise<Product> {
     if (action === 'publish') this.requireMaySell(worker);
     return this.cache.change(async () => {
-      const row = await checkManaged(this.db.tx, id, worker, { hold: true });
+      const row = await findManaged(this.db.tx, { id, worker, hold: true }, 'status');
       if (!row) throw notFound();
       const to = next(PRODUCT_TRANSITIONS, row.status, action);
       const moved = to && (await moveProduct(this.db.tx, id, row.status, to));
-      if (!moved) throw refused(CATALOG_PROBLEM_CODES.invalidTransition);
+      if (!moved) throw refused(PROBLEM_CODES.invalidTransition);
       return this.describe(moved);
     });
   }
@@ -250,25 +261,12 @@ export class ProductsService {
     return rows.map((row) => ({ ...toOffer(row), image: this.images.describe(row.picture) }));
   }
 
-  private async describe(row: ProductRow): Promise<Product> {
+  private async describe({ priceMinor, currency, ...row }: ProductRow): Promise<Product> {
     return {
-      id: row.id,
-      slug: row.slug,
-      status: row.status,
-      sellerId: row.sellerId,
-      categoryId: row.categoryId,
-      name: row.name,
-      description: row.description,
-      sourceLocale: row.sourceLocale,
-      translations: await selectTranslations(this.db.tx, row.id),
-      brand: row.brand,
-      price: { amount: row.priceMinor, currency: row.currency },
-      stock: row.stock,
-      featured: row.featured,
+      ...row,
+      price: { amount: priceMinor, currency },
+      translations: await selectTranslations(this.db.tx, row.id, 'locale', 'name', 'description'),
       images: await this.images.of(row.id),
-      version: row.version,
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
     };
   }
 
@@ -279,7 +277,7 @@ export class ProductsService {
 
   private async shopFor({ sellerId }: CreateProduct, worker: CurrentUser): Promise<string> {
     if (isStaff(worker.roles) && sellerId !== undefined) return sellerId;
-    const own = await findShopOf(this.db.tx, worker.id);
+    const own = await findSellerIdOf(this.db.tx, worker.id);
     if (own === undefined) throw refused(CATALOG_PROBLEM_CODES.noShop);
     if (sellerId !== undefined && sellerId !== own) {
       throw refused(CATALOG_PROBLEM_CODES.unknownSeller);
@@ -287,7 +285,7 @@ export class ProductsService {
     return own;
   }
 
-  private requireTexts(sourceLocale: string, translations: readonly ProductTranslation[]): void {
+  private requireTexts(sourceLocale: string, translations: readonly { locale: string }[]): void {
     requireLocales(this.config, 'translations', translations);
     const isKnown = this.config.store.locales.includes(sourceLocale);
     if (isKnown && translations.every(({ locale }) => locale !== sourceLocale)) return;
@@ -299,19 +297,18 @@ export class ProductsService {
   private async insert(
     product: Omit<Parameters<typeof insertProduct>[1], 'slug'>,
     slug: string | undefined,
-  ): Promise<ProductRow> {
+  ): Promise<string> {
     const candidates = slug === undefined ? slugsFor(product.name, 'product') : [slug];
     for (const candidate of candidates) {
       // eslint-disable-next-line no-await-in-loop -- the next one is only tried when this one is taken
-      const row = await this.attempt(() =>
+      const id = await this.attempt(() =>
         insertProduct(this.db.tx, { ...product, slug: candidate }),
       );
-      if (row) return row;
+      if (id !== undefined) return id;
     }
     throw refused(CATALOG_PROBLEM_CODES.slugTaken);
   }
 
-  /** The database decides what is taken and what exists, so that nothing can come in between. */
   private async attempt<Result>(work: () => Promise<Result>): Promise<Result> {
     try {
       return await work();
@@ -336,8 +333,7 @@ const toOffer = (row: Omit<SummaryRow, 'picture'>): Omit<ProductSummary, 'image'
   slug: row.slug,
   name: row.name,
   locale: row.locale,
-  brand: row.brand,
   price: { amount: row.priceMinor, currency: row.currency },
   inStock: row.stock > 0,
-  seller: row.seller,
+  seller: { name: row.seller.name },
 });

@@ -31,12 +31,11 @@ export interface PictureSource {
 })
 export class Picture {
   readonly source = input.required<PictureSource>();
-  /** Empty for a picture that only repeats what the text beside it says. */
   readonly alt = input.required<string>();
   readonly sizes = input.required<string>();
   readonly priority = input(false);
 
-  /** For a picture that waits until it is near, the browser knows its size by itself. */
+  /** `auto` works for lazy pictures only. */
   protected readonly room = computed(() => (this.priority() ? '' : 'auto, ') + this.sizes());
   protected readonly webp = computed(() =>
     this.source()

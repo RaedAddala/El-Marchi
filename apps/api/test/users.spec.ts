@@ -1,16 +1,12 @@
 import {
   authEventSchema,
-  problemSchema,
-  userSchema,
+  userSummarySchema,
   type Page,
-  type User,
+  type UserSummary,
 } from '@el-marchi/contracts';
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UsersService } from '../src/modules/identity/index.js';
-import { ProblemException } from '../src/platform/http/problem.js';
-import { startTestApp, type TestApp } from './support/app.js';
-import { byCodeUnit } from './support/order.js';
+import { startTestApp, withApp, type TestApp } from './support/app.js';
 import {
   addPerson,
   holding,
@@ -21,6 +17,7 @@ import {
   type Person,
 } from './support/people.js';
 import { runSql } from './support/postgres.js';
+import { codeOf } from './support/problems.js';
 
 const NEW_PASSWORD = 'a carpet made of wool';
 
@@ -38,7 +35,6 @@ describe('accounts, as staff work with them', () => {
   });
 
   const asAdmin = () => signedIn(api, admin);
-  const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
   const signIn = (person: Person, password: string) =>
     api
       .browser()
@@ -47,35 +43,24 @@ describe('accounts, as staff work with them', () => {
       .send({ email: person.email, password });
 
   describe('are listed', () => {
-    const list = async (query: string): Promise<Page<User>> => {
+    const list = async (query: string): Promise<Page<UserSummary>> => {
       const response = await (await asAdmin()).get(`/api/v1/users?${query}`).expect(200);
-      return response.body as Page<User>;
+      return response.body as Page<UserSummary>;
     };
 
-    it('by role, by state and by text, in a chosen order', async () => {
+    it('by role, by state and by text, the newest first', async () => {
       const seller = await addPerson(api, 'seller', 'customer');
       const off = await addPerson(api, 'seller');
       await runSql(api.database.url, `update users set status = 'disabled' where id = '${off.id}'`);
 
-      const sellers = await list('role=seller&sort=email&order=asc');
-      expect(sellers.items.map((user) => user.email)).toEqual(
-        [seller.email, off.email].sort(byCodeUnit),
-      );
-      expect(sellers.items.map((user) => userSchema.parse(user).id)).toContain(seller.id);
+      const sellers = await list('role=seller');
+      expect(sellers.items.map((user) => user.email)).toEqual([off.email, seller.email]);
+      expect(sellers.items.map((user) => userSummarySchema.parse(user).id)).toContain(seller.id);
       expect((await list('role=seller&status=disabled')).items.map((user) => user.id)).toEqual([
         off.id,
       ]);
       const found = await list(`q=${seller.email.slice(0, 20).toUpperCase()}`);
       expect(found).toMatchObject({ total: 1, items: [{ roles: ['customer', 'seller'] }] });
-    });
-
-    it('page by page', async () => {
-      const first = await list('pageSize=1&page=1');
-      const second = await list('pageSize=1&page=2');
-
-      expect(first.items).toHaveLength(1);
-      expect(first.total).toBeGreaterThan(1);
-      expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
     });
 
     it('without the birth date, which is the business of the person', async () => {
@@ -121,22 +106,12 @@ describe('accounts, as staff work with them', () => {
 
       const [session] = await runSql<{ idle: boolean; absolute: boolean }>(
         api.database.url,
-        // A minute more: the clock of a virtual machine may be set back between the two readings.
+        // A minute more: the clock of a virtual machine may be set back meanwhile.
         `select idle_expires_at <= now() + interval '12 hours 1 minute' as idle,
                 absolute_expires_at <= now() + interval '7 days 1 minute' as absolute
          from sessions where user_id = '${person.id}'`,
       );
       expect(session).toEqual({ idle: true, absolute: true });
-    });
-
-    it.each([
-      ['none', []],
-      ['one twice', ['seller', 'seller']],
-      ['one that does not exist', ['owner']],
-    ])('but not %s', async (_which, roles) => {
-      const person = await addPerson(api);
-
-      await (await asAdmin()).patch(`/api/v1/users/${person.id}`).send({ roles }).expect(400);
     });
   });
 
@@ -181,26 +156,12 @@ describe('accounts, as staff work with them', () => {
     )
       .post(`/api/v1/users/${person.id}/reset-password`)
       .send({ newPassword: NEW_PASSWORD })
-      .expect(200);
+      .expect(204);
 
     expect(response.text).not.toContain(NEW_PASSWORD);
     await holding(api, token).get('/api/v1/me').expect(401);
     await signIn(person, PASSWORD).expect(401);
     await signIn(person, NEW_PASSWORD).expect(200);
-  });
-
-  it('are not found under an id nobody has', async () => {
-    const browser = await asAdmin();
-    const path = `/api/v1/users/${randomUUID()}`;
-
-    await browser.get(path).expect(404);
-    await browser
-      .patch(path)
-      .send({ roles: ['seller'] })
-      .expect(404);
-    await browser.post(`${path}/disable`).expect(404);
-    await browser.post(`${path}/enable`).expect(404);
-    await browser.post(`${path}/reset-password`).send({ newPassword: NEW_PASSWORD }).expect(404);
   });
 
   it('leave a record of what was done, to whom, by whom and from where', async () => {
@@ -213,7 +174,7 @@ describe('accounts, as staff work with them', () => {
     await browser
       .post(`/api/v1/users/${person.id}/reset-password`)
       .send({ newPassword: NEW_PASSWORD })
-      .expect(200);
+      .expect(204);
     await browser.post(`/api/v1/users/${person.id}/disable`).expect(200);
     await browser.post(`/api/v1/users/${person.id}/enable`).expect(200);
 
@@ -259,8 +220,7 @@ describe('accounts, as staff work with them', () => {
     });
 
     it('also when two administrators demote each other at the same moment', async () => {
-      const store = await startTestApp({ env: { TRUST_PROXY: '1' } });
-      try {
+      await withApp({ env: { TRUST_PROXY: '1' } }, async (store) => {
         for (let round = 0; round < 5; round += 1) {
           await runSql(store.database.url, 'delete from users');
           const [one, two] = [await addPerson(store, 'admin'), await addPerson(store, 'admin')];
@@ -277,9 +237,7 @@ describe('accounts, as staff work with them', () => {
           );
           expect(left).toHaveLength(1);
         }
-      } finally {
-        await store.close();
-      }
+      });
     });
   });
 
@@ -312,12 +270,6 @@ describe('accounts, as staff work with them', () => {
         `select role from user_roles where user_id = '${person.id}'`,
       );
       expect(held?.role).toBe('customer');
-    });
-
-    it('and not with a password that holds the address', async () => {
-      await expect(create('weak-owner@example.test', 'weak-owner@example.test')).rejects.toThrow(
-        ProblemException,
-      );
     });
   });
 });

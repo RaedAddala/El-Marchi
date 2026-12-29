@@ -1,40 +1,26 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import type { Created } from '@el-marchi/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import * as z from 'zod';
 import { Db } from '../db/db.js';
 import { describeError } from '../http/problem.js';
-import { defineJob } from '../jobs/job.js';
 import { Jobs } from '../jobs/jobs.service.js';
 import { prepareImage, toAvif } from './images.js';
 import { media } from './media.schema.js';
 import { StorageService } from './storage.service.js';
 
 export interface Media {
-  readonly id: string;
-  readonly width: number;
-  readonly height: number;
-  readonly variants: { width: number; height: number; url: string; avifUrl: string | null }[];
+  readonly variants: { width: number; url: string; avifUrl: string | null }[];
 }
 
 type MediaRow = typeof media.$inferSelect;
 
-const KEY_RANDOM_BYTES = 8;
-const KEY_CHECKSUM_LENGTH = 32;
-
-/** Nine milliseconds for the largest upload allowed (measured), so it is not worth a thread. */
-function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
-
-/**
- * The random part gives each upload files of its own. Never the row's id: it says when the row
- * was made.
- */
-function newKey(checksum: string): string {
-  const random = randomBytes(KEY_RANDOM_BYTES).toString('hex');
-  return `${checksum.slice(0, 2)}/${checksum.slice(0, KEY_CHECKSUM_LENGTH)}-${random}`;
+/** Not the id of the row, which tells when it was made. */
+function newKey(): string {
+  const random = randomBytes(24).toString('hex');
+  return `${random.slice(0, 2)}/${random}`;
 }
 
 const FORMATS = ['webp', 'avif'] as const;
@@ -42,15 +28,14 @@ const FORMATS = ['webp', 'avif'] as const;
 const fileKey = (key: string, width: number, format: (typeof FORMATS)[number] = 'webp'): string =>
   `${key}-${width}.${format}`;
 
-/** Whatever else lies in the storage is none of ours. */
-const OUR_FILE = /^(?<key>[\da-f]{2}\/[\da-f]{32}-[\da-f]{16})-\d+\.(?:webp|avif)$/;
+const OUR_FILE = /^(?<key>[\da-f]{2}\/[\da-f]{48})-\d+\.(?:webp|avif)$/;
 
 /** By then an upload under way has its row, or never gets one. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const REMOVE_FILES = defineJob('remove_files', z.object({ keys: z.array(z.string()) }));
-const MAKE_AVIF = defineJob('make_avif', z.object({ id: z.uuid() }));
-const SWEEP = defineJob('media_sweep', z.object({}));
+const REMOVE_FILES = { name: 'remove_files', schema: z.object({ keys: z.array(z.string()) }) };
+const MAKE_AVIF = { name: 'make_avif', schema: z.object({ id: z.uuid() }) };
+const SWEEP = { name: 'media_sweep', schema: z.object({}) };
 
 @Injectable()
 export class MediaService implements OnModuleInit {
@@ -71,50 +56,28 @@ export class MediaService implements OnModuleInit {
     this.jobs.handle(SWEEP, () => this.sweep(), { cron: '17 4 * * 1' });
   }
 
-  /**
-   * The files are written before the row. When a transaction around it rolls back they stay
-   * behind, harmless.
-   */
-  async create(upload: { bytes: Uint8Array; ownerId: string | null }): Promise<Media> {
-    const image = await prepareImage(upload.bytes);
-    const checksum = sha256(upload.bytes);
-    const key = newKey(checksum);
-    const variants = image.variants.map(({ width, height, bytes }) => ({
-      width,
-      height,
-      size: bytes.byteLength,
-    }));
-    const keys = variants.map((variant) => fileKey(key, variant.width));
+  /** Files before the row: a rollback leaves only orphans, which the clean-up removes. */
+  async create(bytes: Uint8Array): Promise<Created> {
+    const files = await prepareImage(bytes);
+    const key = newKey();
+    const keys = files.map(({ width }) => fileKey(key, width));
 
     try {
-      // Every write has ended, well or not, before a failure is acted on: one
-      // still under way would put its file back after the clean-up below.
+      // Every write must have ended, or a late one would put its file back after the clean-up.
       const writes = await Promise.allSettled(
-        image.variants.map((variant) =>
-          this.storage.put(fileKey(key, variant.width), variant.bytes, 'image/webp'),
-        ),
+        files.map((file) => this.storage.put(fileKey(key, file.width), file.bytes, 'image/webp')),
       );
       const failed = writes.find((write) => write.status === 'rejected');
       if (failed) throw failed.reason;
-      const row = await this.db.transaction(async () => {
+      return await this.db.transaction(async () => {
         const [added] = await this.db.tx
           .insert(media)
-          .values({
-            key,
-            mime: 'image/webp',
-            size: variants.reduce((total, variant) => total + variant.size, 0),
-            width: image.width,
-            height: image.height,
-            checksum,
-            variants,
-            ownerId: upload.ownerId,
-          })
-          .returning();
+          .values({ key, widths: files.map(({ width }) => width) })
+          .returning({ id: media.id });
         if (!added) throw new Error('The media row was not returned');
         await this.jobs.send(MAKE_AVIF, { id: added.id });
         return added;
       });
-      return { id: row.id, ...this.describe(row) };
     } catch (error) {
       await this.removeFiles(keys);
       throw error;
@@ -122,19 +85,25 @@ export class MediaService implements OnModuleInit {
   }
 
   async delete(id: string): Promise<void> {
-    const [row] = await this.db.tx.delete(media).where(eq(media.id, id)).returning();
+    const [row] = await this.db.tx
+      .delete(media)
+      .where(eq(media.id, id))
+      .returning({ key: media.key, widths: media.widths });
     if (!row) return;
-    const keys = row.variants.flatMap(({ width }) =>
+    const keys = row.widths.flatMap((width) =>
       FORMATS.map((format) => fileKey(row.key, width, format)),
     );
     await this.jobs.send(REMOVE_FILES, { keys });
   }
 
   private async addAvif(id: string): Promise<void> {
-    const [row] = await this.db.tx.select().from(media).where(eq(media.id, id));
+    const [row] = await this.db.tx
+      .select({ key: media.key, widths: media.widths, hasAvif: media.hasAvif })
+      .from(media)
+      .where(eq(media.id, id));
     if (!row || row.hasAvif) return;
     const keys: string[] = [];
-    for (const { width } of row.variants) {
+    for (const width of row.widths) {
       const key = fileKey(row.key, width, 'avif');
       /* eslint-disable no-await-in-loop -- one after the other leaves the processor to visitors */
       const avif = await toAvif(await this.storage.read(fileKey(row.key, width)));
@@ -147,11 +116,10 @@ export class MediaService implements OnModuleInit {
       .set({ hasAvif: true })
       .where(eq(media.id, id))
       .returning({ id: media.id });
-    // Deleted in the meantime, and its files perhaps before these were written.
+    // Deleted meanwhile, perhaps before these files were written.
     if (kept.length === 0) await this.removeFiles(keys);
   }
 
-  /** Removes files without a row, which a crash or a rollback leaves behind, and makes up for missing AVIF. */
   private async sweep(): Promise<void> {
     await this.storage.check();
     for await (const keys of this.storage.pages()) {
@@ -183,7 +151,6 @@ export class MediaService implements OnModuleInit {
     for (const { id } of without) await this.jobs.send(MAKE_AVIF, { id });
   }
 
-  /** A file that cannot be removed is left behind and logged; nothing refers to it any more. */
   private async removeFiles(keys: readonly string[]): Promise<void> {
     const outcomes = await Promise.allSettled(keys.map((key) => this.storage.delete(key)));
     for (const [index, outcome] of outcomes.entries()) {
@@ -195,15 +162,10 @@ export class MediaService implements OnModuleInit {
     }
   }
 
-  describe(
-    row: Pick<MediaRow, 'key' | 'width' | 'height' | 'variants' | 'hasAvif'>,
-  ): Omit<Media, 'id'> {
+  describe(row: Pick<MediaRow, 'key' | 'widths' | 'hasAvif'>): Media {
     return {
-      width: row.width,
-      height: row.height,
-      variants: row.variants.map(({ width, height }) => ({
+      variants: row.widths.map((width) => ({
         width,
-        height,
         url: this.storage.publicUrl(fileKey(row.key, width)),
         avifUrl: row.hasAvif ? this.storage.publicUrl(fileKey(row.key, width, 'avif')) : null,
       })),

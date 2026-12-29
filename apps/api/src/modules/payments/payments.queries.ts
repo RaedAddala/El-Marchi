@@ -1,14 +1,26 @@
-import type { ListRefundsQuery, RefundStatus } from '@el-marchi/contracts';
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
-import type { Database } from '../../platform/db/database.js';
-import { pageWindow, sortOrder } from '../../platform/db/listing.js';
+import type { Created, ListRefundsQuery, RefundStatus } from '@el-marchi/contracts';
+import { and, asc, desc, eq, getColumns, gt, isNull, sql } from 'drizzle-orm';
+import { only, type Fields } from '../../platform/db/columns.js';
+import { stored, type Database } from '../../platform/db/database.js';
+import { pageOf } from '../../platform/db/listing.js';
 import { payments, refunds } from './payments.schema.js';
 
-export type PaymentRow = typeof payments.$inferSelect;
-export type RefundRow = typeof refunds.$inferSelect;
+const columns = getColumns(payments);
+const refundColumns = getColumns(refunds);
 
-export async function findPayment(tx: Database, orderId: string): Promise<PaymentRow | undefined> {
-  const [row] = await tx.select().from(payments).where(eq(payments.orderId, orderId));
+const asked = only(columns, ['orderId', 'provider', 'ref', 'amountMinor', 'currency', 'paidAt']);
+
+export type PaymentRow = Pick<typeof payments.$inferSelect, keyof typeof asked>;
+
+export async function findPayment<Named extends Fields<typeof columns>>(
+  tx: Database,
+  orderId: string,
+  ...names: Named
+) {
+  const [row] = await tx
+    .select(only(columns, names))
+    .from(payments)
+    .where(eq(payments.orderId, orderId));
   return row;
 }
 
@@ -18,13 +30,12 @@ export async function findPaymentByRef(
   ref: string,
 ): Promise<PaymentRow | undefined> {
   const [row] = await tx
-    .select()
+    .select(asked)
     .from(payments)
     .where(and(eq(payments.provider, provider), eq(payments.ref, ref)));
   return row;
 }
 
-/** False when there was one already. */
 export async function insertPayment(
   tx: Database,
   payment: typeof payments.$inferInsert,
@@ -46,7 +57,7 @@ export async function markPaid(tx: Database, orderId: string): Promise<boolean> 
 
 export async function selectOpenPayments(tx: Database, endedAfter: Date): Promise<PaymentRow[]> {
   return tx
-    .select()
+    .select(asked)
     .from(payments)
     .where(and(isNull(payments.paidAt), gt(payments.expiresAt, endedAfter)))
     .orderBy(asc(payments.expiresAt));
@@ -55,24 +66,22 @@ export async function selectOpenPayments(tx: Database, endedAfter: Date): Promis
 export async function insertRefund(
   tx: Database,
   refund: typeof refunds.$inferInsert,
-): Promise<RefundRow> {
-  const [row] = await tx.insert(refunds).values(refund).returning();
-  if (!row) throw new Error('The refund was not stored');
-  return row;
+): Promise<Created> {
+  return stored(await tx.insert(refunds).values(refund).returning({ id: refunds.id }));
 }
 
-export async function findRefund(
+export async function findRefund<Named extends Fields<typeof refundColumns>>(
   tx: Database,
   by: { readonly id: string } | { readonly key: string },
-): Promise<RefundRow | undefined> {
+  ...names: Named
+) {
   const [row] = await tx
-    .select()
+    .select(only(refundColumns, names))
     .from(refunds)
     .where('id' in by ? eq(refunds.id, by.id) : eq(refunds.key, by.key));
   return row;
 }
 
-/** Also what is still on its way. */
 export async function sumRefunds(tx: Database, orderId: string): Promise<number> {
   const [row] = await tx
     .select({ sum: sql<number>`coalesce(sum(${refunds.amountMinor}), 0)::integer` })
@@ -81,16 +90,12 @@ export async function sumRefunds(tx: Database, orderId: string): Promise<number>
   return row?.sum ?? 0;
 }
 
-export async function finishRefund(
-  tx: Database,
-  id: string,
-  from: RefundStatus,
-): Promise<RefundRow | undefined> {
+export async function finishRefund(tx: Database, id: string, from: RefundStatus) {
   const [row] = await tx
     .update(refunds)
     .set({ status: 'done', updatedAt: new Date() })
     .where(and(eq(refunds.id, id), eq(refunds.status, from)))
-    .returning();
+    .returning(only(refundColumns, ['orderId', 'amountMinor']));
   return row;
 }
 
@@ -99,17 +104,10 @@ export async function selectRefunds(tx: Database, query: ListRefundsQuery) {
     query.status === undefined ? undefined : eq(refunds.status, query.status),
     query.orderId === undefined ? undefined : eq(refunds.orderId, query.orderId),
   );
-  const { limit, offset } = pageWindow(query);
-  const columns = { created_at: refunds.createdAt };
-  const [rows, total] = await Promise.all([
-    tx
-      .select()
-      .from(refunds)
-      .where(wanted)
-      .orderBy(...sortOrder(query, columns, refunds.id))
-      .limit(limit)
-      .offset(offset),
-    tx.$count(refunds, wanted),
-  ]);
-  return { rows, total };
+  const newest = tx
+    .select(only(refundColumns, ['id', 'orderId', 'amountMinor', 'reason', 'status', 'createdAt']))
+    .from(refunds)
+    .where(wanted)
+    .orderBy(desc(refunds.createdAt), desc(refunds.id));
+  return pageOf(query, newest, tx.$count(refunds, wanted));
 }

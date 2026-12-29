@@ -1,13 +1,4 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import {
   applyEach,
   form,
@@ -22,22 +13,17 @@ import {
   PROBLEM_CODES,
   slugSchema,
 } from '@el-marchi/contracts';
-import { findLocale } from '@el-marchi/i18n';
 import { TranslocoPipe } from '@jsverse/transloco';
 import * as z from 'zod/mini';
 import { Api, apiResource, ifStill } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
-import { sendForm } from '../../core/forms';
-import { ProblemTexts } from '../../core/i18n/problem-texts';
+import { injectSending } from '../../core/forms';
 import { StoreConfigStore } from '../../core/store-config';
 import { Button } from '../../ui/button';
 import { Control, Field } from '../../ui/field';
-import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
-import { injectActing } from './act';
-import { rebase } from './rebase';
-
-const LAST = 10_000;
+import { injectActing } from '../../core/act';
+import { draftOn } from './rebase';
+import { languageName } from '../../core/i18n/language';
+import { FormProblem } from '../../ui/form-problem';
 
 const typedSchema = z.object({
   names: z.array(z.object({ locale: z.string(), name: z.string().check(z.maxLength(80)) })),
@@ -47,15 +33,13 @@ const typedSchema = z.object({
 
 @Component({
   selector: 'app-category-form',
-  imports: [Button, Control, Field, FormField, Notice, Skeleton, TranslocoPipe],
+  imports: [Button, Control, Field, FormField, FormProblem, TranslocoPipe],
   template: `
     @if (id() !== 'new' && !category()) {
-      <app-skeleton class="h-72" />
+      <div class="skeleton h-72"></div>
     } @else {
       <form method="post" novalidate (submit)="save($event)" class="flex flex-col gap-4">
-        @if (problem(); as text) {
-          <app-notice kind="danger">{{ text }}</app-notice>
-        }
+        <app-form-problem [text]="sending.problem()" />
         @for (one of form.names; track $index) {
           <app-field [label]="nameOf(one().value().locale)">
             <input
@@ -66,7 +50,10 @@ const typedSchema = z.object({
             />
           </app-field>
         }
-        <app-field [label]="'manage.slug' | transloco" [hint]="'manage.slugHint' | transloco">
+        <app-field
+          [label]="'manage.products.slug' | transloco"
+          [hint]="'manage.slugHint' | transloco"
+        >
           <input dir="ltr" autocomplete="off" [formField]="form.slug" />
         </app-field>
         <app-field [label]="'manage.categories.parent' | transloco">
@@ -88,7 +75,7 @@ const typedSchema = z.object({
               [busy]="acting.isBusy()"
               (click)="remove(known)"
             >
-              {{ 'manage.categories.delete' | transloco }}
+              {{ 'address.delete' | transloco }}
             </button>
           }
         </div>
@@ -97,24 +84,22 @@ const typedSchema = z.object({
   `,
 })
 export class CategoryForm {
-  /** `new` for one that is not there yet. */
   readonly id = input.required<string>();
   readonly departments = input.required<readonly CategoryNode[]>();
   readonly done = output();
   private readonly api = inject(Api);
   private readonly config = inject(StoreConfigStore);
-  private readonly problems = inject(ProblemTexts);
   protected readonly acting = injectActing();
 
   private readonly answer = apiResource(categorySchema, () =>
     this.id() && this.id() !== 'new' ? { path: `/categories/${this.id()}` } : undefined,
   );
-  protected readonly category = signal<Category | undefined>(undefined);
+  protected readonly category = linkedSignal(() => this.answer.value());
   protected readonly parents = computed(() =>
     this.departments().filter(({ id }) => id !== this.id()),
   );
-  protected readonly problem = signal('');
-  private readonly draft = signal(this.draftOf(undefined));
+  protected readonly sending = injectSending();
+  private readonly draft = draftOn(this.category, (row) => this.draftOf(row));
   protected readonly form = form(
     this.draft,
     (path) => {
@@ -128,25 +113,10 @@ export class CategoryForm {
     { name: 'category' },
   );
 
-  constructor() {
-    effect(() => {
-      const category = this.answer.value();
-      if (category) {
-        untracked(() => {
-          this.receive(category);
-        });
-      }
-    });
-  }
-
-  protected nameOf(code: string): string {
-    return findLocale(code)?.name ?? code;
-  }
+  protected readonly nameOf = languageName;
 
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    this.problem.set('');
-    const problem = await sendForm(this.form, async (typed) => {
+    const problem = await this.sending.send(event, this.form, async (typed) => {
       const fields = {
         slug: typed.slug,
         parentId: typed.parentId || null,
@@ -155,36 +125,26 @@ export class CategoryForm {
       const known = this.category();
       if (known) {
         const path = `/categories/${known.id}` as const;
-        await this.api.send('PATCH', path, fields, categorySchema, ifStill(known.version));
+        await this.api.run('PATCH', path, fields, ifStill(known.version));
       } else {
-        const last = { ...fields, position: LAST };
-        await this.api.send('POST', '/categories', last, categorySchema);
+        await this.api.run('POST', '/categories', fields);
       }
       this.done.emit();
     });
-    if (!problem) return;
-    this.problem.set(this.problems.of(problem));
     const known = this.category();
-    if (known && problem.code === PROBLEM_CODES.preconditionFailed) {
-      this.receive(await this.api.get(`/categories/${known.id}`, categorySchema));
+    if (known && problem?.code === PROBLEM_CODES.preconditionFailed) {
+      await this.acting.run(async () => {
+        this.category.set(await this.api.get(`/categories/${known.id}`, categorySchema));
+      }, null);
     }
   }
 
   protected async remove({ id, version }: Category): Promise<void> {
-    this.problem.set('');
-    try {
-      await this.api.run('DELETE', `/categories/${id}`, null, ifStill(version));
-      this.done.emit();
-    } catch (error) {
-      this.problem.set(this.problems.of(problemOf(error)));
-    }
-  }
-
-  /** What was typed stays. */
-  private receive(category: Category): void {
-    const [known, next] = [this.category(), this.draftOf(category)];
-    this.category.set(category);
-    this.draft.set(known ? rebase(this.draftOf(known), this.draft(), next).draft : next);
+    const isDone = await this.acting.run(
+      () => this.api.run('DELETE', `/categories/${id}`, null, ifStill(version)),
+      null,
+    );
+    if (isDone) this.done.emit();
   }
 
   private draftOf(category: Category | undefined) {

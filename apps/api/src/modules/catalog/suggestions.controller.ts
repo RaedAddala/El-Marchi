@@ -13,7 +13,6 @@ import { ValidQuery } from '../../platform/http/validation.js';
 import { RequestLocale } from '../../platform/i18n/request-locale.js';
 import { ProductsService } from './products.service.js';
 
-/** Counted apart, so that typing does not use up what a visitor may ask for otherwise. */
 const WHILE_TYPING = { default: { limit: 120, ttl: 60_000 } };
 
 @Controller('search')

@@ -1,7 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { REDACTED } from '../src/platform/observability/logging.js';
 import { Public } from '../src/platform/auth/access.js';
 import { startTestApp, type TestApp } from './support/app.js';
 
@@ -68,7 +67,7 @@ describe('the log', () => {
 
     const entry = lines.find((line) => line.includes('Too much')) ?? '{}';
     expect(JSON.parse(entry)).toMatchObject({
-      user: { id: 'u-1', email: REDACTED },
+      user: { id: 'u-1', email: '[redacted]' },
       config: { storage: { bucket: 'shop' } },
     });
     expect(entry).not.toMatch(/hunter2|amal|216|internal|AKIAEXAMPLE/);

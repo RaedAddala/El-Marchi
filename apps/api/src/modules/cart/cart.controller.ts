@@ -17,7 +17,6 @@ import { CartService } from './cart.service.js';
 
 const FOR_GUESTS_TOO = { knowsUser: true };
 
-/** Each route answers with the whole cart: a change of one line changes the sums. */
 @Controller('cart')
 export class CartController {
   constructor(private readonly cart: CartService) {}
@@ -68,17 +67,6 @@ export class CartController {
     @RequestLocale() locale: string,
   ): Promise<Cart> {
     return this.cart.remove({ user, cookie, locale }, productId);
-  }
-
-  @Delete()
-  @Public(FOR_GUESTS_TOO)
-  @Returns(cartSchema)
-  empty(
-    @MaybeUser() user: CurrentUser | undefined,
-    @CartCookie() cookie: SessionCookie,
-    @RequestLocale() locale: string,
-  ): Promise<Cart> {
-    return this.cart.remove({ user, cookie, locale });
   }
 
   @Post('merge')

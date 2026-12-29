@@ -38,22 +38,21 @@
   </div>
 </section>
 
-@if (!newest.error()) {
+@if (!newest.problem()) {
   <section class="page pt-18">
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pb-7">
       <h2 class="text-section">{{ 'home.newest' | transloco }}</h2>
       <a
-        appLink
         [routerLink]="language.home().concat('products')"
         [queryParams]="{ sort: 'newest' }"
-        class="py-2.5"
+        class="link py-2.5"
         >{{ 'home.seeNewest' | transloco }}</a
       >
     </div>
     <app-product-grid [products]="newest.value()?.items" />
   </section>
 }
-@if (featured.value()?.total !== 0 && !featured.error()) {
+@if (featured.value()?.total !== 0 && !featured.problem()) {
   <section class="page pt-18">
     <h2 class="pb-7 text-section">{{ 'home.featured' | transloco }}</h2>
     <app-product-grid [products]="featured.value()?.items" />

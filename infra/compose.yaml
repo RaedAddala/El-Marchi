@@ -7,16 +7,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      # Alpine would otherwise sort text by byte value: capitals first, "é" after "z".
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=und
-    # Logs what takes longer than half a second, without the values in it.
     command: postgres -c shared_preload_libraries=pg_stat_statements -c log_min_duration_statement=500 -c log_parameter_max_length=0
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      # With a host: while the volume is prepared, the server answers on its socket only.
       test: pg_isready -h localhost -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
       interval: 10s
       timeout: 5s
@@ -24,7 +21,6 @@ services:
       start_period: 30s
       start_interval: 1s
 
-  # Catches the mail the API sends: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.35.1
     environment:

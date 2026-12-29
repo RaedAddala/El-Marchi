@@ -6,9 +6,7 @@ export interface Locale {
   readonly dir: Direction;
 }
 
-/**
- * To add one, add an entry here and a `<code>.json` file in each folder of `messages`.
- */
+/** Each needs a `<code>.json` in `messages/web`, `messages/manage` and `messages/mail`. */
 export const LOCALES = [
   { code: 'ar', name: 'العربية', dir: 'rtl' },
   { code: 'fr', name: 'Français', dir: 'ltr' },

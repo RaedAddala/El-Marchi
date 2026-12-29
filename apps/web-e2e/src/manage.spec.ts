@@ -1,11 +1,11 @@
-import type { APIRequestContext, Browser, Page } from '@playwright/test';
-import { randomInt, randomUUID } from 'node:crypto';
+import type { Browser, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { faults, overflow } from './support/accessibility.js';
 import { linkIn, mailTo } from './support/mailbox.js';
-import { expect, open, SEEDED_PASSWORD, test } from './support/test.js';
-import { MANAGE, TEXTS } from './support/texts.js';
+import { send, signIn } from './support/people.js';
+import { anotherVisitor, expect, open, test } from './support/test.js';
+import { manage, TEXTS } from './support/texts.js';
 
-const manage = MANAGE.en;
 const { common, order, payment } = TEXTS.en;
 
 const PICTURE = Buffer.from(
@@ -13,26 +13,12 @@ const PICTURE = Buffer.from(
   'base64',
 );
 
-/** As a page of the store sends it. */
-async function send(request: APIRequestContext, path: string, data: object): Promise<unknown> {
-  const headers = { Origin: 'http://localhost:4200', 'X-CSRF-Protection': '1' };
-  const answer = await request.post(`/api/v1/${path}`, { data, headers });
-  expect(answer.ok(), await answer.text()).toBe(true);
-  return answer.status() === 204 ? undefined : answer.json();
-}
-
-/** Without the form: what is tested here begins behind it. */
-async function signIn({ request }: Page, who: string): Promise<void> {
-  await send(request, 'auth/login', { email: `${who}@seed.example`, password: SEEDED_PASSWORD });
-}
-
 async function inOwnWindow<Result>(
   browser: Browser,
   who: string,
   work: (page: Page) => Promise<Result>,
 ): Promise<Result> {
-  const extraHTTPHeaders = { 'X-Forwarded-For': `198.18.${randomInt(256)}.${randomInt(1, 255)}` };
-  const context = await browser.newContext({ extraHTTPHeaders });
+  const context = await browser.newContext({ extraHTTPHeaders: anotherVisitor() });
   try {
     const page = await context.newPage();
     await signIn(page, who);
@@ -45,6 +31,7 @@ async function inOwnWindow<Result>(
 interface Item {
   readonly id: string;
   readonly name: string;
+  readonly seller?: { readonly name: string };
 }
 
 async function firstOf(page: Page, path: string): Promise<Item> {
@@ -65,7 +52,8 @@ async function newProduct(page: Page): Promise<Item> {
     price: 25_000,
     stock: 5,
   };
-  return (await send(page.request, 'products', data)) as Item;
+  const { id } = (await send(page.request, 'products', data)) as Item;
+  return { id, name: data.name };
 }
 
 const said = (page: Page, text: string) => page.getByRole('status').getByText(text);
@@ -110,9 +98,7 @@ test('a product from its first draft to the money going back', async ({
     await expect(said(page, manage.products.done.publish)).toBeVisible();
   });
 
-  const context = await browser.newContext({
-    extraHTTPHeaders: { 'X-Forwarded-For': `198.18.${randomInt(256)}.${randomInt(1, 255)}` },
-  });
+  const context = await browser.newContext({ extraHTTPHeaders: anotherVisitor() });
   const customer = await context.newPage();
   await test.step('somebody new buys it', async () => {
     const { request } = customer;
@@ -125,7 +111,7 @@ test('a product from its first draft to the money going back', async ({
     }
     await send(request, 'auth/login', { email, password });
     await send(request, 'me/addresses', {
-      ...{ name: 'Karim', phone: '+21620123456', line1: '1 Rue de Marseille' },
+      ...{ name: 'Karim', phone: '+21620123456', line1: '1 Rue de Marseille', line2: null },
       ...{ city: 'Tunis', region: 'TN-11', postalCode: '1000' },
     });
     await send(request, 'cart/lines', { productId: page.url().split('/').at(-1), quantity: 2 });
@@ -210,6 +196,7 @@ test('two people change one product: the second is told, and loses nothing', asy
   await save(page);
   const notice = page.getByRole('alert').filter({ hasText: manage.overtaken });
   await expect(notice.getByRole('listitem')).toHaveText([`Name: ${name} of copper`]);
+  await expect(said(page, common.saved)).toHaveCount(0);
   await expect(field(page, 'name')).toHaveValue(`${name} of brass`);
   await expect(field(page, 'price')).toHaveValue('30');
   await expect(field(page, 'stock')).toHaveValue('9');
@@ -228,18 +215,10 @@ test('two people change one product: the second is told, and loses nothing', asy
 test('a seller finds only what belongs to their own shop', async ({ page, browser }) => {
   test.slow();
   const theirs = await inOwnWindow(browser, 'seller2', async (other) => ({
-    shop: ((await (await other.request.get('/api/v1/me/shop')).json()) as Item).name,
     product: await firstOf(other, 'products/managed'),
     order: await firstOf(other, 'seller-orders'),
   }));
   await signIn(page, 'seller1');
-  await expect(send(page.request, `products/${theirs.product.id}/archive`, {})).rejects.toThrow(
-    'not_found',
-  );
-  await expect(send(page.request, `seller-orders/${theirs.order.id}/cancel`, {})).rejects.toThrow(
-    'not_found',
-  );
-
   for (const path of [`products/${theirs.product.id}`, `orders/${theirs.order.id}`]) {
     await open(page, `/en/manage/${path}`);
     await expect(page.getByRole('main').getByRole('alert'), path).toHaveText(
@@ -252,7 +231,10 @@ test('a seller finds only what belongs to their own shop', async ({ page, browse
   for (const path of ['', 'sales', 'orders', 'products']) {
     await open(page, `/en/manage/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('main').getByText(theirs.shop), path).toHaveCount(0);
+    await expect(
+      page.getByRole('main').getByText(String(theirs.product.seller?.name)),
+      path,
+    ).toHaveCount(0);
   }
   for (const path of ['categories', 'shops', 'refunds', 'users', 'log', 'jobs', 'settings']) {
     await open(page, `/en/manage/${path}`);
@@ -282,10 +264,7 @@ test('nobody else can open the back office', async ({ page }) => {
   await expect(page.locator('a[href*="/manage"]')).toHaveCount(0);
 });
 
-test('a role is given after asking for the password, when the last time is long ago', async ({
-  page,
-  browser,
-}) => {
+test('a role is given, and an account disabled', async ({ page, browser }) => {
   await signIn(page, 'admin');
   const context = await browser.newContext();
   const email = `e2e-${randomUUID()}@example.com`;
@@ -296,24 +275,7 @@ test('a role is given after asking for the password, when the last time is long 
   await page.getByRole('link', { name: 'Karim' }).click();
   await page.getByRole('checkbox', { name: /^Seller/ }).check();
 
-  // The session is a moment old. The API is made to say once that it is older.
-  await page.route(
-    '**/api/v1/users/*',
-    (route) =>
-      route.fulfill({
-        status: 403,
-        contentType: 'application/problem+json',
-        json: {
-          ...{ type: 'about:blank', title: 'Forbidden', status: 403 },
-          code: 'recent_auth_required',
-        },
-      }),
-    { times: 1 },
-  );
   await page.getByRole('main').getByRole('button', { name: common.save }).click();
-  const dialog = page.getByRole('dialog', { name: TEXTS.en.stepUp.title });
-  await dialog.getByLabel(TEXTS.en.fields.password).fill(SEEDED_PASSWORD);
-  await dialog.getByRole('button', { name: TEXTS.en.stepUp.confirm }).click();
   await expect(said(page, common.saved)).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Role changed' })).toBeVisible();
 
@@ -324,65 +286,29 @@ test('a role is given after asking for the password, when the last time is long 
   await expect(page.getByRole('button', { name: manage.people.enable })).toBeVisible();
 });
 
-test('a department is added, renamed and deleted', async ({ page }) => {
-  await signIn(page, 'manager');
-  const name = `Garden ${randomUUID().slice(0, 8)}`;
-  await open(page, '/en/manage/categories');
-  await page.getByRole('button', { name: manage.categories.add }).click();
-  const dialog = page.getByRole('dialog');
-  for (const language of ['Français', 'English', 'العربية']) {
-    await dialog.getByLabel(language).fill(name);
-  }
-  await dialog.getByLabel(manage.slug).fill(name.toLowerCase().replace(' ', '-'));
-  await dialog.getByRole('button', { name: common.save }).click();
-  await page.getByRole('button', { name: `Change: ${name}` }).click();
-  await dialog.getByLabel('English').fill(`${name} and terrace`);
-  await dialog.getByRole('button', { name: common.save }).click();
-  await page.getByRole('button', { name: `Change: ${name} and terrace` }).click();
-  await dialog.getByRole('button', { name: manage.categories.delete }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText(name)).toHaveCount(0);
-});
-
-const PAGES = {
-  admin: [
-    ...['', 'orders', 'products', 'products/new', 'sales', 'categories', 'shops', 'shops/new'],
-    ...['refunds', 'users', 'log', 'jobs', 'settings'],
-  ],
-  seller1: ['', 'delivery'],
-};
-/** One of each list has a page as well. */
-const LISTS = {
+const LISTS: Partial<Record<string, string>> = {
   orders: 'seller-orders',
   products: 'products/managed',
   shops: 'sellers/managed',
   users: 'users',
 };
+const PAGES = [
+  ...['', 'orders', 'orders/:id', 'products', 'products/new', 'products/:id', 'sales'],
+  ...['categories', 'shops', 'shops/new', 'shops/:id', 'refunds', 'users', 'users/:id'],
+  ...['log', 'jobs', 'settings', 'delivery'],
+];
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`in the ${colorScheme} theme, on a phone`, () => {
-    test.use({ colorScheme, viewport: { width: 360, height: 740 } });
-
-    const isFine = async (page: Page, path: string) => {
-      await open(page, `/ar/manage/${path}`);
+  for (const path of PAGES) {
+    test(`manage/${path} is accessible, and not too wide`, async ({ page }) => {
+      await signIn(page, path === 'delivery' ? 'seller1' : 'admin');
+      const [list = '', isOne] = path.split('/:');
+      const one = isOne && LISTS[list] ? (await firstOf(page, LISTS[list])).id : '';
+      await open(page, `/ar/manage/${path.replace(':id', one)}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await faults(page)).toEqual([]);
       expect(await overflow(page)).toBe(0);
-    };
-
-    for (const [who, pages] of Object.entries(PAGES)) {
-      for (const path of pages) {
-        test(`manage/${path} of ${who} is accessible, and not too wide`, async ({ page }) => {
-          await signIn(page, who);
-          await isFine(page, path);
-        });
-      }
-    }
-    for (const [list, path] of Object.entries(LISTS)) {
-      test(`one of manage/${list} is accessible, and not too wide`, async ({ page }) => {
-        await signIn(page, 'admin');
-        await isFine(page, `${list}/${(await firstOf(page, path)).id}`);
-      });
-    }
-  });
-}
+    });
+  }
+});

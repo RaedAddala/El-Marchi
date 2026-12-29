@@ -287,27 +287,12 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1197.0
         version: 3.1197.0
-      '@cacheable/memory':
-        specifier: ^2.2.2
-        version: 2.2.2
-      '@casl/ability':
-        specifier: ^7.1.4
-        version: 7.1.4
       '@el-marchi/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts
       '@el-marchi/i18n':
         specifier: workspace:*
         version: link:../../libs/i18n
-      '@nestjs-cls/transactional':
-        specifier: ^4.0.4
-        version: 4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs-cls/transactional-adapter-drizzle-orm':
-        specifier: ^2.0.4
-        version: 2.0.4(@nestjs-cls/transactional@4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))
-      '@nestjs/cache-manager':
-        specifier: ^12.0.6
-        version: 12.0.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(cache-manager@7.2.12)(keyv@5.6.0)(rxjs@7.8.2)
       '@nestjs/common':
         specifier: ^12.7.6
         version: 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -320,9 +305,6 @@ importers:
       '@nestjs/throttler':
         specifier: ^6.8.0
         version: 6.8.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)
-      cache-manager:
-        specifier: ^7.2.12
-        version: 7.2.12
       cldr-core:
         specifier: ^49.1.0
         version: 49.1.0
@@ -350,12 +332,6 @@ importers:
       intl-messageformat:
         specifier: ^13.0.0
         version: 13.0.0
-      keyv:
-        specifier: ^5.6.0
-        version: 5.6.0
-      nestjs-cls:
-        specifier: ^7.1.0
-        version: 7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       nestjs-pino:
         specifier: ^5.3.2
         version: 5.3.2(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2)
@@ -380,9 +356,6 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
-      send:
-        specifier: ^1.2.1
-        version: 1.2.1(supports-color@7.2.0)
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -411,9 +384,6 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      '@types/send':
-        specifier: ^1.2.1
-        version: 1.2.1
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
@@ -1448,9 +1418,6 @@ packages:
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
 
-  '@casl/ability@7.1.4':
-    resolution: {integrity: sha512-dvhWAqYkwsFoTS9bvIUvuDGi6DymI6Q40c48POXHP+PELGY6YM7zcHn+iG5jxLb3Cp5DJRTneqC168PZkOIr/Q==}
-
   '@clack/core@1.4.3':
     resolution: {integrity: sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ==}
     engines: {node: '>= 20.12.0'}
@@ -2324,34 +2291,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-
-  '@nestjs-cls/transactional-adapter-drizzle-orm@2.0.4':
-    resolution: {integrity: sha512-VaEaTsxak99voK1qalspTUfdBuIrggmP04neu+dblq9EKPYdcilccoMnUTDXYvNM3GsK3BxHPpR1M1GjhY5XVQ==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@nestjs-cls/transactional': ^4.0.0
-      drizzle-orm: ^0 || >=1.0.0-rc.1 <2.0.0
-      nestjs-cls: ^7.1.0
-
-  '@nestjs-cls/transactional@4.0.4':
-    resolution: {integrity: sha512-CPKjqVzkMm9gptYr/tAlAoLR873ySFIyONObg+Yu6JqkBQmc5C2feryOEkzFQ7Jm9DN1ImJSlfnupYwvEPa+8Q==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@nestjs/common': '>= 10 < 13'
-      '@nestjs/core': '>= 10 < 13'
-      nestjs-cls: ^7.1.0
-      reflect-metadata: '*'
-      rxjs: '>= 7'
-
-  '@nestjs/cache-manager@12.0.6':
-    resolution: {integrity: sha512-RyAyWHEBqmddIPN730FZmJFoIZ3CZD3iYo0jG1ghlhQttgIPiJYhDrUW2fryu/roafKqlG3VwTTzdzew312l4g==}
-    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
-    peerDependencies:
-      '@nestjs/common': ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
-      '@nestjs/core': ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
-      cache-manager: '>=6'
-      keyv: '>=5'
-      rxjs: ^7.8.1
 
   '@nestjs/common@12.7.6':
     resolution: {integrity: sha512-axI2hJGeunoKLQl4NA2edD95sVsWueJF24IrWbXSzJ0qT96sAW/x3qutxds6DXDiQad/AKdRUg+QM+QAmgqIVw==}
@@ -3609,18 +3548,6 @@ packages:
     resolution: {integrity: sha512-e9PamQeZQ8a69fJwJ4jX18GIGFUgnax2uKBVWJlXznN7wJI8crevWDo3hKIDE5Yw9MAwlb7ICG/uV3DAq4EfsQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@ucast/core@2.0.0':
-    resolution: {integrity: sha512-4XVx6LzPXZGvnZO5jp39cm/G4UvuwvEdtmg+9+4+zl6uFkCcB7UJacvtMYeBE56GJVT99Zqy6Pii7dGJq3Kz9Q==}
-
-  '@ucast/js@4.0.1':
-    resolution: {integrity: sha512-9O5xPBvwEWQk2WvO69Eh2WJB8QljVZ2vRVdFvfnKjlZwWXcYxp1lqLBhwXBU1AtuSgCvKhJPkXdjKJggUmAmQQ==}
-
-  '@ucast/mongo2js@2.0.0':
-    resolution: {integrity: sha512-vNBZzRnsfLr/TSxEoxz6W6hHQ5tmWsfEeC0nCq5z8RezC1AqIRy3cfHm8AGvlGtcn+cTSFQcZremfqnz6wm+nQ==}
-
-  '@ucast/mongo@3.0.0':
-    resolution: {integrity: sha512-kwuSH+kdB4GCR0LGhy/PEDm4PCflur89AlK82kNiYD0FvsA8A/p+0sx7m+/R8mMFAlmlkAd3VXp7sM/cLLYWYg==}
-
   '@vitejs/plugin-basic-ssl@2.3.0':
     resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
@@ -3958,9 +3885,6 @@ packages:
   bytes@3.1.2:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
     engines: {node: '>= 0.8'}
-
-  cache-manager@7.2.12:
-    resolution: {integrity: sha512-glz4pNLt93aUmwcxknVym30tFNYwje1uHr0C1dFvUKRzUxcBDQfBpQ0mn1M9ZWAWbPxNFp4cJr8kXIxomaubOw==}
 
   cacheable@2.6.0:
     resolution: {integrity: sha512-VluBvpFvZJHlgdtHed9KbiYojHJowXnGMeA2ynHZ5YtFHNx5upeqnwuw3U0C3IWRbjjolaRxC+l18zr96ei3KA==}
@@ -5276,15 +5200,6 @@ packages:
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
-
-  nestjs-cls@7.1.0:
-    resolution: {integrity: sha512-AyneQwyvxsnp4MBk2HdArvwmUJqYmvI5gBzC1W5uc+aYNF+9oqzagB+7slSxrhOWDabmE3UWmpdQ1PWiAT3dvg==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@nestjs/common': '>= 10 < 13'
-      '@nestjs/core': '>= 10 < 13'
-      reflect-metadata: '*'
-      rxjs: '>= 7'
 
   nestjs-pino@5.3.2:
     resolution: {integrity: sha512-Exc8ZVbubM+OVRJJRvXfxhLY4KCxrjLk/7tARYm/9uvpoes4tWWMjUMd1ayD/ZwxZWpYyZmUkxJJ4YSLOqpqMg==}
@@ -7841,10 +7756,6 @@ snapshots:
       hashery: 3.0.6
       keyv: 5.6.0
 
-  '@casl/ability@7.1.4':
-    dependencies:
-      '@ucast/mongo2js': 2.0.0
-
   '@clack/core@1.4.3':
     dependencies:
       fast-wrap-ansi: 0.2.0
@@ -8517,28 +8428,6 @@ snapshots:
       '@emnapi/runtime': 2.0.0-alpha.6
       '@tybys/wasm-util': 0.10.3
     optional: true
-
-  '@nestjs-cls/transactional-adapter-drizzle-orm@2.0.4(@nestjs-cls/transactional@4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))':
-    dependencies:
-      '@nestjs-cls/transactional': 4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      drizzle-orm: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
-      nestjs-cls: 7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-
-  '@nestjs-cls/transactional@4.0.4(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
-    dependencies:
-      '@nestjs/common': 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
-      '@nestjs/core': 12.7.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      nestjs-cls: 7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      reflect-metadata: 0.2.2
-      rxjs: 7.8.2
-
-  '@nestjs/cache-manager@12.0.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(cache-manager@7.2.12)(keyv@5.6.0)(rxjs@7.8.2)':
-    dependencies:
-      '@nestjs/common': 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
-      '@nestjs/core': 12.7.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      cache-manager: 7.2.12
-      keyv: 5.6.0
-      rxjs: 7.8.2
 
   '@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)':
     dependencies:
@@ -9574,22 +9463,6 @@ snapshots:
       '@typescript-eslint/types': 8.77.0
       eslint-visitor-keys: 5.0.1
 
-  '@ucast/core@2.0.0': {}
-
-  '@ucast/js@4.0.1':
-    dependencies:
-      '@ucast/core': 2.0.0
-
-  '@ucast/mongo2js@2.0.0':
-    dependencies:
-      '@ucast/core': 2.0.0
-      '@ucast/js': 4.0.1
-      '@ucast/mongo': 3.0.0
-
-  '@ucast/mongo@3.0.0':
-    dependencies:
-      '@ucast/core': 2.0.0
-
   '@vitejs/plugin-basic-ssl@2.3.0(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.0))':
     dependencies:
       vite: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.0)
@@ -9919,11 +9792,6 @@ snapshots:
   byline@5.0.0: {}
 
   bytes@3.1.2: {}
-
-  cache-manager@7.2.12:
-    dependencies:
-      '@cacheable/utils': 2.5.2
-      keyv: 5.6.0
 
   cacheable@2.6.0:
     dependencies:
@@ -11096,13 +10964,6 @@ snapshots:
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
-
-  nestjs-cls@7.1.0(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2):
-    dependencies:
-      '@nestjs/common': 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
-      '@nestjs/core': 12.7.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.7.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      reflect-metadata: 0.2.2
-      rxjs: 7.8.2
 
   nestjs-pino@5.3.2(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.6)(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2):
     dependencies:

@@ -3,7 +3,6 @@ import { Service } from '@angular/core';
 const MOST = 30;
 const A_MINUTE = 60_000;
 
-/** The last answers, in this page only. */
 @Service()
 export class Memory {
   private readonly answers = new Map<string, { readonly value: unknown; readonly until: number }>();

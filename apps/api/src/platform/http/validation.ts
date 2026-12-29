@@ -20,7 +20,7 @@ import { ProblemException } from './problem.js';
 
 type Source = FieldError['in'];
 
-/** What of a Zod issue is sent to the client. Never the value itself. */
+/** Never contains the value itself. */
 const ISSUE_PARAMS = ['minimum', 'maximum', 'expected', 'format', 'origin', 'divisor'] as const;
 
 function toFieldError(issue: z.core.$ZodIssue, source: Source): FieldError {
@@ -43,13 +43,17 @@ class ZodValidationPipe implements PipeTransform {
   constructor(
     private readonly schema: z.core.$ZodType,
     private readonly source: Source,
+    private readonly name?: string,
   ) {}
 
   transform(value: unknown): unknown {
     const result = z.safeParse(this.schema, value);
     if (result.success) return result.data;
     throw new ProblemException(400, PROBLEM_CODES.validationFailed, {
-      errors: result.error.issues.map((issue) => toFieldError(issue, this.source)),
+      errors: result.error.issues.map((issue) => ({
+        ...toFieldError(issue, this.source),
+        ...(this.name !== undefined && { path: this.name }),
+      })),
     });
   }
 }
@@ -70,27 +74,10 @@ class IdPipe implements PipeTransform {
   }
 }
 
-class SlugPipe implements PipeTransform {
-  constructor(private readonly name: string) {}
-
-  transform(value: unknown): string {
-    const result = slugSchema.safeParse(value);
-    if (result.success) return result.data;
-    throw new ProblemException(400, PROBLEM_CODES.validationFailed, {
-      errors: result.error.issues.map((issue) => ({
-        ...toFieldError(issue, 'path'),
-        path: this.name,
-      })),
-    });
-  }
-}
-
 export const IdParam = (name = 'id') => Param(name, new IdPipe(name));
-export const SlugParam = (name = 'slug') => Param(name, new SlugPipe(name));
+export const SlugParam = (name = 'slug') =>
+  Param(name, new ZodValidationPipe(slugSchema, 'path', name));
 
-/**
- * The handler stores it under a unique constraint and answers a repeat with the first result.
- */
 export const IdempotencyKey = createParamDecorator((_data: unknown, context: ExecutionContext) => {
   const key = context.switchToHttp().getRequest<Request>().get(IDEMPOTENCY_KEY_HEADER);
   if (!key) throw new ProblemException(400, PROBLEM_CODES.idempotencyKeyRequired);

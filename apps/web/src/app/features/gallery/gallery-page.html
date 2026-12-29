@@ -19,12 +19,12 @@
         <button appButton type="button" [busy]="true">{{ setting.words }}</button>
       </div>
       <div class="flex flex-wrap items-center gap-4">
-        <a appLink href="#">{{ setting.words }}</a>
+        <a class="link" href="#">{{ setting.words }}</a>
         <app-badge>{{ setting.words }}</app-badge>
         <app-badge kind="success">{{ setting.words }}</app-badge>
         <app-badge kind="danger">{{ setting.words }}</app-badge>
         <app-icon name="filter" />
-        <app-price [value]="price" [locale]="setting.lang + '-TN'" />
+        <app-price [value]="price" />
       </div>
       <app-field [label]="setting.words">
         <input value="118" class="control" />
@@ -34,8 +34,14 @@
           <option>{{ setting.words }}</option>
         </select>
       </app-field>
-      <app-switch [label]="setting.words" [checked]="true" />
-      <app-switch [label]="setting.words" />
+      <label class="flex min-h-11 items-center gap-3">
+        <input type="checkbox" role="switch" checked />
+        {{ setting.words }}
+      </label>
+      <label class="flex min-h-11 items-center gap-3">
+        <input type="checkbox" role="switch" />
+        {{ setting.words }}
+      </label>
       <app-notice>{{ setting.words }}</app-notice>
       <app-notice kind="success">{{ setting.words }}</app-notice>
       <app-notice kind="danger">{{ setting.words }}</app-notice>
@@ -56,7 +62,7 @@
         </table>
       </div>
       <app-pagination [page]="4" [pageSize]="10" [total]="90" [text]="pagesOf($index)" />
-      <app-skeleton class="h-10" />
+      <div class="skeleton h-10"></div>
       <app-menu icon="person" [label]="setting.words">
         <a href="#" class="flex min-h-11 items-center px-4">{{ setting.words }}</a>
       </app-menu>

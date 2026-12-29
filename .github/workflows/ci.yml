@@ -5,7 +5,6 @@ on:
     branches: [main, master]
   pull_request:
 
-# A newer push to a pull request replaces the run in progress.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -13,12 +12,9 @@ concurrency:
 permissions:
   contents: read
 
-# Pull requests run only what the change affects; the default branch runs everything.
-
 jobs:
   check:
     name: Format, lint, typecheck, test, build
-    # The API's integration tests start PostgreSQL in a container; the runner's Docker is enough.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -46,13 +42,16 @@ jobs:
         run: pnpm nx run-many --targets=lint,typecheck,test,build,db-check
 
   e2e:
-    name: End-to-end
+    name: End-to-end, against the production stack
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: infra/compose.production.yaml:infra/compose.test.yaml
+      COMPOSE_ENV_FILES: .env
+      E2E_ORIGIN: https://localhost
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
@@ -60,31 +59,32 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The password only protects a database that lives as long as this job.
       - name: Environment
         run: |
-          cp .env.example .env
-          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-password/' .env
-          sed -i 's/^APP_SECRET=$/APP_SECRET=ci-only-secret-of-32-characters-or-more/' .env
-      - name: Database
-        run: pnpm db:up && pnpm db:migrate
+          sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-password/' \
+            -e 's/^APP_SECRET=$/APP_SECRET=ci-only-secret-of-32-characters-or-more/' \
+            -e 's|^PUBLIC_ORIGIN=.*|PUBLIC_ORIGIN=https://localhost|' .env.example > .env
+      - name: Build and start the store
+        run: docker compose up --build --detach --wait
       - name: Example data
-        run: pnpm seed --count=60
-      - name: Firefox
-        run: pnpm --filter @el-marchi/web-e2e exec playwright install --with-deps firefox
-      # Installs Chromium and its system packages first, then starts the API and the web app itself.
-      - name: End-to-end tests (affected)
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: pnpm nx affected --base="origin/$BASE_REF" --head=HEAD --targets=e2e,e2e-production --parallel=1
-      - name: End-to-end tests (all)
-        if: github.event_name != 'pull_request'
-        run: pnpm nx run-many --targets=e2e,e2e-production --parallel=1
+        run: docker compose run --build --rm seed --count=60
+      - name: Browsers
+        run: pnpm --filter @el-marchi/web-e2e exec playwright install --with-deps chromium firefox
+      - name: Web server
+        run: pnpm nx build web
+      - name: End-to-end tests
+        run: pnpm --filter @el-marchi/web-e2e exec playwright test
       - name: End-to-end tests of a store without mail
         env:
           E2E_MAIL: 'off'
-        run: pnpm --filter @el-marchi/web-e2e exec playwright test account.spec.ts
+          E2E_SMTP_URL: ''
+          E2E_MAIL_FROM: ''
+        run: |
+          docker compose up --detach --wait
+          pnpm --filter @el-marchi/web-e2e exec playwright test account.spec.ts --project=chromium
+      - name: What the servers said
+        if: failure()
+        run: docker compose logs --no-color --tail=300
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -97,7 +97,6 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Reported, never blocking: a new advisory must not stop unrelated work.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7.0.1

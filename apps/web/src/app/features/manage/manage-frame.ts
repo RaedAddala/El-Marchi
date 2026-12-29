@@ -24,6 +24,7 @@ const ADMINISTRATORS = ['log', 'jobs', 'settings'];
       <div class="gap-x-10 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
         <app-side-nav
           [label]="'manage.title' | transloco"
+          [home]="home()"
           [pages]="pages()"
           class="md:border-e md:border-line"
         />
@@ -38,14 +39,14 @@ const ADMINISTRATORS = ['log', 'jobs', 'settings'];
     }
   `,
 })
-export class ManageFrame {
+export default class ManageFrame {
   protected readonly own = inject(OwnShop);
   protected readonly session = inject(Session);
   private readonly language = inject(Language);
   private readonly texts = inject(TranslocoService);
 
+  protected readonly home = computed(() => this.language.home().concat('manage'));
   protected readonly pages = computed(() => {
-    const home = this.language.home().concat('manage');
     const names = [
       ...EVERYBODY,
       ...(this.session.isStaff() ? STAFF : SELLERS),
@@ -53,8 +54,7 @@ export class ManageFrame {
     ];
     return names.map((name) => ({
       text: this.texts.translate(`manage.pages.${name}`),
-      link: name === 'overview' ? home : home.concat(name),
-      hasMore: name !== 'overview',
+      path: name === 'overview' ? '' : name,
     }));
   });
 

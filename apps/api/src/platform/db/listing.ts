@@ -6,6 +6,20 @@ export function pageWindow(query: PageQuery): { limit: number; offset: number } 
   return { limit: query.pageSize, offset: (query.page - 1) * query.pageSize };
 }
 
+interface Rows<Row> {
+  limit(limit: number): { offset(offset: number): PromiseLike<Row[]> };
+}
+
+export async function pageOf<Row>(
+  query: PageQuery,
+  wanted: Rows<Row>,
+  count: PromiseLike<number>,
+): Promise<{ rows: Row[]; total: number }> {
+  const { limit, offset } = pageWindow(query);
+  const [rows, total] = await Promise.all([wanted.limit(limit).offset(offset), count]);
+  return { rows, total };
+}
+
 export function toPage<Item>(
   items: Item[],
   count: Pick<Page<Item>, 'total' | 'isTotalCapped'>,
@@ -14,10 +28,7 @@ export function toPage<Item>(
   return { items, ...count, page: query.page, pageSize: query.pageSize };
 }
 
-/**
- * A name from the query can never reach SQL on its own. `tiebreaker`, a unique column, keeps
- * the order of equal rows stable from one page to the next.
- */
+/** `tiebreaker`, a unique column, keeps equal rows in order from page to page. */
 export function sortOrder<Field extends string>(
   query: SortQuery<Field>,
   columns: Readonly<Record<Field, PgColumn | SQL>>,
@@ -27,7 +38,6 @@ export function sortOrder<Field extends string>(
   return [direction(columns[query.sort]), direction(tiebreaker)];
 }
 
-/** For `like`: `%` and `_` typed by a person are not wildcards. */
 export const escaped = (text: string): string => text.replace(/[\\%_]/g, String.raw`\$&`);
 
 export const containing = (text: string): string => `%${escaped(text)}%`;

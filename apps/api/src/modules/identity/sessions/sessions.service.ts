@@ -1,6 +1,6 @@
 import {
   isStaff,
-  PROBLEM_CODES,
+  type AccountExport,
   type Page,
   type PageQuery,
   type Role,
@@ -10,18 +10,10 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { ClientInfo } from '../../../platform/auth/client.js';
 import type { CurrentUser } from '../../../platform/auth/current-user.js';
-import {
-  SessionAuthenticator,
-  type AuthenticatedSession,
-} from '../../../platform/auth/session.authenticator.js';
-import {
-  InjectConfig,
-  type Config,
-  type SessionLifetime,
-} from '../../../platform/config/config.js';
+import { InjectConfig, type Config } from '../../../platform/config/config.js';
 import { Db } from '../../../platform/db/db.js';
-import { pageWindow, toPage } from '../../../platform/db/listing.js';
-import { ProblemException } from '../../../platform/http/problem.js';
+import { toPage } from '../../../platform/db/listing.js';
+import { notFound } from '../../../platform/http/problem.js';
 import { AccountMailService } from '../auth/account-mail.service.js';
 import { AuthEventsService } from '../events/auth-events.service.js';
 import { deleteChallengesOf } from '../two-factor/challenges.queries.js';
@@ -38,16 +30,34 @@ import {
   updateReauthAt,
   updateSessionInUse,
   type PresentedSession,
-  type SessionRow,
 } from './sessions.queries.js';
+import type { sessions } from '../identity.schema.js';
 import { findUser } from '../users/users.queries.js';
 
-/** A stolen token is worth little for long. */
-const RENEW_AFTER_MS = 60 * 60_000;
-/** How long the token before stays good once the client has shown that it has the new one. */
+const DEVICE = ['id', 'ip', 'userAgent', 'lastSeenAt'] as const;
+const EVERYTHING = { page: 1, pageSize: 10_000 };
+
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+const LIFETIMES = {
+  customers: { idle: 30 * DAY_MS, absolute: 90 * DAY_MS },
+  staff: { idle: 12 * HOUR_MS, absolute: 7 * DAY_MS },
+} as const;
+
+const RENEW_AFTER_MS = HOUR_MS;
+/** For requests still under way with the previous token. */
 const GRACE_MS = 30_000;
-/** `last_seen_at` is written at most this often: a page makes many requests at once. */
 const TOUCH_EVERY_MS = 60_000;
+
+export interface AuthenticatedSession {
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly roles: readonly Role[];
+  readonly emailVerified: boolean;
+  readonly passwordConfirmedAt: Date;
+  readonly expiresAt: Date;
+  readonly renewedToken?: string;
+}
 
 export interface NewSession {
   readonly token: string;
@@ -58,7 +68,7 @@ const later = (from: Date, milliseconds: number): Date => new Date(from.getTime(
 const sooner = (a: Date, b: Date): Date => (a < b ? a : b);
 
 @Injectable()
-export class SessionsService extends SessionAuthenticator {
+export class SessionsService {
   constructor(
     private readonly db: Db,
     private readonly events: AuthEventsService,
@@ -66,7 +76,6 @@ export class SessionsService extends SessionAuthenticator {
     @InjectConfig() private readonly config: Config,
     private readonly logger: PinoLogger,
   ) {
-    super();
     this.logger.setContext(SessionsService.name);
   }
 
@@ -94,18 +103,14 @@ export class SessionsService extends SessionAuthenticator {
     return { token, expiresAt };
   }
 
-  override async authenticate(
-    token: string,
-    client: ClientInfo,
-  ): Promise<AuthenticatedSession | undefined> {
+  async authenticate(token: string, client: ClientInfo): Promise<AuthenticatedSession | undefined> {
     const presented = await this.usable(token);
     if (!presented) return undefined;
     if (!presented.isCurrentToken) return this.withPreviousToken(token, presented, client);
 
     const used = await this.withCurrentToken(token, presented);
     if (used) return used;
-    // Another request renewed the token between the query and the update: it
-    // is now the one before, or the session is gone.
+    // Another request renewed the token meanwhile, or the session is gone.
     const again = await this.usable(token);
     return again && this.withPreviousToken(token, again, client);
   }
@@ -127,6 +132,7 @@ export class SessionsService extends SessionAuthenticator {
     presented: PresentedSession,
   ): Promise<AuthenticatedSession | undefined> {
     const { session, roles } = presented;
+    const tokenHash = hashToken(token);
     const now = new Date();
     const age = (moment: Date): number => now.getTime() - moment.getTime();
     const isDue = age(session.rotatedAt) >= RENEW_AFTER_MS;
@@ -142,7 +148,7 @@ export class SessionsService extends SessionAuthenticator {
       }),
       ...(renewedToken !== undefined && {
         tokenHash: hashToken(renewedToken),
-        previousTokenHash: session.tokenHash,
+        previousTokenHash: tokenHash,
         renewalSalt,
         rotatedAt: now,
         receivedAt: null,
@@ -150,7 +156,7 @@ export class SessionsService extends SessionAuthenticator {
     };
     if (
       Object.keys(change).length > 0 &&
-      !(await updateSessionInUse(this.db.tx, session.tokenHash, change))
+      !(await updateSessionInUse(this.db.tx, tokenHash, change))
     ) {
       return undefined;
     }
@@ -158,18 +164,17 @@ export class SessionsService extends SessionAuthenticator {
   }
 
   /**
-   * Good until the client has shown that it has the new token, and a moment longer for requests
-   * sent at the same time. After that one of the two holders is a thief, and the session ends
-   * for both.
+   * Valid until the client has shown the new token, plus a grace period. After that, one of the
+   * two holders is a thief, so the session ends for both.
    */
   private async withPreviousToken(
     token: string,
     presented: PresentedSession,
     client: ClientInfo,
   ): Promise<AuthenticatedSession | undefined> {
-    const { session } = presented;
-    if (session.receivedAt === null && session.renewalSalt !== null) {
-      return this.toAuthenticated(presented, renewToken(token, session.renewalSalt));
+    const { session, renewalSalt } = presented;
+    if (session.receivedAt === null && renewalSalt !== null) {
+      return this.toAuthenticated(presented, renewToken(token, renewalSalt));
     }
     if (session.receivedAt !== null && Date.now() - session.receivedAt.getTime() <= GRACE_MS) {
       return this.toAuthenticated(presented);
@@ -181,14 +186,14 @@ export class SessionsService extends SessionAuthenticator {
     await this.db.transaction(async () => {
       if (!(await deleteSession(this.db.tx, session.id))) return;
       await this.events.record({ type: 'session_replayed', userId: session.userId, client });
-      const user = await findUser(this.db.tx, session.userId);
+      const user = await findUser(this.db.tx, session.userId, 'id', 'email');
       if (user) await this.mail.notify('session_replayed', user, client);
     });
     return undefined;
   }
 
   async list(user: CurrentUser, query: PageQuery): Promise<Page<Session>> {
-    const { rows, total } = await selectSessionsOf(this.db.tx, user.id, pageWindow(query));
+    const { rows, total } = await selectSessionsOf(this.db.tx, user.id, query, ...DEVICE);
     return toPage(
       rows.map((row) => toSession(row, user.sessionId)),
       { total },
@@ -196,10 +201,24 @@ export class SessionsService extends SessionAuthenticator {
     );
   }
 
+  async export(user: CurrentUser): Promise<AccountExport['sessions']> {
+    const { rows } = await selectSessionsOf(
+      this.db.tx,
+      user.id,
+      EVERYTHING,
+      ...DEVICE,
+      'createdAt',
+    );
+    return rows.map((row) => ({
+      ...toSession(row, user.sessionId),
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
   async revoke(user: CurrentUser, id: string, client: ClientInfo): Promise<void> {
     await this.db.transaction(async () => {
       if (!(await deleteSessionOf(this.db.tx, user.id, id))) {
-        throw new ProblemException(404, PROBLEM_CODES.notFound);
+        throw notFound();
       }
       await this.events.record({ type: 'session_revoked', userId: user.id, client });
     });
@@ -213,10 +232,7 @@ export class SessionsService extends SessionAuthenticator {
     await deleteSessionByToken(this.db.tx, hashToken(token));
   }
 
-  /**
-   * Sign-ins that wait for a code end first: one that is just being completed is then waited
-   * for, and its session is among those deleted.
-   */
+  /** Challenges first: a sign-in that is just completing is waited for, and its session deleted. */
   async endAllOf(userId: string, keepId?: string): Promise<void> {
     await deleteChallengesOf(this.db.tx, userId);
     await deleteSessionsOf(this.db.tx, userId, keepId);
@@ -235,8 +251,8 @@ export class SessionsService extends SessionAuthenticator {
     });
   }
 
-  private lifetimeOf(roles: readonly Role[]): SessionLifetime {
-    return isStaff(roles) ? this.config.sessions.staff : this.config.sessions.customers;
+  private lifetimeOf(roles: readonly Role[]): { idle: number; absolute: number } {
+    return isStaff(roles) ? LIFETIMES.staff : LIFETIMES.customers;
   }
 
   private toAuthenticated(
@@ -255,13 +271,15 @@ export class SessionsService extends SessionAuthenticator {
   }
 }
 
-function toSession(row: SessionRow, currentId: string): Session {
+function toSession(
+  row: Pick<typeof sessions.$inferSelect, (typeof DEVICE)[number]>,
+  currentId: string,
+): Session {
   return {
     id: row.id,
     current: row.id === currentId,
     address: row.ip,
     userAgent: row.userAgent,
-    createdAt: row.createdAt.toISOString(),
     lastSeenAt: row.lastSeenAt.toISOString(),
   };
 }

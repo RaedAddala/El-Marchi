@@ -1,21 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { faults, overflow } from './support/accessibility.js';
-import { expect, open, SEEDED_PASSWORD, test } from './support/test.js';
+import { signIn, signInByForm } from './support/people.js';
+import { expect, open, test } from './support/test.js';
 import { type Locale, TEXTS } from './support/texts.js';
 
 // One after the other: they share a cart.
 test.describe.configure({ mode: 'default' });
 
-/** Each browser is somebody else, for the same reason. */
-const customer = (): string =>
-  `customer${test.info().project.name === 'firefox' ? 5 : 4}@seed.example`;
-
-async function signIn(page: Page, locale: Locale): Promise<void> {
-  const { fields, signIn: texts } = TEXTS[locale];
-  await page.getByLabel(fields.email).fill(customer());
-  await page.getByLabel(fields.password, { exact: true }).fill(SEEDED_PASSWORD);
-  await page.getByRole('main').getByRole('button', { name: texts.submit }).click();
-}
+const customer = (): string => `customer${test.info().project.name === 'firefox' ? 5 : 4}`;
 
 async function addOnions(page: Page, locale: Locale): Promise<void> {
   await open(page, `/${locale}/products/red-onions-37`);
@@ -34,7 +26,7 @@ test('from the cart to the order, signing in on the way, and back out of it', as
   await open(page, '/en/cart');
   await page.getByRole('link', { name: cart.checkout }).click();
   await expect(page).toHaveURL(/\/en\/sign-in\?returnTo=/);
-  await signIn(page, 'en');
+  await signInByForm(page, 'en', `${customer()}@seed.example`);
 
   await expect(page).toHaveURL('/en/checkout');
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked();
@@ -84,9 +76,7 @@ test('paying on the page of the provider, and waiting for its word', async ({ pa
     await expect(page.getByText(order.refundDue)).toBeVisible();
     await expect(page.getByText(order.thanks)).toHaveCount(0);
   };
-  await open(page, '/en/sign-in?returnTo=/en/account');
-  await signIn(page, 'en');
-  await expect(page).toHaveURL('/en/account');
+  await signIn(page, customer());
 
   await buy();
   await page.getByRole('link', { name: 'Pay', exact: true }).click();
@@ -104,7 +94,6 @@ test('paying on the page of the provider, and waiting for its word', async ({ pa
   await page.getByRole('link', { name: 'let the store wait' }).click();
   await expect(page.getByText(order.checking)).toBeVisible();
   await expect(page.getByText(order.thanks)).toHaveCount(0);
-  // The provider tells the store, and the page finds out by itself.
   await page.request.get(`${gateway}/arrived`);
   await expect(page.getByText(order.thanks)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: order.payAgain })).toHaveCount(0);
@@ -113,9 +102,9 @@ test('paying on the page of the provider, and waiting for its word', async ({ pa
 
 test('to an address that is new, and changed and deleted later', async ({ page }) => {
   const { address, checkout, common, fields, fieldErrors } = TEXTS.fr;
+  await signIn(page, customer());
   await addOnions(page, 'fr');
-  await open(page, '/fr/sign-in?returnTo=/fr/checkout');
-  await signIn(page, 'fr');
+  await open(page, '/fr/checkout');
   await page.getByRole('button', { name: address.add }).click();
   const street = `${Date.now()}, rue de la Kasbah`;
   await page.getByLabel(address.line1).fill(street);
@@ -141,9 +130,9 @@ test('to an address that is new, and changed and deleted later', async ({ page }
 
 test('an answer that got lost is asked for again, and orders nothing twice', async ({ page }) => {
   const { checkout, problems } = TEXTS.en;
+  await signIn(page, customer());
   await addOnions(page, 'en');
-  await open(page, '/en/sign-in?returnTo=/en/checkout');
-  await signIn(page, 'en');
+  await open(page, '/en/checkout');
   const keys: (string | undefined)[] = [];
   await page.route('**/api/v1/me/orders', async (route) => {
     keys.push(route.request().headers()['idempotency-key']);
@@ -169,9 +158,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('the way to an order is accessible, and no wider than the screen', async ({ page }) => {
       const { checkout } = TEXTS.ar;
+      await signIn(page, customer());
       await addOnions(page, 'ar');
-      await open(page, '/ar/sign-in?returnTo=/ar/checkout');
-      await signIn(page, 'ar');
+      await open(page, '/ar/checkout');
       const isFine = async () => {
         test.slow();
         expect(await faults(page), page.url()).toEqual([]);

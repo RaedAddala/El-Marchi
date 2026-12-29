@@ -7,7 +7,6 @@ import { PgBoss } from 'pg-boss';
 
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../drizzle', import.meta.url));
 
-/** Any fixed number: it names the lock that keeps two migration runs apart. */
 const MIGRATION_LOCK = 4_150_701;
 
 async function prepareJobTables(databaseUrl: string): Promise<void> {

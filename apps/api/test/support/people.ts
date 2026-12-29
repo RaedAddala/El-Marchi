@@ -7,6 +7,7 @@ import { SessionsService } from '../../src/modules/identity/index.js';
 import { Passwords } from '../../src/modules/identity/auth/passwords.js';
 import { Db } from '../../src/platform/db/db.js';
 import type { TestApp } from './app.js';
+import { runSql } from './postgres.js';
 
 export const PASSWORD = 'a lamp made of brass';
 
@@ -16,7 +17,6 @@ export interface Person {
   readonly id: string;
   readonly email: string;
   readonly roles: readonly Role[];
-  /** The address they write from. With `TRUST_PROXY=1`, nobody shares anybody's limits. */
   readonly address: string;
 }
 
@@ -40,6 +40,10 @@ export async function addPerson(api: TestApp, ...roles: Role[]): Promise<Person>
   await tx.insert(credentials).values({ userId: row.id, passwordHash: await passwordHash });
   await tx.insert(userRoles).values(held.map((role) => ({ userId: row.id, role })));
   return { id: row.id, email, roles: held, address: newAddress() };
+}
+
+export async function confirmEmail(api: TestApp, { id }: Pick<Person, 'id'>): Promise<void> {
+  await runSql(api.database.url, `update users set email_verified_at = now() where id = '${id}'`);
 }
 
 export async function sessionOf(api: TestApp, person: Person): Promise<string> {

@@ -1,14 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { type CategoryNode, categoryTreeSchema } from '@el-marchi/contracts';
+import type { CategoryNode } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { Api, apiResource } from '../../core/api/api';
+import { Api } from '../../core/api/api';
+import { Categories } from '../../core/categories';
 import { Button } from '../../ui/button';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
-import { injectActing } from './act';
+import { injectActing } from '../../core/act';
 import { CategoryForm } from './category-form';
+import { moved } from './moved';
 
 interface Shelf {
   readonly parentId: string | null;
@@ -17,7 +18,7 @@ interface Shelf {
 
 @Component({
   selector: 'app-categories-page',
-  imports: [Button, CategoryForm, Dialog, Icon, Notice, Skeleton, TranslocoPipe],
+  imports: [Button, CategoryForm, Dialog, Icon, Notice, TranslocoPipe],
   template: `
     <div class="flex max-w-3xl flex-wrap items-center justify-between gap-3 pb-6">
       <h1 class="text-section">{{ 'manage.pages.categories' | transloco }}</h1>
@@ -25,8 +26,8 @@ interface Shelf {
         {{ 'manage.categories.add' | transloco }}
       </button>
     </div>
-    @if (tree.error()) {
-      <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+    @if (tree.problemText(); as text) {
+      <app-notice kind="danger">{{ text }}</app-notice>
     } @else if (tree.value()) {
       <ul class="max-w-3xl border-t border-line">
         @for (row of rows(); track row.category.id) {
@@ -42,7 +43,7 @@ interface Shelf {
               [disabled]="row.index === 0"
               [attr.aria-label]="'manage.categories.up' | transloco: { name: row.category.name }"
               (click)="move(row.shelf, row.index, row.index - 1)"
-              class="grid size-11 place-items-center rounded-control hover:bg-tint disabled:invisible"
+              class="icon-button disabled:invisible"
             >
               <app-icon name="down" class="size-5 -scale-y-100" />
             </button>
@@ -51,7 +52,7 @@ interface Shelf {
               [disabled]="row.index === row.shelf.items.length - 1"
               [attr.aria-label]="'manage.categories.down' | transloco: { name: row.category.name }"
               (click)="move(row.shelf, row.index, row.index + 1)"
-              class="grid size-11 place-items-center rounded-control hover:bg-tint disabled:invisible"
+              class="icon-button disabled:invisible"
             >
               <app-icon name="down" class="size-5" />
             </button>
@@ -67,7 +68,7 @@ interface Shelf {
         }
       </ul>
     } @else {
-      <app-skeleton class="h-96 max-w-3xl" />
+      <div class="skeleton h-96 max-w-3xl"></div>
     }
     <app-dialog
       [open]="editing() !== ''"
@@ -81,16 +82,12 @@ interface Shelf {
     </app-dialog>
   `,
 })
-export class CategoriesPage {
+export default class CategoriesPage {
   private readonly api = inject(Api);
   private readonly acting = injectActing();
-  /** The id of a category, or `new`. */
   protected readonly editing = signal('');
-  protected readonly tree = apiResource(
-    categoryTreeSchema,
-    () => ({ path: '/categories', cache: 'no-cache' }),
-    { sameWhile: () => true },
-  );
+  private readonly categories = inject(Categories);
+  protected readonly tree = this.categories.tree;
   protected readonly top = computed(() => this.shelfOf(null));
   protected readonly rows = computed(() =>
     this.top().items.flatMap((department, index) => {
@@ -106,20 +103,27 @@ export class CategoriesPage {
     this.editing.set(id);
   }
 
+  constructor() {
+    this.categories.refresh();
+  }
+
   protected finish(): void {
     this.open('');
-    this.tree.reload();
+    this.categories.refresh();
   }
 
   protected async move({ parentId, items }: Shelf, from: number, to: number): Promise<void> {
-    const ids = items.map(({ id }) => id);
-    ids.splice(to, 0, ...ids.splice(from, 1));
+    const ids = moved(
+      items.map(({ id }) => id),
+      from,
+      to,
+    );
     await this.acting.run(() => this.api.run('POST', '/categories/order', { parentId, ids }));
-    this.tree.reload();
+    this.categories.refresh();
   }
 
   private shelfOf(parentId: string | null): Shelf {
-    const all = this.tree.value()?.items ?? [];
-    return { parentId, items: all.filter((category) => category.parentId === parentId) };
+    const items = this.categories.all().filter((category) => category.parentId === parentId);
+    return { parentId, items };
   }
 }

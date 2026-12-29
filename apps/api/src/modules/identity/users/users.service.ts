@@ -8,6 +8,7 @@ import {
   type Role,
   type UpdateUser,
   type User,
+  type UserSummary,
 } from '@el-marchi/contracts';
 import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../../../platform/auth/client.js';
@@ -16,7 +17,7 @@ import { InjectConfig, type Config } from '../../../platform/config/config.js';
 import { Db } from '../../../platform/db/db.js';
 import { databaseFailure, PG_ERROR } from '../../../platform/db/errors.js';
 import { toPage } from '../../../platform/db/listing.js';
-import { ProblemException } from '../../../platform/http/problem.js';
+import { notFound, refused } from '../../../platform/http/problem.js';
 import { AccountMailService } from '../auth/account-mail.service.js';
 import { blankEventsOf } from '../events/auth-events.queries.js';
 import { AuthEventsService } from '../events/auth-events.service.js';
@@ -35,7 +36,7 @@ import {
   replacePassword,
   replaceRoles,
   selectUserPage,
-  updateUser,
+  type PersonFields,
   type UserRow,
   selectNames,
 } from './users.queries.js';
@@ -56,9 +57,10 @@ export class UsersService {
     @InjectConfig() private readonly config: Config,
   ) {}
 
-  async list(query: ListUsersQuery): Promise<Page<User>> {
+  async list(query: ListUsersQuery): Promise<Page<UserSummary>> {
     const { rows, total } = await selectUserPage(this.db.tx, query);
-    return toPage(rows.map(toUser), { total }, query);
+    const items = rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    return toPage(items, { total }, query);
   }
 
   async readNames(
@@ -69,77 +71,83 @@ export class UsersService {
   }
 
   async read(id: string): Promise<User> {
-    return toUser(await this.find(id));
+    return this.find(id, 'id', 'email', 'name', 'phone', 'roles', 'status');
   }
 
   async update(id: string, { roles }: UpdateUser, action: StaffAction): Promise<User> {
-    return this.change(id, 'roles_changed', action, async (user) => {
-      await this.keepAnAdministrator(user, action, { roles, status: user.status });
+    await this.setRoles(id, roles, action);
+    return this.read(id);
+  }
+
+  private async setRoles(id: string, roles: readonly Role[], action: StaffAction): Promise<void> {
+    await this.change(id, 'roles_changed', action, async () => {
+      const user = await this.find(id, 'roles', 'status');
+      await this.keepAnAdministrator(id, user, action, { roles: [...roles], status: user.status });
       await replaceRoles(this.db.tx, id, roles);
-      await updateUser(this.db.tx, id, {});
       await this.sessions.applyRoles(id, roles);
     });
   }
 
-  /** False when there is nobody to give it to. */
   async giveRole(id: string, role: Role, action: StaffAction): Promise<boolean> {
-    const user = await findUser(this.db.tx, id);
+    const user = await findUser(this.db.tx, id, 'status', 'roles');
     if (user?.status !== 'active') return false;
     if (!user.roles.includes(role)) {
-      await this.update(id, { roles: [...user.roles, role] }, action);
+      await this.setRoles(id, [...user.roles, role], action);
     }
     return true;
   }
 
   async disable(id: string, action: StaffAction): Promise<User> {
-    return this.change(id, 'account_disabled', action, async (user) => {
-      await this.keepAnAdministrator(user, action, { roles: user.roles, status: 'disabled' });
+    await this.change(id, 'account_disabled', action, async () => {
+      const user = await this.find(id, 'roles', 'status');
+      await this.keepAnAdministrator(id, user, action, { roles: user.roles, status: 'disabled' });
       await this.move(id, 'active', 'disabled');
       await this.sessions.endAllOf(id);
       await deleteEmailTokensOf(this.db.tx, id);
     });
+    return this.read(id);
   }
 
   async enable(id: string, action: StaffAction): Promise<User> {
-    return this.change(id, 'account_enabled', action, () => this.move(id, 'disabled', 'active'));
+    await this.change(id, 'account_enabled', action, async () => {
+      await this.find(id, 'id');
+      await this.move(id, 'disabled', 'active');
+    });
+    return this.read(id);
   }
 
-  async resetPassword(id: string, body: ResetUserPassword, action: StaffAction): Promise<User> {
-    const { email } = await this.find(id);
+  async resetPassword(id: string, body: ResetUserPassword, action: StaffAction): Promise<void> {
+    const { email } = await this.find(id, 'email');
     refuseEmailInPassword(body.newPassword, email, 'newPassword');
     const passwordHash = await this.passwords.hash(body.newPassword);
-    return this.change(id, 'password_reset', action, async (user) => {
+    await this.change(id, 'password_reset', action, async () => {
+      const user = await this.find(id, 'id', 'email');
       await replacePassword(this.db.tx, id, passwordHash);
       await this.sessions.endAllOf(id);
-      // Not from where: that is the administrator's address, and none of the person's business.
+      // Without the address, which is the administrator's.
       await this.mail.notify('password_changed', user, { address: null, userAgent: null });
     });
   }
 
-  /** By the person themselves, and for good. */
   async delete(id: string): Promise<void> {
     try {
       await this.db.transaction(async () => {
         await lockAdministrators(this.db.tx);
-        const user = await this.find(id);
+        const user = await this.find(id, 'email', 'name', 'locale', 'roles');
         const isLast =
           user.roles.includes('admin') && (await countOtherAdministrators(this.db.tx, id)) === 0;
-        if (isLast) throw new ProblemException(409, IDENTITY_PROBLEM_CODES.lastAdmin);
+        if (isLast) throw refused(IDENTITY_PROBLEM_CODES.lastAdmin);
         await blankEventsOf(this.db.tx, id);
         await this.mail.sayGoodbye(user);
         await deleteUser(this.db.tx, id);
       });
     } catch (error) {
-      // Nothing else holds on to an account.
       if (databaseFailure(error)?.code !== PG_ERROR.restrictViolation) throw error;
-      throw new ProblemException(409, IDENTITY_PROBLEM_CODES.ownsShop);
+      throw refused(IDENTITY_PROBLEM_CODES.ownsShop);
     }
   }
 
-  /**
-   * Fails for an account that is no administrator: whoever signed up with that address first
-   * must not be handed the store.
-   */
+  /** Fails for an existing customer: whoever took the address first must not get the store. */
   async createFirstAdministrator(email: string, password: string): Promise<'created' | 'exists'> {
     refuseEmailInPassword(password, email, 'password');
     const passwordHash = await this.passwords.hash(password);
@@ -159,7 +167,7 @@ export class UsersService {
         });
         return 'created';
       }
-      const existing = await findUserByEmail(this.db.tx, email);
+      const existing = await findUserByEmail(this.db.tx, email, 'roles');
       if (existing?.roles.includes('admin')) return 'exists';
       throw new Error('An account with this email address exists and is not an administrator.');
     });
@@ -169,52 +177,38 @@ export class UsersService {
     id: string,
     type: AuthEventType,
     { actor, client }: StaffAction,
-    work: (user: UserRow) => Promise<void>,
-  ): Promise<User> {
-    return this.db.transaction(async () => {
+    work: () => Promise<void>,
+  ): Promise<void> {
+    await this.db.transaction(async () => {
       await lockAdministrators(this.db.tx);
-      await work(await this.find(id));
+      await work();
       await this.events.record({ type, userId: id, actorId: actor.id, client });
-      return this.read(id);
     });
   }
 
   private async keepAnAdministrator(
-    user: UserRow,
+    id: string,
+    user: Pick<UserRow, 'roles' | 'status'>,
     { actor }: StaffAction,
     after: Pick<UserRow, 'roles' | 'status'>,
   ): Promise<void> {
     const administers = ({ roles, status }: typeof after): boolean =>
       status === 'active' && roles.includes('admin');
     if (!administers(user) || administers(after)) return;
-    if (actor.id === user.id) throw new ProblemException(409, IDENTITY_PROBLEM_CODES.ownAccount);
-    if ((await countOtherAdministrators(this.db.tx, user.id)) === 0) {
-      throw new ProblemException(409, IDENTITY_PROBLEM_CODES.lastAdmin);
+    if (actor.id === id) throw refused(IDENTITY_PROBLEM_CODES.ownAccount);
+    if ((await countOtherAdministrators(this.db.tx, id)) === 0) {
+      throw refused(IDENTITY_PROBLEM_CODES.lastAdmin);
     }
   }
 
   private async move(id: string, from: UserRow['status'], to: UserRow['status']): Promise<void> {
     if (await moveStatus(this.db.tx, id, from, to)) return;
-    throw new ProblemException(409, IDENTITY_PROBLEM_CODES.invalidTransition);
+    throw refused(PROBLEM_CODES.invalidTransition);
   }
 
-  private async find(id: string): Promise<UserRow> {
-    const user = await findUser(this.db.tx, id);
-    if (!user) throw new ProblemException(404, PROBLEM_CODES.notFound);
+  private async find<Named extends PersonFields>(id: string, ...names: Named) {
+    const user = await findUser(this.db.tx, id, ...names);
+    if (!user) throw notFound();
     return user;
   }
-}
-
-function toUser(user: UserRow): User {
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    phone: user.phone,
-    locale: user.locale,
-    roles: user.roles,
-    status: user.status,
-    createdAt: user.createdAt.toISOString(),
-    updatedAt: user.updatedAt.toISOString(),
-  };
 }

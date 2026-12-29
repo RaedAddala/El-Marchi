@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
-import type { Sales } from '@el-marchi/contracts';
+import type { Money, Sales } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Formats } from '../../core/i18n/formats';
-import { Price } from '../../ui/price';
-
-type Money = Sales['days'][number]['sold'];
+import { Price } from '../../core/price';
+import { Scroller } from '../../ui/scroller';
 
 interface Column {
   readonly label: string;
@@ -12,23 +11,21 @@ interface Column {
   readonly sold: Money;
 }
 
-/** Narrower columns than these could not be told apart on a phone. */
 const MOST_DAYS = 92;
 
-/** What was sold, day by day. The values are also in a table, for whoever cannot point at them. */
 @Component({
   selector: 'app-sales-chart',
-  imports: [Price, TranslocoPipe],
+  imports: [Price, Scroller, TranslocoPipe],
   host: { class: 'block' },
   template: `
     <p class="flex flex-wrap items-baseline gap-x-4">
-      <app-price [value]="shown().sold" [locale]="formats.tag()" class="text-section" />
+      <app-price [value]="shown().sold" class="text-section" />
       <span>{{ 'manage.sales.orders' | transloco: { count: shown().orders } }}</span>
       <span class="ms-auto text-note text-quiet">{{ shown().label }}</span>
     </p>
     <div aria-hidden="true" class="relative pt-7" (pointerleave)="pointed.set(undefined)">
       <p class="absolute inset-x-0 top-0 border-b border-line pb-0.5 text-sm text-quiet">
-        <app-price [value]="most()" [locale]="formats.tag()" class="font-normal" />
+        <app-price [value]="most()" class="font-normal" />
       </p>
       <div class="flex h-40 gap-0.5 border-b border-edge">
         @for (column of columns(); track column.label) {
@@ -52,12 +49,7 @@ const MOST_DAYS = 92;
       <summary class="min-h-11 cursor-pointer py-2 text-note text-action underline">
         {{ 'manage.sales.asTable' | transloco }}
       </summary>
-      <div
-        role="region"
-        tabindex="0"
-        [attr.aria-label]="'manage.sales.byDay' | transloco"
-        class="max-h-80 overflow-auto"
-      >
+      <div [appScroller]="'manage.sales.byDay' | transloco" class="max-h-80">
         <table>
           <thead>
             <tr>
@@ -71,7 +63,7 @@ const MOST_DAYS = 92;
               <tr>
                 <td>{{ column.label }}</td>
                 <td>{{ formats.number(column.orders) }}</td>
-                <td><app-price [value]="column.sold" [locale]="formats.tag()" /></td>
+                <td><app-price [value]="column.sold" /></td>
               </tr>
             }
           </tbody>
@@ -102,7 +94,6 @@ export class SalesChart {
       amount: 0,
     }),
   );
-  /** Another period has other columns. */
   protected readonly pointed = linkedSignal<Column[], Column | undefined>({
     source: this.columns,
     computation: () => undefined,

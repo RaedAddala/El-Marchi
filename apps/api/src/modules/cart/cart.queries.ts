@@ -1,8 +1,8 @@
 import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { only, type Fields } from '../../platform/db/columns.js';
 import type { Database } from '../../platform/db/database.js';
 import { cartLines, carts } from './cart.schema.js';
 
-/** Whose cart it is: an account's, or that of whoever holds the token. */
 export type CartOwner = { readonly userId: string } | { readonly tokenHash: string };
 
 export type CartLineRow = Pick<
@@ -21,16 +21,19 @@ const line = {
   seenPriceMinor: cartLines.seenPriceMinor,
 };
 
-export async function selectLinesOf(tx: Database, owner: CartOwner): Promise<CartLineRow[]> {
+export async function selectLinesOf<Named extends Fields<typeof line>>(
+  tx: Database,
+  owner: CartOwner,
+  ...names: Named
+) {
   return tx
-    .select(line)
+    .select(only(line, names))
     .from(cartLines)
     .innerJoin(carts, eq(carts.id, cartLines.cartId))
     .where(isOf(owner))
     .orderBy(asc(cartLines.createdAt), asc(cartLines.productId));
 }
 
-/** Until the transaction ends nobody else changes this cart: two clicks at once are two. */
 export async function holdCart(
   tx: Database,
   owner: CartOwner,
@@ -38,7 +41,7 @@ export async function holdCart(
 ): Promise<string | undefined> {
   const [held] = await tx
     .update(carts)
-    .set({ expiresAt, updatedAt: new Date() })
+    .set({ expiresAt })
     .where(isOf(owner))
     .returning({ id: carts.id });
   return held?.id;
@@ -52,8 +55,7 @@ export async function insertCart(
   const [created] = await tx
     .insert(carts)
     .values({ ...owner, expiresAt })
-    // Another tab may have been first.
-    .onConflictDoUpdate({ target: carts.userId, set: { updatedAt: new Date() } })
+    .onConflictDoUpdate({ target: carts.userId, set: { expiresAt } })
     .returning({ id: carts.id });
   if (!created) throw new Error('The cart was not stored');
   return created.id;
@@ -77,12 +79,10 @@ export async function putLines(
       set: {
         quantity: sql`excluded.quantity`,
         seenPriceMinor: sql`excluded.seen_price_minor`,
-        updatedAt: new Date(),
       },
     });
 }
 
-/** Without `productId`, all of them. */
 export async function deleteLines(
   tx: Database,
   owner: CartOwner,

@@ -7,10 +7,7 @@ import { ProblemException } from '../http/problem.js';
 
 const SAFE_METHODS: readonly string[] = ['GET', 'HEAD', 'OPTIONS'];
 
-/**
- * A browser adds the visitor's cookies to a request whichever site started it. Public routes
- * too: signing someone in to an account that is not theirs is an attack of the same kind.
- */
+/** Public routes too: signing somebody in to a foreign account is also an attack. */
 @Injectable()
 export class CsrfGuard implements CanActivate {
   constructor(@InjectConfig() private readonly config: Config) {}
@@ -18,14 +15,12 @@ export class CsrfGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
     const { upload, webhook } = routeContractOf(context.getHandler());
-    // It does nothing for whoever is signed in, so there is nothing to borrow a cookie for.
     if (SAFE_METHODS.includes(request.method) || webhook) return true;
 
     if (!this.isSameOrigin(request) || request.get(CSRF_HEADER) !== CSRF_HEADER_VALUE) {
       throw new ProblemException(403, PROBLEM_CODES.csrfRejected);
     }
-    // A form can send three kinds of body, and JSON is none of them. One of the
-    // three carries a file, and only a route that takes one accepts it.
+    // A form cannot send JSON, and only upload routes accept the one kind that carries files.
     const expected = upload ? 'multipart/form-data' : 'application/json';
     if (hasBody(request) && !request.is(expected)) {
       throw new ProblemException(415, PROBLEM_CODES.unsupportedMediaType);
@@ -33,10 +28,7 @@ export class CsrfGuard implements CanActivate {
     return true;
   }
 
-  /**
-   * No page can write this header. Browsers from before it, and clients that are not browsers,
-   * name the origin instead.
-   */
+  /** No page can forge `Sec-Fetch-Site`; clients without it send `Origin`. */
   private isSameOrigin(request: Request): boolean {
     const site = request.get('sec-fetch-site');
     if (site !== undefined) return site === 'same-origin';

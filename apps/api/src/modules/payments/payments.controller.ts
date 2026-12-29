@@ -1,9 +1,9 @@
 import {
   createRefundSchema,
   listRefundsQuerySchema,
-  PAYMENT_PROBLEM_CODES,
   paymentPageSchema,
   refundSchema,
+  type Created,
   type CreateRefund,
   type ListRefundsQuery,
   type Page,
@@ -21,11 +21,10 @@ import {
 } from '@nestjs/common';
 import { Public, RecentAuth, Require } from '../../platform/auth/access.js';
 import { CurrentUser } from '../../platform/auth/current-user.js';
-import { ProblemException } from '../../platform/http/problem.js';
 import { resource } from '../../platform/http/resource.js';
 import { Returns, ReturnsNothing } from '../../platform/http/response.js';
 import { IdParam, SlugParam } from '../../platform/http/validation.js';
-import type { WebhookMessage } from './payment-provider.js';
+import { unavailable, type WebhookMessage } from './payment-provider.js';
 import { PaymentsService } from './payments.service.js';
 import { RefundsService } from './refunds.service.js';
 import { Message, Webhook } from './webhook.js';
@@ -53,13 +52,10 @@ export class WebhooksController {
   async hear(@SlugParam('provider') provider: string, @Message() message: WebhookMessage) {
     const payment = await this.payments.hear(provider, message);
     if (!payment) return;
-    // Told that it failed, the provider sends the message again.
-    await this.payments.refresh(payment).catch((cause: unknown) => {
-      throw new ProblemException(503, PAYMENT_PROBLEM_CODES.providerUnavailable, { cause });
-    });
+    await this.payments.refresh(payment).catch(unavailable);
   }
 
-  /** Some send their message through the browser of the customer, who is not to see an error. */
+  /** Some providers send it through the customer's browser, which must not see an error. */
   @Get()
   @Public()
   @Webhook()
@@ -87,7 +83,7 @@ export class OrderRefundsController {
   @orderRefunds.Create({ body: createRefundSchema, idempotent: true })
   @Require('create', 'Payment')
   @RecentAuth()
-  create(orderId: string, { amount }: CreateRefund, key: string): Promise<Refund> {
+  create(orderId: string, { amount }: CreateRefund, key: string): Promise<Created> {
     return this.refunds.create(orderId, amount, key);
   }
 }
@@ -104,10 +100,11 @@ export class RefundsController {
     return this.refunds.list(query);
   }
 
-  @refunds.Action('confirm')
+  @Post(':id/confirm')
   @Require('update', 'Payment')
   @RecentAuth()
-  confirm(id: string): Promise<Refund> {
+  @ReturnsNothing()
+  confirm(@IdParam() id: string): Promise<void> {
     return this.refunds.confirm(id);
   }
 }

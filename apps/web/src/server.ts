@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import process from 'node:process';
 import type { VisitContext } from './app/core/visit-context';
 import { answerFault } from './server/faults';
-import { forwardToApi } from './server/forward';
 import { policyFor, secure } from './server/security';
 import { HOSTS, PORT, PUBLIC_ORIGIN, TRUSTED_PROXIES } from './server/settings';
 import { robots, siteMap } from './server/site-map';
@@ -18,7 +17,6 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
-/** The build puts a hash of the content into a file's name, so such a file never changes. */
 const HAS_HASH = /-[A-Z0-9]{8}\.\w+$/;
 
 const app = express();
@@ -26,17 +24,20 @@ const angularApp = new AngularNodeAppEngine({ allowedHosts: HOSTS });
 app.set('trust proxy', TRUSTED_PROXIES);
 app.disable('x-powered-by');
 
+const callerOf = (req: Request): Record<string, string> => ({
+  'x-forwarded-for': req.ip ?? '',
+  'x-request-id': req.get('x-request-id') ?? '',
+});
+
 const originOf = (req: Request): string =>
   PUBLIC_ORIGIN ?? `${req.protocol}://${req.get('host') ?? 'localhost'}`;
 
 app.use(secure);
-app.use(['/api', '/media'], forwardToApi);
 
 app.get('/health/live', (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ status: 'ok' });
 });
 
-/** Where password managers send somebody whose password is known to others. */
 app.get('/.well-known/change-password', (_req, res) => {
   res.redirect('/account/security');
 });
@@ -46,7 +47,7 @@ app.get('/robots.txt', (req, res) => {
 });
 
 app.get(/^\/sitemap(?:-(\w+))?\.xml$/, (req, res, next) => {
-  siteMap(originOf(req), req.params[0], req.ip)
+  siteMap(originOf(req), req.params[0], callerOf(req))
     .then((xml) => {
       if (xml === undefined) next();
       else res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(xml);
@@ -69,7 +70,7 @@ app.use(
 
 app.use((req, res, next) => {
   const visit: VisitContext = {
-    ...(req.ip !== undefined && { address: req.ip }),
+    caller: callerOf(req),
     ...(PUBLIC_ORIGIN !== undefined && { publicOrigin: PUBLIC_ORIGIN }),
   };
   angularApp
@@ -79,7 +80,7 @@ app.use((req, res, next) => {
         next();
         return;
       }
-      // A page made for somebody signed in, and anything but a page, is that visitor's alone.
+      // Only anonymous pages may be cached.
       const isPersonal = /(?:session|challenge)=/.test(req.get('cookie') ?? '');
       const isCacheable = response.status === 200 && response.headers.has('Cache-Control');
       if (isPersonal || !isCacheable) response.headers.set('Cache-Control', 'private, no-store');
@@ -104,15 +105,19 @@ if (isMainModule(import.meta.url)) {
     }
     console.info(`Web server listening on port ${PORT}`);
   });
-  // Longer than the proxy in front: it would send a request into a connection just closed.
+  // Longer than the proxy keeps one, or it would reuse a closed connection.
   server.keepAliveTimeout = 65_000;
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {
       server.close();
+      // Connections that were busy at `close` would otherwise stay open.
+      setInterval(() => {
+        server.closeIdleConnections();
+      }, 200).unref();
       setTimeout(() => process.exit(1), SHUTDOWN_GRACE_MS).unref();
     });
   }
 }
 
-/** Used by the Angular CLI: the development server and the build. */
+/** Used by the Angular CLI. */
 export const reqHandler = createNodeRequestHandler(app);

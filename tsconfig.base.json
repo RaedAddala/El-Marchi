@@ -13,10 +13,8 @@
     "customConditions": ["@el-marchi/source"],
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": [],
     "skipLibCheck": true,
 
-    "strict": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
     "exactOptionalPropertyTypes": true,

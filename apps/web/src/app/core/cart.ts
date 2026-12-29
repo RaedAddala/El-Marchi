@@ -11,15 +11,13 @@ import { type Cart, cartSchema } from '@el-marchi/contracts';
 import { TranslocoService } from '@jsverse/transloco';
 import { Toasts } from '../ui/toast';
 import { Api } from './api/api';
-import { problemOf } from './api/problem';
 import { Language } from './i18n/language';
 import { ProblemTexts } from './i18n/problem-texts';
 import { Session } from './session';
 
-/** Five clicks on "one more" are one request. */
 const PAUSE_MS = 400;
 
-/** Read by the browser only: the page itself may come from a cache that many visitors share. */
+/** Browser only: the page may come from a cache that visitors share. */
 @Service()
 export class CartStore {
   private readonly api = inject(Api);
@@ -31,7 +29,6 @@ export class CartStore {
 
   private readonly isInBrowser = signal(false);
   private readonly known = signal<Cart | undefined>(undefined);
-  /** What was clicked and is not yet answered: 0 takes a line out. Shown as if it were done. */
   private readonly wanted = signal<ReadonlyMap<string, number>>(new Map());
   private readonly adding = signal(0);
   private readonly loading = signal(0);
@@ -40,7 +37,6 @@ export class CartStore {
 
   readonly hasFailed = signal(false);
   readonly total = computed(() => this.known()?.total);
-  /** The sum is the server's, and says nothing while a change is on its way there. */
   readonly isSettled = computed(() => this.wanted().size === 0 && this.loading() === 0);
   readonly lines = computed(() =>
     this.known()
@@ -60,7 +56,6 @@ export class CartStore {
     afterNextRender(() => {
       this.isInBrowser.set(true);
     });
-    // Another person, or another language, is another cart.
     const reader = computed(() => [this.session.account()?.id, this.language.code()].join());
     effect(() => {
       reader();
@@ -96,7 +91,7 @@ export class CartStore {
         this.known.set(await this.api.send('POST', '/cart/lines', line, cartSchema));
         this.toasts.show('success', this.texts.translate('cart.added', { name }));
       } catch (error) {
-        this.toasts.show('danger', this.problems.of(problemOf(error)));
+        this.toasts.show('danger', this.problems.of(error));
       } finally {
         this.adding.update((count) => count - 1);
       }
@@ -120,9 +115,8 @@ export class CartStore {
           : await this.api.send('PATCH', path, { quantity }, cartSchema),
       );
     } catch (error) {
-      this.toasts.show('danger', this.problems.of(problemOf(error)));
+      this.toasts.show('danger', this.problems.of(error));
     }
-    // Clicked again in the meantime: that is still to be sent.
     if (this.wanted().get(productId) !== quantity) return;
     this.wanted.update((wanted) => {
       const rest = new Map(wanted);

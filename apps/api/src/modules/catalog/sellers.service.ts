@@ -4,6 +4,7 @@ import {
   next,
   PROBLEM_CODES,
   SELLER_TRANSITIONS,
+  type Created,
   type CreateSeller,
   type ListManagedSellersQuery,
   type ManagedSeller,
@@ -20,18 +21,17 @@ import type { CurrentUser } from '../../platform/auth/current-user.js';
 import { Db } from '../../platform/db/db.js';
 import { databaseFailure, PG_ERROR } from '../../platform/db/errors.js';
 import { toPage } from '../../platform/db/listing.js';
-import { ProblemException } from '../../platform/http/problem.js';
+import { notFound, refused } from '../../platform/http/problem.js';
 import { UsersService } from '../identity/index.js';
 import { CatalogCache } from './catalog.cache.js';
 import {
   findSeller,
-  findSellerOf,
+  findSellerIdOf,
   insertSeller,
   moveSeller,
   selectManagedSellers,
   selectShops,
   updateSeller,
-  type SellerRow,
 } from './sellers.queries.js';
 import { slugsFor } from './slugs.js';
 
@@ -39,9 +39,6 @@ interface StaffAction {
   readonly actor: CurrentUser;
   readonly client: ClientInfo;
 }
-
-const notFound = (): ProblemException => new ProblemException(404, PROBLEM_CODES.notFound);
-const refused = (code: string): ProblemException => new ProblemException(409, code);
 
 @Injectable()
 export class SellersService {
@@ -61,26 +58,26 @@ export class SellersService {
   async listManaged(query: ListManagedSellersQuery): Promise<Page<ManagedSeller>> {
     const { rows, total } = await selectManagedSellers(this.db.tx, query);
     const owners = await this.users.readNames(rows.map(({ ownerId }) => ownerId));
-    const items = rows.flatMap((row) => {
-      const owner = owners.get(row.ownerId);
-      return owner ? [{ ...toSeller(row), owner }] : [];
+    const items = rows.flatMap(({ ownerId, ...shop }) => {
+      const owner = owners.get(ownerId);
+      return owner ? [{ ...shop, owner }] : [];
     });
     return toPage(items, { total }, query);
   }
 
   async read(id: string): Promise<Seller> {
-    const seller = await findSeller(this.db.tx, id);
+    const seller = await findSeller(this.db.tx, id, 'id', 'ownerId', 'name', 'slug', 'status');
     if (!seller) throw notFound();
-    return toSeller(seller);
+    return seller;
   }
 
-  async create({ slug, ...shop }: CreateSeller, action: StaffAction): Promise<Seller> {
+  async create({ slug, ...shop }: CreateSeller, action: StaffAction): Promise<Created> {
     return this.change(async () => {
       await this.makeSeller(shop.ownerId, action);
       for (const candidate of slug === undefined ? slugsFor(shop.name, 'shop') : [slug]) {
         // eslint-disable-next-line no-await-in-loop -- the next one is only tried when this one is taken
         const created = await insertSeller(this.db.tx, { ...shop, slug: candidate });
-        if (created) return toSeller(created);
+        if (created) return created;
       }
       throw refused(CATALOG_PROBLEM_CODES.slugTaken);
     });
@@ -91,31 +88,30 @@ export class SellersService {
       if (change.ownerId !== undefined) await this.makeSeller(change.ownerId, action);
       const changed = await updateSeller(this.db.tx, id, change);
       if (!changed) throw notFound();
-      return toSeller(changed);
+      return changed;
     });
   }
 
   async act(id: string, action: SellerAction): Promise<Seller> {
     return this.change(async () => {
-      const seller = await findSeller(this.db.tx, id);
+      const seller = await findSeller(this.db.tx, id, 'status');
       if (!seller) throw notFound();
       const to = next(SELLER_TRANSITIONS, seller.status, action);
       const moved = to && (await moveSeller(this.db.tx, id, seller.status, to));
-      if (!moved) throw refused(CATALOG_PROBLEM_CODES.invalidTransition);
-      return toSeller(moved);
+      if (!moved) throw refused(PROBLEM_CODES.invalidTransition);
+      return moved;
     });
   }
 
-  /** Somebody else's shop is as good as none. */
   async requireManaged(id: string, worker: CurrentUser): Promise<void> {
-    const seller = await findSeller(this.db.tx, id);
+    const seller = await findSeller(this.db.tx, id, 'ownerId');
     if (!seller || (!isStaff(worker.roles) && seller.ownerId !== worker.id)) throw notFound();
   }
 
-  async shopOf(ownerId: string): Promise<Seller> {
-    const seller = await findSellerOf(this.db.tx, ownerId);
-    if (!seller) throw notFound();
-    return toSeller(seller);
+  async shopOf(ownerId: string): Promise<Created> {
+    const id = await findSellerIdOf(this.db.tx, ownerId);
+    if (id === undefined) throw notFound();
+    return { id };
   }
 
   private async makeSeller(ownerId: string, action: StaffAction): Promise<void> {
@@ -123,7 +119,7 @@ export class SellersService {
     throw refused(CATALOG_PROBLEM_CODES.unknownOwner);
   }
 
-  private async change(work: () => Promise<Seller>): Promise<Seller> {
+  private async change<Result>(work: () => Promise<Result>): Promise<Result> {
     try {
       return await this.cache.change(work);
     } catch (error) {
@@ -136,9 +132,3 @@ export class SellersService {
     }
   }
 }
-
-const toSeller = (row: SellerRow): Seller => ({
-  ...row,
-  createdAt: row.createdAt.toISOString(),
-  updatedAt: row.updatedAt.toISOString(),
-});

@@ -22,10 +22,10 @@ export function photographTakenSideways(width: number, height: number): Promise<
     sharp({ create: { width, height, channels: 3, background: '#a04020' } })
       .withExif({
         IFD0: { Copyright: PHOTOGRAPHER },
-        // The third directory of the metadata is where the camera notes the place.
+        // The GPS directory.
         IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '36/1 48/1 0/1' },
       })
-      // Six is "turn a quarter clockwise to see it upright".
+      // Six: turned a quarter clockwise.
       .withMetadata({ orientation: 6 })
       .jpeg()
       .toBuffer()

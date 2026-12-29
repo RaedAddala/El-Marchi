@@ -1,12 +1,14 @@
-import type { ListAuthEventsQuery } from '@el-marchi/contracts';
-import { and, count, eq, getColumns, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import type { ListAuthEventsQuery, PageQuery } from '@el-marchi/contracts';
+import { and, count, desc, eq, getColumns, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { only } from '../../../platform/db/columns.js';
 import type { Database } from '../../../platform/db/database.js';
-import { pageWindow, sortOrder } from '../../../platform/db/listing.js';
+import { pageOf } from '../../../platform/db/listing.js';
 import { authEvents, users } from '../identity.schema.js';
 
 const actors = alias(users, 'actors');
-const { id, type, ip, userAgent, createdAt } = getColumns(authEvents);
+const activity = only(getColumns(authEvents), ['id', 'type', 'ip', 'userAgent', 'createdAt']);
+const newestFirst = [desc(authEvents.createdAt), desc(authEvents.id)];
 
 export async function insertAuthEvent(
   tx: Database,
@@ -15,32 +17,35 @@ export async function insertAuthEvent(
   await tx.insert(authEvents).values(event);
 }
 
+export async function selectActivityOf(tx: Database, userId: string, query: PageQuery) {
+  const own = eq(authEvents.userId, userId);
+  const newest = tx
+    .select(activity)
+    .from(authEvents)
+    .where(own)
+    .orderBy(...newestFirst);
+  return pageOf(query, newest, tx.$count(authEvents, own));
+}
+
 export async function selectAuthEvents(tx: Database, query: ListAuthEventsQuery) {
   const wanted = and(
     query.userId === undefined ? undefined : eq(authEvents.userId, query.userId),
     query.type === undefined ? undefined : eq(authEvents.type, query.type),
   );
-  const { limit, offset } = pageWindow(query);
-  const [rows, [counted]] = await Promise.all([
-    tx
-      .select({
-        ...{ id, type, ip, userAgent, createdAt },
-        user: { id: users.id, name: users.name, email: users.email },
-        actor: { id: actors.id, name: actors.name, email: actors.email },
-      })
-      .from(authEvents)
-      .leftJoin(users, eq(users.id, authEvents.userId))
-      .leftJoin(actors, eq(actors.id, authEvents.actorId))
-      .where(wanted)
-      .orderBy(...sortOrder(query, { created_at: authEvents.createdAt }, authEvents.id))
-      .limit(limit)
-      .offset(offset),
-    tx.select({ total: count() }).from(authEvents).where(wanted),
-  ]);
-  return { rows, total: counted?.total ?? 0 };
+  const newest = tx
+    .select({
+      ...activity,
+      user: { id: users.id, email: users.email },
+      actor: { id: actors.id, email: actors.email },
+    })
+    .from(authEvents)
+    .leftJoin(users, eq(users.id, authEvents.userId))
+    .leftJoin(actors, eq(actors.id, authEvents.actorId))
+    .where(wanted)
+    .orderBy(...newestFirst);
+  return pageOf(query, newest, tx.$count(authEvents, wanted));
 }
 
-/** What happened stays for as long as it is of use, without a trace of who it was. */
 export async function blankEventsOf(tx: Database, userId: string): Promise<void> {
   await tx
     .update(authEvents)
@@ -64,7 +69,6 @@ export async function hasSignedInFrom(
   return found !== undefined;
 }
 
-/** The first sign-in of all is no news to them. */
 export async function isNewAddress(
   tx: Database,
   userId: string,

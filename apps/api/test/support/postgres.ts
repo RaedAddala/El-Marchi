@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { inject } from 'vitest';
+import { expect, inject } from 'vitest';
 
 export const TEMPLATE_DATABASE = 'migrated_template';
 
@@ -23,6 +23,14 @@ export async function runSql<Row extends pg.QueryResultRow = pg.QueryResultRow>(
   } finally {
     await client.end();
   }
+}
+
+export async function waitForLockWaiters(url: string, count: number): Promise<void> {
+  const waiting = `select 1 from pg_stat_activity
+    where datname = current_database() and wait_event_type = 'Lock'`;
+  await expect
+    .poll(async () => (await runSql(url, waiting)).length, { timeout: 10_000, interval: 20 })
+    .toBe(count);
 }
 
 export interface TestDatabase {

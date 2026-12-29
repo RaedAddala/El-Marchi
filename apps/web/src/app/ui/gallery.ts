@@ -50,7 +50,6 @@ import { Picture, type PictureSource } from './picture';
         }
       </ul>
     }
-    <!-- On a phone, the browser closes it by its way back. -->
     <dialog
       #large
       [attr.aria-label]="name()"
@@ -88,7 +87,7 @@ export class Gallery {
     });
   }
 
-  /** From right to left, the distance is negative. */
+  /** Negative from right to left. */
   protected note(): void {
     const { scrollLeft, clientWidth } = this.strip().nativeElement;
     this.selected.set(Math.round(Math.abs(scrollLeft) / clientWidth));

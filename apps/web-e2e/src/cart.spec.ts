@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, open, SEEDED_PASSWORD, test } from './support/test.js';
+import { signInByForm } from './support/people.js';
+import { expect, open, test } from './support/test.js';
 import { TEXTS } from './support/texts.js';
 
 const { cart, product: productTexts } = TEXTS.en;
@@ -67,21 +68,15 @@ test('the page of a guest with a cart is the same as anybody else’s', async ({
 });
 
 test('what a guest gathered is still there after signing in', async ({ page }) => {
-  const { fields, signIn } = TEXTS.en;
   await open(page, '/en/products/red-onions-37');
   await page.getByRole('button', { name: cart.add, exact: true }).click();
   await expect(linkTo(page)).toHaveAccessibleName('Cart, 1 item');
-  // The number is there at once; this is the store's answer.
   await expect(page.getByRole('status').getByText(named(cart.added, 'Red Onions'))).toBeVisible();
 
-  await open(page, '/en/sign-in');
-  await page.getByLabel(fields.email).fill('customer3@seed.example');
-  await page.getByLabel(fields.password, { exact: true }).fill(SEEDED_PASSWORD);
-  await page.getByRole('main').getByRole('button', { name: signIn.submit }).click();
+  await signInByForm(page, 'en', 'customer3@seed.example');
   await expect(page).toHaveURL('/en');
   await expect(linkTo(page)).toHaveAccessibleName('Cart, 1 item');
 
-  // The account's own now, and not that of whoever uses this browser next.
   await linkTo(page).click();
   const removed = page.waitForResponse((response) => response.request().method() === 'DELETE');
   await page.getByRole('button', { name: named(cart.remove, 'Red Onions') }).click();

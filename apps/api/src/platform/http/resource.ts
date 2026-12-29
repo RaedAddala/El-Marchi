@@ -1,4 +1,4 @@
-import { pageSchema, type Page } from '@el-marchi/contracts';
+import { createdSchema, pageSchema, type Created, type Page } from '@el-marchi/contracts';
 import { applyDecorators, Delete, Get, Patch, Post } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import type * as z from 'zod';
@@ -15,10 +15,6 @@ type VersionedOption<Schema extends z.core.$ZodType, Flag extends boolean> =
     : { readonly versioned?: never };
 
 type When<Flag extends boolean, Parameters extends unknown[]> = Flag extends true ? Parameters : [];
-
-type BodyOf<Body extends z.core.$ZodType | undefined> = Body extends z.core.$ZodType
-  ? [body: z.output<Body>]
-  : [];
 
 type Row<Parameters extends unknown[], Result> = RouteDecorator<
   (...parameters: [...Parameters, ...never[]]) => Awaitable<Result>
@@ -38,10 +34,15 @@ interface Resource<Schema extends ResourceSchema, Parent extends unknown[]> {
     readonly item?: Item;
   }): Row<[...Parent, query: z.output<Query>], Page<z.input<Item>>>;
 
-  Create<Body extends z.core.$ZodType, Idempotent extends boolean = false>(options: {
+  Create<
+    Body extends z.core.$ZodType,
+    Idempotent extends boolean = false,
+    Answer extends ResourceSchema = z.core.$ZodType<Created>,
+  >(options: {
     readonly body: Body;
     readonly idempotent?: Idempotent;
-  }): Row<[...Parent, body: z.output<Body>, ...When<Idempotent, [key: string]>], z.input<Schema>>;
+    readonly answer?: Answer;
+  }): Row<[...Parent, body: z.output<Body>, ...When<Idempotent, [key: string]>], z.input<Answer>>;
 
   Read<Flag extends boolean = false>(
     options?: VersionedOption<Schema, Flag>,
@@ -58,19 +59,12 @@ interface Resource<Schema extends ResourceSchema, Parent extends unknown[]> {
     options?: VersionedOption<Schema, Flag>,
   ): Row<[...Parent, id: string, ...When<Flag, [version: number]>], unknown>;
 
-  Action<Body extends z.core.$ZodType | undefined = undefined, Idempotent extends boolean = false>(
-    verb: string,
-    options?: { readonly body?: Body; readonly idempotent?: Idempotent },
-  ): Row<
-    [...Parent, id: string, ...BodyOf<Body>, ...When<Idempotent, [key: string]>],
-    z.input<Schema>
-  >;
+  Action(verb: string): Row<[...Parent, id: string], z.input<Schema>>;
 }
 
-/** The row checks the whole handler, so its parts need not. */
 const part = (decorator: RouteDecorator<never>) => decorator as MethodDecorator;
 
-/** Nest would pass `undefined` for a parameter nothing fills, and the compiler cannot see it. */
+/** NestJS silently passes `undefined` for a parameter that nothing fills. */
 function requireFilled(target: object, method: string | symbol, given: number): void {
   const declared = (Reflect.getMetadata(ROUTE_ARGS_METADATA, target.constructor, method) ??
     {}) as Record<string, { index: number }>;
@@ -117,8 +111,8 @@ export function resource<
     path,
     List: ({ query, item }) =>
       row(Get(), part(Returns(pageSchema(item ?? schema))), [ValidQuery(query)]),
-    Create: ({ body, idempotent }) =>
-      row(Post(), part(Creates(schema)), [
+    Create: ({ body, idempotent, answer: created }) =>
+      row(Post(), part(Creates(created ?? createdSchema)), [
         ValidBody(body),
         ...(idempotent ? [IdempotencyKey()] : []),
       ]),
@@ -131,11 +125,6 @@ export function resource<
       ]),
     Delete: (options) =>
       row(Delete(':id'), ReturnsNothing(), [IdParam(), ...(options?.versioned ? [IfMatch()] : [])]),
-    Action: (verb, options) =>
-      row(Post(`:id/${verb}`), answer(), [
-        IdParam(),
-        ...(options?.body ? [ValidBody(options.body)] : []),
-        ...(options?.idempotent ? [IdempotencyKey()] : []),
-      ]),
+    Action: (verb) => row(Post(`:id/${verb}`), answer(), [IdParam()]),
   };
 }

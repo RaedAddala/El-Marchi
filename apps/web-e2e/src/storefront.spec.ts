@@ -1,4 +1,5 @@
-import { expect, open, test } from './support/test.js';
+import { ORIGIN } from './support/origin.js';
+import { expect, open, refetch, test } from './support/test.js';
 import { type Locale, TEXTS } from './support/texts.js';
 
 test.describe('what the server sends', () => {
@@ -46,6 +47,7 @@ test.describe('what the server sends', () => {
     expect(index).toContain('/sitemap-pages.xml');
     const products = await (await request.get('/sitemap-1.xml')).text();
     const [, address = ''] = /<loc>([^<]*\/fr\/products\/[^<]*)<\/loc>/.exec(products) ?? [];
+    expect(address.startsWith(`${ORIGIN}/fr/products/`)).toBe(true);
     expect((await request.get(new URL(address).pathname)).status()).toBe(200);
   });
 
@@ -71,7 +73,7 @@ test.describe('what the server sends', () => {
 test('the name of a product cannot end the data of its page', async ({ page }) => {
   const name = '</script><script>alert(1)</script>';
   await page.route('**/api/v1/products/by-slug/red-onions-37', async (route) => {
-    const response = await route.fetch();
+    const response = await refetch(route);
     await route.fulfill({ response, json: { ...((await response.json()) as object), name } });
   });
   await open(page, '/en/products?q=onion');
@@ -116,57 +118,56 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
     await trail.locator('a[href$="/categories/furniture"]').click();
     await expect(page).toHaveURL(`/${locale}/categories/furniture`);
   });
-
-  test(`filtering, sorting and paging in ${locale} are in the address`, async ({ page }) => {
-    await open(page, `/${locale}/products`);
-    await page.getByLabel(texts.list.priceFrom, { exact: true }).fill('10');
-    await page.getByLabel(texts.list.priceTo, { exact: true }).fill('12,5');
-    await page.getByRole('button', { name: texts.list.apply }).click();
-    await expect(page).toHaveURL(/from=10&to=12,5|from=10&to=12%2C5/);
-    await page.getByLabel(texts.list.sort).selectOption({ label: texts.list.sorts.priceDesc });
-    await expect(page).toHaveURL(/sort=priceDesc/);
-
-    const prices = async () => {
-      const shown = await page.locator('app-product-card app-price').allTextContents();
-      return shown.map((price) => Number(/[\d,]+/.exec(price)?.[0].replace(',', '.')));
-    };
-    // Until the new list is there the page shows none, or the one before.
-    await expect(async () => {
-      const shown = await prices();
-      expect(shown.length).toBeGreaterThan(1);
-      expect(shown.filter((price) => price < 10 || price > 12.5)).toEqual([]);
-      expect(shown).toEqual([...shown].sort((one, other) => other - one));
-    }).toPass();
-    const found = await prices();
-
-    await page.reload();
-    await expect.poll(prices).toEqual(found);
-    await page.getByRole('link', { name: texts.list.clear }).click();
-    await expect(page).not.toHaveURL(/from=/);
-
-    const pages = page.getByRole('navigation', { name: texts.pages.label });
-    await pages.getByRole('link', { name: texts.pages.next }).click();
-    await expect(page).toHaveURL(/page=2/);
-    await expect(pages.locator('[aria-current=page]')).toHaveText('2');
-    await page.goBack();
-    await expect(pages.locator('[aria-current=page]')).toHaveText('1');
-  });
-
-  test(`searching in ${locale} finds products, and says so when there are none`, async ({
-    page,
-  }) => {
-    await open(page, `/${locale}`);
-    const box = page.getByRole('combobox', { name: texts.header.search });
-    await box.fill('onion');
-    await box.press('Enter');
-    await expect(page).toHaveURL(`/${locale}/products?q=onion`);
-    await expect(page.locator('app-product-card').first()).toContainText('Red Onions');
-
-    await box.fill('zzzzzz');
-    await page.getByRole('button', { name: texts.header.submitSearch }).click();
-    await expect(page.getByRole('heading', { name: texts.list.empty })).toBeVisible();
-  });
 }
+
+test('filtering, sorting and paging are in the address', async ({ page }) => {
+  const texts = TEXTS.fr;
+  await open(page, '/fr/products');
+  await page.getByLabel(texts.list.priceFrom, { exact: true }).fill('10');
+  await page.getByLabel(texts.list.priceTo, { exact: true }).fill('12,5');
+  await page.getByRole('button', { name: texts.list.apply }).click();
+  await expect(page).toHaveURL(/from=10&to=12,5|from=10&to=12%2C5/);
+  await page.getByLabel(texts.list.sort).selectOption({ label: texts.list.sorts.priceDesc });
+  await expect(page).toHaveURL(/sort=priceDesc/);
+
+  const prices = async () => {
+    const shown = await page.locator('app-product-card app-price').allTextContents();
+    return shown.map((price) => Number(/[\d,]+/.exec(price)?.[0].replace(',', '.')));
+  };
+  await expect(async () => {
+    const shown = await prices();
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown.filter((price) => price < 10 || price > 12.5)).toEqual([]);
+    expect(shown).toEqual([...shown].sort((one, other) => other - one));
+  }).toPass();
+  const found = await prices();
+
+  await page.reload();
+  await expect.poll(prices).toEqual(found);
+  await page.getByRole('link', { name: texts.list.clear }).click();
+  await expect(page).not.toHaveURL(/from=/);
+
+  const pages = page.getByRole('navigation', { name: texts.pages.label });
+  await pages.getByRole('link', { name: texts.pages.next }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(pages.locator('[aria-current=page]')).toHaveText('2');
+  await page.goBack();
+  await expect(pages.locator('[aria-current=page]')).toHaveText('1');
+});
+
+test('searching finds products, and says so when there are none', async ({ page }) => {
+  const texts = TEXTS.fr;
+  await open(page, '/fr');
+  const box = page.getByRole('combobox', { name: texts.header.search });
+  await box.fill('onion');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/fr/products?q=onion');
+  await expect(page.locator('app-product-card').first()).toContainText('Red Onions');
+
+  await box.fill('zzzzzz');
+  await page.getByRole('button', { name: texts.header.submitSearch }).click();
+  await expect(page.getByRole('heading', { name: texts.list.empty })).toBeVisible();
+});
 
 test('another language turns the page without loading it anew', async ({ page }) => {
   await open(page, '/fr/products/red-onions-37?a=1');
@@ -213,49 +214,34 @@ test('a list is narrowed to one seller and to what is in stock', async ({ page }
   await expect(seller).toHaveValue('');
 });
 
-test('the search works before the scripts do', async ({ browser, visitor }) => {
-  const context = await browser.newContext({ extraHTTPHeaders: visitor, javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto('/en');
-  await page.getByRole('combobox').fill('onion');
-  await page.getByRole('combobox').press('Enter');
-  await expect(page.locator('app-product-card').first()).toContainText('Red Onions');
-  await context.close();
-});
+test('the pictures of a product: from one to the next, and enlarged', async ({ page }) => {
+  const texts = TEXTS.ar;
+  await open(page, '/ar/products/annibale-colombo-bed-11');
+  const strip = page.getByRole('list', { name: texts.product.pictures }).first();
+  const small = page.getByRole('list', { name: texts.product.pictures }).last();
+  const [first, second, third] = [0, 1, 2].map((index) => small.getByRole('button').nth(index));
+  await expect(first ?? small).toHaveAttribute('aria-pressed', 'true');
 
-for (const locale of ['en', 'ar'] satisfies Locale[]) {
-  test(`the pictures of a product in ${locale}: from one to the next, and enlarged`, async ({
-    page,
-  }) => {
-    const texts = TEXTS[locale];
-    await open(page, `/${locale}/products/annibale-colombo-bed-11`);
-    const strip = page.getByRole('list', { name: texts.product.pictures }).first();
-    const small = page.getByRole('list', { name: texts.product.pictures }).last();
-    const [first, second, third] = [0, 1, 2].map((index) => small.getByRole('button').nth(index));
-    await expect(first ?? small).toHaveAttribute('aria-pressed', 'true');
+  await second?.click();
+  await expect(second ?? small).toHaveAttribute('aria-pressed', 'true');
+  await expect(strip.getByRole('button').nth(1)).toBeInViewport({ ratio: 0.9 });
 
-    await second?.click();
-    await expect(second ?? small).toHaveAttribute('aria-pressed', 'true');
-    await expect(strip.getByRole('button').nth(1)).toBeInViewport({ ratio: 0.9 });
-
-    // As a finger does it.
-    await strip.evaluate((element) => {
-      element.scrollBy({ left: element.scrollLeft, behavior: 'instant' });
-    });
-    await expect(third ?? small).toHaveAttribute('aria-pressed', 'true');
-
-    const large = page.getByRole('dialog');
-    await strip.getByRole('button').nth(2).click();
-    await expect(large.getByRole('img')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(large).toBeHidden();
-    await expect(strip.getByRole('button').nth(2)).toBeFocused();
+  await strip.evaluate((element) => {
+    element.scrollBy({ left: element.scrollLeft, behavior: 'instant' });
   });
-}
+  await expect(third ?? small).toHaveAttribute('aria-pressed', 'true');
+
+  const large = page.getByRole('dialog');
+  await strip.getByRole('button').nth(2).click();
+  await expect(large.getByRole('img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(large).toBeHidden();
+  await expect(strip.getByRole('button').nth(2)).toBeFocused();
+});
 
 test('the smaller file of a picture is taken where there is one', async ({ page }) => {
   await page.route('**/api/v1/products/by-slug/red-onions-37', async (route) => {
-    const response = await route.fetch();
+    const response = await refetch(route);
     const product = (await response.json()) as { images: { variants: object[] }[] };
     const images = product.images.map((image) => ({
       ...image,

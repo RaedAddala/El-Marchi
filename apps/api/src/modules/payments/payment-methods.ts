@@ -1,18 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InvalidEnvironmentError, readEnvironment } from '../../platform/config/config.js';
-import type {
-  OnlineProvider,
-  Payable,
-  PaymentAdapter,
-  PaymentProvider,
-} from './payment-provider.js';
+import type { OnlineProvider, PaymentAdapter, PaymentProvider } from './payment-provider.js';
 import { konnect } from './providers/konnect/konnect.js';
 import { manual } from './providers/manual/manual.js';
 import { stripe } from './providers/stripe/stripe.js';
 
 const ADAPTERS: Readonly<Record<string, PaymentAdapter>> = { manual, stripe, konnect };
 
-/** The ways to pay that this store has turned on, in the order it names them. */
 @Injectable()
 export class PaymentMethods {
   private constructor(private readonly providers: readonly PaymentProvider[]) {}
@@ -34,11 +28,10 @@ export class PaymentMethods {
     return new PaymentMethods(providers);
   }
 
-  for(order: Payable): PaymentProvider[] {
-    return this.providers.filter((provider) => provider.supports(order));
+  for(currency: string): PaymentProvider[] {
+    return this.providers.filter((provider) => provider.supports(currency));
   }
 
-  /** Also for an order that was placed while it was offered. */
   findOnline(id: string): OnlineProvider | undefined {
     const provider = this.providers.find((one) => one.id === id);
     return provider?.kind === 'online' ? provider : undefined;

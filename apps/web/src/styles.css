@@ -1,9 +1,3 @@
-/*
- * The design system as a Tailwind theme; docs/design explains it. A colour is
- * named for what it is for, never for how it looks, and has a light and a dark
- * value side by side. Tailwind's own colours are switched off, so a colour
- * that is not in this list cannot be used.
- */
 @import 'tailwindcss';
 @import '@fontsource-variable/reem-kufi';
 @import '@fontsource/ibm-plex-sans-arabic/400.css';
@@ -18,35 +12,29 @@
   --color-transparent: transparent;
   --color-white: #ffffff;
 
-  /* Surfaces */
   --color-ground: light-dark(#fbfcfc, #101829);
   --color-surface: light-dark(#ffffff, #18223a);
   --color-line: light-dark(#d5dde8, #2e3b58);
   --color-edge: light-dark(#7a879e, #7a8aa8);
 
-  /* Text */
   --color-ink: light-dark(#17233f, #eaf0f8);
   --color-quiet: light-dark(#53607a, #a9b6cb);
 
-  /* What can be pressed: the blue of the doors */
   --color-action: light-dark(#1b4b91, #9cc0f0);
   --color-action-strong: light-dark(#12356b, #c4dbf8);
   --color-on-action: light-dark(#ffffff, #101829);
   --color-tint: light-dark(#e4ecf5, #22304f);
 
-  /* What needs attention */
   --color-danger: light-dark(#a81c5b, #f39abf);
   --color-danger-tint: light-dark(#f6e4ec, #3d1f33);
   --color-success: light-dark(#2f6146, #96cfb0);
   --color-success-tint: light-dark(#dfece4, #1d3a30);
 
-  /* The door-blue band and the footer: the same in both themes */
   --color-band: #1b4b91;
   --color-band-deep: #12356b;
   --color-on-band: #ffffff;
   --color-on-band-quiet: #e4edf6;
 
-  /* Plates that pictures stand on: light in both themes, as the pictures are */
   --color-plate-sky: #e4ecf5;
   --color-plate-straw: #faeccb;
   --color-plate-petal: #f6e4ec;
@@ -55,7 +43,6 @@
 
   --radius-*: initial;
   --radius-control: 6px;
-  /* The arch over a door */
   --radius-arch: 999px;
 
   --shadow-*: initial;
@@ -65,14 +52,12 @@
   --breakpoint-lg: 70rem;
   --container-page: 80rem;
 
-  /* Headings, from the largest to the smallest, and small print */
   --text-hero: clamp(2.5rem, 6vw, 5rem);
   --text-page: clamp(2rem, 4vw, 2.875rem);
   --text-section: 2.125rem;
   --text-part: 1.75rem;
   --text-note: 0.9375rem;
 
-  /* After 0.3 s: an answer that comes sooner makes nothing flash. */
   --animate-skeleton: appear 0.2s 0.3s both, pulse-soft 1.6s 0.5s ease-in-out infinite;
   @keyframes appear {
     from {
@@ -86,7 +71,6 @@
   }
 }
 
-/* Follows the device, unless an element says otherwise. */
 :root {
   color-scheme: light dark;
 }
@@ -105,7 +89,6 @@
     line-height: 1.6;
     -webkit-text-size-adjust: 100%;
   }
-  /* Arabic letters stand higher and hang lower. */
   :lang(ar) {
     line-height: 1.8;
   }
@@ -115,7 +98,7 @@
     font-family: var(--font-display);
     font-weight: 500;
     line-height: 1.2;
-    /* The spaces of Reem Kufi are narrow for Latin letters of this size. */
+    /* Reem Kufi has narrow spaces for Latin. */
     word-spacing: 0.12em;
     text-wrap: balance;
   }
@@ -132,9 +115,11 @@
     text-align: start;
   }
   th {
+    font-weight: 500;
+  }
+  thead th {
     color: var(--color-quiet);
     font-size: 0.875rem;
-    font-weight: 500;
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -167,14 +152,12 @@
     height: 1.5rem;
   }
 
-  app-skeleton {
-    display: block;
+  .skeleton {
     border-radius: var(--radius-control);
     background: var(--color-tint);
     animation: var(--animate-skeleton);
   }
 
-  /* A text field or a choice of the browser. */
   .control {
     width: 100%;
     min-height: 3rem;
@@ -196,7 +179,17 @@
     field-sizing: content;
   }
 
-  /* A radio button with its text, all of it to be pressed. */
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-control);
+    &:hover {
+      background: var(--color-tint);
+    }
+  }
+
   .choice {
     display: flex;
     gap: 0.75rem;
@@ -251,7 +244,6 @@
     }
   }
 
-  /* Under its button, by the end of the line; without anchors in the corner of the page. */
   .suggestions {
     position: absolute;
     z-index: 10;
@@ -284,8 +276,7 @@
   }
 }
 
-/* Behind a button on a phone, and always open beside a list. Outside of the layers: it takes
-   back what the look of the button says. */
+/* Outside of the layers, to override the utilities of the button. */
 @media (width >= 52rem) {
   @supports selector(::details-content) {
     .filters > summary {
@@ -297,7 +288,6 @@
   }
 }
 
-/* The page's own width and its margins. */
 @utility page {
   width: 100%;
   max-width: var(--container-page);
@@ -305,7 +295,16 @@
   padding-inline: clamp(1rem, 4vw, 2.5rem);
 }
 
-/* A picture on a plate: its white background disappears into the plate. */
+@utility link {
+  color: var(--color-action);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+  @variant hover {
+    color: var(--color-action-strong);
+  }
+}
+
 @utility on-plate {
   mix-blend-mode: multiply;
 }

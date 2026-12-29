@@ -1,6 +1,6 @@
 import {
   pageSchema,
-  problemSchema,
+  createdSchema,
   managedSellerSchema,
   sellerSchema,
   sellerSummarySchema,
@@ -11,8 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
 import { addCategory, addProduct, edit, newSlug } from './support/catalog.js';
 import { addPerson, signedIn, type Person } from './support/people.js';
-
-const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
+import { codeOf, refusal } from './support/problems.js';
 
 describe('the shops', () => {
   let api: TestApp;
@@ -32,7 +31,8 @@ describe('the shops', () => {
       .post('/api/v1/sellers')
       .send({ ownerId: owner.id, name })
       .expect(201);
-    return sellerSchema.parse(response.body);
+    const { id } = createdSchema.parse(response.body);
+    return sellerSchema.parse((await staff.get(`/api/v1/sellers/${id}`).expect(200)).body);
   };
   const act = (id: string, verb: string) => staff.post(`/api/v1/sellers/${id}/${verb}`);
   const shown = async () => {
@@ -55,13 +55,9 @@ describe('the shops', () => {
     expect([nobody.status, codeOf(nobody)]).toEqual([409, 'unknown_owner']);
   });
 
-  it('get an address of their own when the name is taken or has no letters for one', async () => {
+  it('take an address only one of them has', async () => {
     const first = await open(await addPerson(api), 'Le Souk');
-    const second = await open(await addPerson(api), 'Le Souk');
-    const arabic = await open(await addPerson(api), 'دكان');
-    expect(first.slug).toBe('le-souk');
-    expect(second.slug).toMatch(/^le-souk-[0-9a-f]{6}$/);
-    expect(arabic.slug).toMatch(/^shop-[0-9a-f]{6}$/);
+    const second = await open(await addPerson(api), 'Le Marché');
 
     const taken = await staff.patch(`/api/v1/sellers/${second.id}`).send({ slug: first.slug });
     expect([taken.status, codeOf(taken)]).toEqual([409, 'slug_taken']);
@@ -99,7 +95,7 @@ describe('the shops', () => {
     expect(await inStock('false')).toEqual([empty.slug]);
 
     await act(shop.id, 'suspend').expect(200);
-    expect(codeOf(await act(shop.id, 'suspend').expect(409))).toBe('invalid_transition');
+    expect(refusal(await act(shop.id, 'suspend'))).toEqual([409, 'invalid_transition']);
     expect((await shown()).some(({ slug }) => slug === shop.slug)).toBe(false);
     await api.http.get(`/api/v1/products/by-slug/${sold}`).expect(404);
     const managed = await staff.get('/api/v1/sellers/managed?status=suspended').expect(200);

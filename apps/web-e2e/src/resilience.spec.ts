@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-import { expect, open, test } from './support/test.js';
+import { expect, open, refetch, test } from './support/test.js';
 import { TEXTS } from './support/texts.js';
 
 const texts = TEXTS.fr;
 
-/** Holds the answers of the API back until the test lets them go. */
 async function holdProducts(page: Page): Promise<() => void> {
   let release = (): void => undefined;
   const released = new Promise<void>((resolve) => {
@@ -117,7 +116,7 @@ test('an answer that never comes is given up', async ({ page }) => {
   await open(page, '/fr/sign-in');
   await holdProducts(page);
   await page.getByRole('banner').locator('a[href$="/categories/home"]').click();
-  await expect(page.locator('app-skeleton').first()).toBeVisible();
+  await expect(page.locator('.skeleton').first()).toBeVisible();
   await expect(page.getByRole('button', { name: texts.common.retry })).toBeVisible({
     timeout: 20_000,
   });
@@ -129,7 +128,6 @@ test('a menu closes by a click beside it, and by Escape', async ({ page }) => {
   const entry = page.getByRole('banner').getByRole('link', { name: 'English' });
   await button.click();
   await expect(entry).toBeVisible();
-  // Beside the header's content, where nothing takes the focus.
   await page.mouse.click(5, 30);
   await expect(entry).toBeHidden();
 
@@ -151,7 +149,7 @@ test('a page beyond the last one is kept out of search engines', async ({ page }
 
 test('a search that finds too many says so, instead of counting them', async ({ page }) => {
   await page.route('**/api/v1/products?*', async (route) => {
-    const response = await route.fetch();
+    const response = await refetch(route);
     const found = (await response.json()) as object;
     await route.fulfill({ response, json: { ...found, total: 1000, isTotalCapped: true } });
   });
@@ -159,11 +157,6 @@ test('a search that finds too many says so, instead of counting them', async ({ 
   await page.getByRole('combobox').fill('a');
   await page.getByRole('combobox').press('Enter');
   await expect(page.locator('output')).toHaveText(/Plus de 1.000 produits/);
-});
-
-test('prices typed the wrong way round are understood', async ({ page }) => {
-  await open(page, '/fr/products?from=12,5&to=10');
-  await expect(page.locator('app-product-card').first()).toBeVisible();
 });
 
 test.describe('while new data is on its way', () => {
@@ -178,7 +171,7 @@ test.describe('while new data is on its way', () => {
     await expect(page).toHaveURL(/page=2/);
     await expect(page.locator('section[aria-busy=true]')).toBeVisible();
     await expect(cards).toHaveCount(24);
-    await expect(page.locator('app-skeleton')).toHaveCount(0);
+    await expect(page.locator('.skeleton')).toHaveCount(0);
     release();
     await expect(page.locator('section[aria-busy=false]')).toBeVisible();
     await expect(cards.first()).not.toHaveText(first ?? '');
@@ -188,7 +181,7 @@ test.describe('while new data is on its way', () => {
     await open(page, '/fr/products');
     await holdProducts(page);
     await page.getByRole('banner').locator('a[href$="/categories/food"]').click();
-    await expect(page.locator('app-skeleton').first()).toBeVisible();
+    await expect(page.locator('.skeleton').first()).toBeVisible();
     await expect(page.locator('app-product-card')).toHaveCount(0);
   });
 

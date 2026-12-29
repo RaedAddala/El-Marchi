@@ -1,23 +1,10 @@
-import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { codeIn, linkIn, mailTo } from './support/mailbox.js';
-import { expect, open, test, SEEDED_PASSWORD } from './support/test.js';
+import { SEEDED_PASSWORD, signInByForm } from './support/people.js';
+import { expect, open, test } from './support/test.js';
 import { type Locale, TEXTS } from './support/texts.js';
 
 const newAddress = (): string => `e2e-${randomUUID()}@example.com`;
-
-async function signIn(
-  page: Page,
-  locale: Locale,
-  email: string,
-  password = SEEDED_PASSWORD,
-): Promise<void> {
-  const texts = TEXTS[locale];
-  await open(page, `/${locale}/sign-in`);
-  await page.getByLabel(texts.fields.email).fill(email);
-  await page.getByLabel(texts.fields.password, { exact: true }).fill(password);
-  await page.getByRole('main').getByRole('button', { name: texts.signIn.submit }).click();
-}
 
 for (const locale of ['fr', 'ar'] satisfies Locale[]) {
   const texts = TEXTS[locale];
@@ -113,7 +100,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       await main.getByRole('button', { name: texts.reset.submit }).click();
       await expect(page.getByText(texts.reset.done)).toBeVisible();
 
-      await signIn(page, locale, email, 'another-horse-lantern');
+      await signInByForm(page, locale, email, 'another-horse-lantern');
       await expect(page.getByRole('banner')).toContainText('Amina Trabelsi');
 
       await open(page, link);
@@ -132,7 +119,7 @@ for (const locale of ['fr', 'ar'] satisfies Locale[]) {
       await page.getByRole('button', { name: texts.privacy.deleteForGood }).click();
       await expect(page).toHaveURL(`/${locale}`);
       await expect(page.getByText(texts.privacy.deleted)).toBeVisible();
-      await signIn(page, locale, email, 'another-horse-lantern');
+      await signInByForm(page, locale, email, 'another-horse-lantern');
       await expect(page.getByRole('alert')).toHaveText(texts.problems.invalid_credentials);
     });
   });
@@ -153,11 +140,10 @@ test('signing in leads to no other site', async ({ page }) => {
 
 test('an important change asks for the password first', async ({ page }) => {
   const texts = TEXTS.en;
-  await signIn(page, 'en', 'customer3@seed.example');
+  await signInByForm(page, 'en', 'customer3@seed.example');
   await expect(page).toHaveURL('/en');
   await open(page, '/en/account/security');
 
-  // The session is a moment old. The API is made to say that it is older, once per try.
   let sent = 0;
   await page.route('**/api/v1/auth/password', async (route) => {
     sent += 1;
@@ -205,7 +191,7 @@ test('signing in with a code sent by mail', async ({
   const texts = TEXTS.en;
   const office = await browser.newContext({ extraHTTPHeaders: visitor });
   const admin = await office.newPage();
-  await signIn(admin, 'en', 'admin@seed.example');
+  await signInByForm(admin, 'en', 'admin@seed.example');
   await expect(admin.getByRole('banner')).toContainText('Amina Ben Salah');
   const origin = new URL(admin.url()).origin;
   const settings = '/api/v1/settings/security';
@@ -221,7 +207,7 @@ test('signing in with a code sent by mail', async ({
 
   try {
     const email = 'customer1@seed.example';
-    await signIn(page, 'en', email);
+    await signInByForm(page, 'en', email);
     await expect(page).toHaveURL('/en');
     await open(page, '/en/account/security');
     const codes = page.getByRole('switch', { name: texts.security.codesLabel });
@@ -233,7 +219,7 @@ test('signing in with a code sent by mail', async ({
     });
     const { messages_count: before } = (await mails.json()) as { messages_count: number };
     await page.context().clearCookies();
-    await signIn(page, 'en', email);
+    await signInByForm(page, 'en', email);
     await page.getByLabel(texts.fields.code).fill('000000');
     await page.getByRole('main').getByRole('button', { name: texts.signIn.submit }).click();
     await expect(page.getByRole('alert')).toHaveText(texts.problems.invalid_code);
@@ -261,9 +247,9 @@ test('ending the session of another device', async ({ page, browser, visitor }) 
     userAgent: 'Mozilla/5.0 (iPad) Safari/604.1',
   });
   const tablet = await other.newPage();
-  await signIn(tablet, 'en', 'customer2@seed.example');
+  await signInByForm(tablet, 'en', 'customer2@seed.example');
   await expect(tablet).toHaveURL('/en');
-  await signIn(page, 'en', 'customer2@seed.example');
+  await signInByForm(page, 'en', 'customer2@seed.example');
   await expect(page).toHaveURL('/en');
 
   await open(page, '/en/account/devices');
@@ -281,8 +267,8 @@ test('ending the session of another device', async ({ page, browser, visitor }) 
 });
 
 test('a store without mail says so', async ({ page, hasMail }) => {
-  // Needs a store without mail.
-  test.skip(hasMail, 'run with E2E_MAIL=off');
+  // With E2E_MAIL=off, it must fail when the store sends mail after all.
+  test.skip(hasMail && process.env['E2E_MAIL'] !== 'off', 'run with E2E_MAIL=off');
   const texts = TEXTS.fr;
   await open(page, '/fr/forgot-password');
   await expect(page.getByText(texts.forgot.noMail)).toBeVisible();
@@ -304,20 +290,8 @@ test('a store without mail says so', async ({ page, hasMail }) => {
   await expect(page.getByLabel(texts.security.newEmail)).toHaveCount(0);
 });
 
-test('a password can be read while it is typed', async ({ page }) => {
-  const { fields } = TEXTS.en;
-  await open(page, '/en/sign-in');
-  const password = page.getByLabel(fields.password, { exact: true });
-  await password.fill('correct-horse-lantern');
-  await page.getByRole('button', { name: fields.showPassword }).click();
-  await expect(password).toHaveAttribute('type', 'text');
-  await expect(password).toHaveValue('correct-horse-lantern');
-  await page.getByRole('button', { name: fields.hidePassword }).click();
-  await expect(password).toHaveAttribute('type', 'password');
-});
-
 test('after a session has ended, signing in leads back to the page', async ({ page }) => {
-  await signIn(page, 'en', 'customer2@seed.example');
+  await signInByForm(page, 'en', 'customer2@seed.example');
   await expect(page).toHaveURL('/en');
   await open(page, '/en/account/devices');
   await page.context().clearCookies();

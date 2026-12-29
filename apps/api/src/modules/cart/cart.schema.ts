@@ -1,32 +1,16 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  integer,
-  primaryKey,
-  snakeCase,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, integer, primaryKey, snakeCase, text, uuid } from 'drizzle-orm/pg-core';
+import { id, moment, now } from '../../platform/db/columns.js';
 import { products } from '../catalog/catalog.schema.js';
 import { userId } from '../identity/identity.schema.js';
-
-const moment = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
 export const carts = snakeCase.table(
   'carts',
   {
-    id: uuid()
-      .primaryKey()
-      .default(sql`uuidv7()`),
+    id: id(),
     userId: uuid().unique().references(userId, { onDelete: 'cascade' }),
-    /** Of somebody who is not signed in. */
     tokenHash: text().unique(),
-    /** Only a guest's cart runs out. */
-    expiresAt: timestamp({ withTimezone: true }),
-    createdAt: moment(),
-    updatedAt: moment(),
+    expiresAt: moment(),
   },
   (table) => [
     check('carts_one_owner', sql`(${table.userId} is null) <> (${table.tokenHash} is null)`),
@@ -47,14 +31,12 @@ export const cartLines = snakeCase.table(
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     quantity: integer().notNull(),
-    /** Only to say that the price has changed since, never to charge. */
+    /** Only to show that the price has changed, never to charge. */
     seenPriceMinor: integer().notNull(),
-    createdAt: moment(),
-    updatedAt: moment(),
+    createdAt: now(),
   },
   (table) => [
     primaryKey({ columns: [table.cartId, table.productId] }),
-    // MAX_LINE_QUANTITY of the contracts.
     check('cart_lines_quantity_in_range', sql`${table.quantity} between 1 and 99`),
     index('cart_lines_product_id').on(table.productId),
   ],

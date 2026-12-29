@@ -1,13 +1,15 @@
 import * as z from 'zod/mini';
 import { productImageSchema } from '../catalog/image.js';
-import { listQuerySchema, searchQuerySchema } from '../common/list.js';
+import { shopSchema } from '../catalog/product.js';
+import { searchQuerySchema } from '../common/list.js';
 import { MAX_AMOUNT, moneySchema } from '../common/money.js';
+import { pageQuerySchema } from '../common/pagination.js';
 import { slugSchema } from '../common/slug.js';
 import type { Transition } from '../common/transitions.js';
 import { addressSchema } from './address.js';
 import { shippingZoneSchema } from './shipping.js';
 
-/** `to_collect`: the money changes hands with the parcels. */
+/** `to_collect`: paid on delivery. */
 export const PAYMENT_STATUSES = ['unpaid', 'to_collect', 'paid', 'refunded', 'cancelled'] as const;
 
 const paymentStatusSchema = z.enum(PAYMENT_STATUSES);
@@ -18,7 +20,6 @@ export type PaymentAction = 'receive' | 'collect' | 'cancel' | 'refund';
 
 export const PAYMENT_TRANSITIONS = [
   { from: 'unpaid', action: 'receive', to: 'paid' },
-  // Too late: it is given back.
   { from: 'cancelled', action: 'receive', to: 'paid' },
   { from: 'to_collect', action: 'collect', to: 'paid' },
   { from: 'unpaid', action: 'cancel', to: 'cancelled' },
@@ -26,7 +27,6 @@ export const PAYMENT_TRANSITIONS = [
   { from: 'paid', action: 'refund', to: 'refunded' },
 ] as const satisfies readonly Transition<PaymentStatus, PaymentAction>[];
 
-/** Of the part of an order that one shop sends. */
 export const SELLER_ORDER_STATUSES = [
   'pending',
   'confirmed',
@@ -35,13 +35,16 @@ export const SELLER_ORDER_STATUSES = [
   'cancelled',
 ] as const;
 
-const sellerOrderStatusSchema = z.enum(SELLER_ORDER_STATUSES);
+export type SellerOrderStatus = (typeof SELLER_ORDER_STATUSES)[number];
 
-export type SellerOrderStatus = z.infer<typeof sellerOrderStatusSchema>;
+export const SELLER_ORDER_STATES = ['awaiting_payment', ...SELLER_ORDER_STATUSES] as const;
+
+export const sellerOrderStateSchema = z.enum(SELLER_ORDER_STATES);
+
+export type SellerOrderState = z.infer<typeof sellerOrderStateSchema>;
 
 export type SellerOrderAction = 'confirm' | 'ship' | 'deliver' | 'cancel';
 
-/** What is on its way can no longer be cancelled. */
 export const SELLER_ORDER_TRANSITIONS = [
   { from: 'pending', action: 'confirm', to: 'confirmed' },
   { from: 'confirmed', action: 'ship', to: 'shipped' },
@@ -50,107 +53,117 @@ export const SELLER_ORDER_TRANSITIONS = [
   { from: 'confirmed', action: 'cancel', to: 'cancelled' },
 ] as const satisfies readonly Transition<SellerOrderStatus, SellerOrderAction>[];
 
-const itemSchema = z.object({
+const quotedItemSchema = z.object({
   productId: z.uuid(),
-  slug: slugSchema,
   name: z.string(),
-  /** Of the name. */
   locale: z.string(),
-  image: z.nullable(productImageSchema),
-  price: moneySchema,
   quantity: z.int(),
   total: moneySchema,
 });
 
-export type OrderItem = z.infer<typeof itemSchema>;
+const soldItemSchema = z.extend(quotedItemSchema, { price: moneySchema });
 
-const shopSchema = z.object({ slug: slugSchema, name: z.string() });
+const itemSchema = z.extend(soldItemSchema, {
+  slug: slugSchema,
+  image: z.nullable(productImageSchema),
+});
 
-/** Names and amounts are those of the moment the order was placed. */
-const parcelSchema = z.object({
+const parcelSummarySchema = z.object({
   id: z.uuid(),
-  shop: shopSchema,
-  status: sellerOrderStatusSchema,
-  items: z.array(itemSchema),
-  shipping: moneySchema,
+  shop: z.pick(shopSchema, { name: true }),
+  state: sellerOrderStateSchema,
   total: moneySchema,
 });
 
-export type Parcel = z.infer<typeof parcelSchema>;
-
-export const deliverySchema = z.omit(addressSchema, { id: true, createdAt: true, updatedAt: true });
+const deliverySchema = z.omit(addressSchema, { id: true });
 
 export type Delivery = z.infer<typeof deliverySchema>;
 
-const shared = {
-  /** What people say on the phone. */
+export const orderSchema = z.object({
+  id: z.uuid(),
   number: z.string(),
   paymentStatus: paymentStatusSchema,
   paymentMethod: z.string(),
-  /** `null` once the account is gone and nobody has to keep it any longer. */
   delivery: z.nullable(deliverySchema),
   createdAt: z.iso.datetime(),
-};
-
-export const orderSchema = z.object({
-  id: z.uuid(),
-  ...shared,
-  /** Where to send the money, for an order that is not paid yet. */
   paymentInstructions: z.nullable(z.string()),
   payBy: z.nullable(z.iso.datetime()),
-  /** Online, now: `POST /me/orders/{id}/pay`. */
   canBePaid: z.boolean(),
-  parcels: z.array(parcelSchema),
-  subtotal: moneySchema,
-  shipping: moneySchema,
+  parcels: z.array(
+    z.extend(z.omit(parcelSummarySchema, { total: true }), {
+      items: z.array(itemSchema),
+      shipping: moneySchema,
+    }),
+  ),
   total: moneySchema,
-  /** The tax within `total`, for a store that shows it. */
   tax: z.nullable(moneySchema),
-  /** The share of `total` that is not to be paid, or to be given back. */
   cancelled: moneySchema,
-  /** What was given back already. */
   refunded: moneySchema,
   canBeCancelled: z.boolean(),
 });
 
 export type Order = z.infer<typeof orderSchema>;
 
-/** What a shop sees of it: its own part, and where that goes. */
-export const sellerOrderSchema = z.extend(parcelSchema, { orderId: z.uuid(), ...shared });
+export const orderSummarySchema = z.extend(
+  z.pick(orderSchema, { id: true, number: true, createdAt: true, total: true }),
+  {
+    parcels: z.array(
+      z.extend(z.omit(parcelSummarySchema, { total: true }), {
+        items: z.array(z.pick(itemSchema, { productId: true, name: true, image: true })),
+      }),
+    ),
+  },
+);
+
+export type OrderSummary = z.infer<typeof orderSummarySchema>;
+
+export const placedOrderSchema = z.pick(orderSchema, { id: true, canBePaid: true });
+
+export type PlacedOrder = z.infer<typeof placedOrderSchema>;
+
+export const managedOrderSchema = z.extend(
+  z.pick(orderSchema, { id: true, paymentStatus: true, total: true, refunded: true }),
+  { canConfirmPayment: z.boolean(), parcels: z.array(parcelSummarySchema) },
+);
+
+export type ManagedOrder = z.infer<typeof managedOrderSchema>;
+
+export const sellerOrderSummarySchema = z.extend(parcelSummarySchema, {
+  number: z.string(),
+  paymentStatus: paymentStatusSchema,
+  createdAt: z.iso.datetime(),
+});
+
+export type SellerOrderSummary = z.infer<typeof sellerOrderSummarySchema>;
+
+export const sellerOrderSchema = z.extend(sellerOrderSummarySchema, {
+  orderId: z.uuid(),
+  paymentMethod: z.string(),
+  delivery: z.nullable(deliverySchema),
+  items: z.array(soldItemSchema),
+  shipping: moneySchema,
+});
 
 export type SellerOrder = z.infer<typeof sellerOrderSchema>;
 
-/** `pending` is what a shop can begin with; until it is paid, it is `awaiting_payment`. */
-export const SELLER_ORDER_STATES = ['awaiting_payment', ...SELLER_ORDER_STATUSES] as const;
-
-export const sellerOrderStateSchema = z.enum(SELLER_ORDER_STATES);
-
-export type SellerOrderState = z.infer<typeof sellerOrderStateSchema>;
-
-/** `q` is a part of the number. */
 export const listSellerOrdersQuerySchema = z.extend(
-  z.extend(listQuerySchema(['created_at'], 'desc'), searchQuerySchema.shape),
+  z.extend(pageQuerySchema, searchQuerySchema.shape),
   { state: z.optional(sellerOrderStateSchema) },
 );
 
 export type ListSellerOrdersQuery = z.infer<typeof listSellerOrdersQuerySchema>;
 
-/** What the cart costs, sent to one address. */
 export const quoteSchema = z.object({
   parcels: z.array(
     z.object({
-      shop: shopSchema,
-      items: z.array(itemSchema),
+      shop: z.pick(shopSchema, { name: true }),
+      items: z.array(quotedItemSchema),
       zone: z.nullable(shippingZoneSchema),
-      /** `null`: this shop does not send there. */
       shipping: z.nullable(moneySchema),
     }),
   ),
-  subtotal: moneySchema,
-  shipping: moneySchema,
   total: moneySchema,
   tax: z.nullable(moneySchema),
-  /** The code of what stands in the way of ordering it. */
   problem: z.nullable(z.string()),
   paymentMethods: z.array(z.string()),
 });
@@ -164,7 +177,7 @@ export type QuoteQuery = z.infer<typeof quoteQuerySchema>;
 export const placeOrderSchema = z.object({
   addressId: z.uuid(),
   paymentMethod: z.string().check(z.minLength(1), z.maxLength(40)),
-  /** The sum the customer saw and agreed to. Another one is not charged. */
+  /** The sum the customer agreed to. Another one is not charged. */
   total: z.int().check(z.minimum(0), z.maximum(MAX_AMOUNT)),
 });
 

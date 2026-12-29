@@ -9,7 +9,13 @@ export interface PaginationText {
   readonly page: (page: number) => string;
 }
 
-/** 0 stands for a gap. */
+const LAST_PAGE = 10_000;
+
+export function pageNumber(text: string | undefined): number {
+  const page = Math.trunc(Number(text));
+  return page >= 1 && page <= LAST_PAGE ? page : 1;
+}
+
 function pagesAround(current: number, last: number): number[] {
   const near = [1, current - 1, current, current + 1, last].filter(
     (page) => page >= 1 && page <= last,
@@ -36,7 +42,7 @@ function pagesAround(current: number, last: number): number[] {
                 queryParamsHandling="merge"
                 rel="prev"
                 [attr.aria-label]="text().previous"
-                class="grid size-11 place-items-center rounded-control hover:bg-tint"
+                class="icon-button"
               >
                 <app-icon name="chevron" class="size-5 -scale-x-100 rtl:scale-x-100" />
               </a>
@@ -53,7 +59,7 @@ function pagesAround(current: number, last: number): number[] {
                   queryParamsHandling="merge"
                   [attr.aria-label]="text().page(number)"
                   [attr.aria-current]="number === page() ? 'page' : null"
-                  class="grid size-11 place-items-center rounded-control font-medium tabular-nums hover:bg-tint aria-[current=page]:bg-action aria-[current=page]:text-on-action"
+                  class="icon-button font-medium tabular-nums hover:bg-tint aria-[current=page]:bg-action aria-[current=page]:text-on-action"
                   >{{ number }}</a
                 >
               }
@@ -67,7 +73,7 @@ function pagesAround(current: number, last: number): number[] {
                 queryParamsHandling="merge"
                 rel="next"
                 [attr.aria-label]="text().next"
-                class="grid size-11 place-items-center rounded-control hover:bg-tint"
+                class="icon-button"
               >
                 <app-icon name="chevron" class="size-5 rtl:-scale-x-100" />
               </a>
@@ -87,7 +93,6 @@ export class Pagination {
   protected readonly last = computed(() => Math.ceil(this.total() / this.pageSize()));
   protected readonly pages = computed(() => pagesAround(this.page(), this.last()));
 
-  /** The first page is the list itself, and has one address. */
   protected paramsOf(page: number): { page: number | null } {
     return { page: page === 1 ? null : page };
   }

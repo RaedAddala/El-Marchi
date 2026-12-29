@@ -1,17 +1,58 @@
-import type { Order, OrderItem, Parcel, SellerOrder } from '@el-marchi/contracts';
+import type {
+  ManagedOrder,
+  Money,
+  Order,
+  OrderSummary,
+  SellerOrder,
+  SellerOrderSummary,
+} from '@el-marchi/contracts';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../platform/db/db.js';
-import { ProductsService, type Offer } from '../catalog/index.js';
+import { ProductsService } from '../catalog/index.js';
 import {
   selectItems,
-  selectOrders,
   selectParts,
   type OrderItemRow,
   type OrderRow,
   type SellerOrderRow,
 } from './orders.queries.js';
 
-/** Rows of the database as the contracts have them, many at a time. */
+export const LISTED = [
+  'id',
+  'number',
+  'createdAt',
+  'paymentStatus',
+  'totalMinor',
+  'currency',
+] as const;
+
+export const SHOWN = [
+  ...LISTED,
+  'paymentMethod',
+  'paymentInstructions',
+  'payBy',
+  'delivery',
+  'taxMinor',
+  'refundedMinor',
+] as const;
+
+export const MANAGED = [
+  'id',
+  'paymentStatus',
+  'paymentInstructions',
+  'totalMinor',
+  'refundedMinor',
+  'currency',
+] as const;
+
+const PART = ['id', 'orderId', 'shopName', 'status'] as const;
+const FEES = ['subtotalMinor', 'shippingMinor'] as const;
+
+type Row<Names extends readonly (keyof OrderRow)[]> = Pick<OrderRow, Names[number]>;
+type ListedPart = Pick<SellerOrderRow, 'id' | 'shopName' | (typeof FEES)[number]> &
+  Pick<OrderRow, 'number' | 'paymentStatus' | 'currency' | 'createdAt'> &
+  Pick<SellerOrderSummary, 'state'>;
+
 @Injectable()
 export class OrderReader {
   constructor(
@@ -19,120 +60,160 @@ export class OrderReader {
     private readonly products: ProductsService,
   ) {}
 
-  async orders(rows: readonly OrderRow[]): Promise<Order[]> {
-    const parts = await selectParts(
-      this.db.tx,
-      rows.map(({ id }) => id),
-    );
-    const parcels = await this.parcels(parts, rows);
+  async list(rows: readonly Row<typeof LISTED>[]): Promise<OrderSummary[]> {
+    const parts = await selectParts(this.db.tx, idsOf(rows), ...PART);
+    const items = await selectItems(this.db.tx, idsOf(parts), 'sellerOrderId', 'productId', 'name');
+    const cards = await this.products.cardsOf(productsOf(items));
+    return rows.map((order) => ({
+      id: order.id,
+      number: order.number,
+      createdAt: order.createdAt.toISOString(),
+      total: moneyIn(order.currency)(order.totalMinor),
+      parcels: parts
+        .filter(({ orderId }) => orderId === order.id)
+        .map((part) => ({
+          ...parcelOf(part, order),
+          items: items
+            .filter(({ sellerOrderId }) => sellerOrderId === part.id)
+            .map(({ productId, name }) => ({
+              ...{ productId, name },
+              image: cards.get(productId)?.image ?? null,
+            })),
+        })),
+    }));
+  }
+
+  async read(rows: readonly Row<typeof SHOWN>[]): Promise<Order[]> {
+    const parts = await selectParts(this.db.tx, idsOf(rows), ...PART, ...FEES);
+    const items = await selectItems(this.db.tx, idsOf(parts), 'sellerOrderId', ...SOLD);
+    const cards = await this.products.cardsOf(productsOf(items));
     return rows.map((order) => {
+      const money = moneyIn(order.currency);
       const own = parts.filter(({ orderId }) => orderId === order.id);
-      return toOrder(
-        order,
-        own.map(({ id }) => parcels.get(id)).filter((parcel) => parcel !== undefined),
-      );
-    });
-  }
-
-  async sellerOrders(parts: readonly SellerOrderRow[]): Promise<SellerOrder[]> {
-    const rows = await selectOrders(this.db.tx, [...new Set(parts.map(({ orderId }) => orderId))]);
-    const orders = new Map(rows.map((order) => [order.id, order]));
-    const parcels = await this.parcels(parts, rows);
-    return parts.flatMap(({ id, orderId }) => {
-      const [order, parcel] = [orders.get(orderId), parcels.get(id)];
-      return order && parcel ? [{ ...parcel, orderId, ...shared(order) }] : [];
-    });
-  }
-
-  private async parcels(
-    parts: readonly SellerOrderRow[],
-    orders: readonly OrderRow[],
-  ): Promise<ReadonlyMap<string, Parcel>> {
-    const items = await selectItems(
-      this.db.tx,
-      parts.map(({ id }) => id),
-    );
-    const ids = [...new Set(items.map(({ productId }) => productId))];
-    // Only for the pictures and the way there: the names are those that were ordered.
-    const offers = await this.products.offers(ids, orders[0]?.locale ?? '');
-    const currencies = new Map(orders.map(({ id, currency }) => [id, currency]));
-    return new Map(
-      parts.map((part) => {
-        const money = moneyIn(currencies.get(part.orderId) ?? '');
-        const own = items.filter(({ sellerOrderId }) => sellerOrderId === part.id);
-        const slug = offers.get(own[0]?.productId ?? '')?.product.seller.slug ?? '';
-        const parcel: Parcel = {
-          id: part.id,
-          shop: { slug, name: part.shopName },
-          status: part.status,
-          items: own.flatMap((item) => toItem(item, offers.get(item.productId), money)),
+      const cancelled = own.filter(({ status }) => status === 'cancelled');
+      const isUnpaid = order.paymentStatus === 'unpaid';
+      return {
+        id: order.id,
+        number: order.number,
+        paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod,
+        delivery: order.delivery,
+        createdAt: order.createdAt.toISOString(),
+        paymentInstructions: isUnpaid ? order.paymentInstructions : null,
+        payBy: isUnpaid ? (order.payBy?.toISOString() ?? null) : null,
+        canBePaid: canBePaid(order, new Date()),
+        parcels: own.map((part) => ({
+          ...parcelOf(part, order),
+          items: items
+            .filter(({ sellerOrderId }) => sellerOrderId === part.id)
+            .map((item) => ({
+              ...soldOf(item, money),
+              slug: cards.get(item.productId)?.slug ?? '',
+              image: cards.get(item.productId)?.image ?? null,
+            })),
           shipping: money(part.shippingMinor),
-          total: money(part.subtotalMinor + part.shippingMinor),
-        };
-        return [part.id, parcel];
-      }),
-    );
+        })),
+        total: money(order.totalMinor),
+        tax: order.taxMinor === null ? null : money(order.taxMinor),
+        cancelled: money(cancelled.reduce((sum, part) => sum + totalOf(part), 0)),
+        refunded: money(order.refundedMinor),
+        canBeCancelled: canBeCancelled(order, own),
+      };
+    });
+  }
+
+  async managed(order: Row<typeof MANAGED>): Promise<ManagedOrder> {
+    const money = moneyIn(order.currency);
+    const parts = await selectParts(this.db.tx, [order.id], 'id', 'shopName', 'status', ...FEES);
+    return {
+      id: order.id,
+      paymentStatus: order.paymentStatus,
+      total: money(order.totalMinor),
+      refunded: money(order.refundedMinor),
+      canConfirmPayment: isConfirmedByHand(order),
+      parcels: parts.map((part) => ({ ...parcelOf(part, order), total: money(totalOf(part)) })),
+    };
+  }
+
+  async sellerOrder(
+    part: ListedPart &
+      Pick<SellerOrderRow, 'orderId'> &
+      Pick<OrderRow, 'paymentMethod' | 'delivery'>,
+  ): Promise<SellerOrder> {
+    const money = moneyIn(part.currency);
+    const items = await selectItems(this.db.tx, [part.id], ...SOLD);
+    return {
+      ...listedPart(part),
+      orderId: part.orderId,
+      paymentMethod: part.paymentMethod,
+      delivery: part.delivery,
+      items: items.map((item) => soldOf(item, money)),
+      shipping: money(part.shippingMinor),
+    };
   }
 }
+
+const SOLD = ['productId', 'name', 'locale', 'priceMinor', 'quantity'] as const;
+
+const idsOf = (rows: readonly { readonly id: string }[]): string[] => rows.map(({ id }) => id);
+
+const productsOf = (items: readonly Pick<OrderItemRow, 'productId'>[]): string[] => [
+  ...new Set(items.map(({ productId }) => productId)),
+];
+
+export const totalOf = (part: Pick<SellerOrderRow, (typeof FEES)[number]>): number =>
+  part.subtotalMinor + part.shippingMinor;
 
 export const moneyIn =
   (currency: string) =>
-  (amount: number): { amount: number; currency: string } => ({ amount, currency });
+  (amount: number): Money => ({ amount, currency });
 
-function toItem(
-  { productId, name, locale, priceMinor, quantity }: OrderItemRow,
-  offer: Offer | undefined,
+const soldOf = (
+  { productId, name, locale, priceMinor, quantity }: Pick<OrderItemRow, (typeof SOLD)[number]>,
   money: ReturnType<typeof moneyIn>,
-): OrderItem[] {
-  if (!offer) return [];
-  const { slug, image } = offer.product;
-  const [price, total] = [money(priceMinor), money(priceMinor * quantity)];
-  return [{ productId, slug, name, locale, image, price, quantity, total }];
-}
-
-const shared = (order: OrderRow) => ({
-  number: order.number,
-  paymentStatus: order.paymentStatus,
-  paymentMethod: order.paymentMethod,
-  delivery: order.delivery,
-  createdAt: order.createdAt.toISOString(),
+) => ({
+  ...{ productId, name, locale, quantity },
+  price: money(priceMinor),
+  total: money(priceMinor * quantity),
 });
 
-/** What is paid elsewhere, and not by a transfer. */
-export const isPaidOnline = (
-  order: Pick<OrderRow, 'paymentStatus' | 'paymentInstructions'>,
-): boolean => order.paymentStatus === 'unpaid' && order.paymentInstructions === null;
+const parcelOf = (
+  { id, shopName, status }: Pick<SellerOrderRow, 'id' | 'shopName' | 'status'>,
+  { paymentStatus }: Pick<OrderRow, 'paymentStatus'>,
+) => {
+  const isAwaiting = status === 'pending' && paymentStatus === 'unpaid';
+  return {
+    id,
+    shop: { name: shopName },
+    state: isAwaiting ? ('awaiting_payment' as const) : status,
+  };
+};
 
-export const canBePaid = (order: OrderRow, now: Date): boolean =>
+export const listedPart = (part: ListedPart): SellerOrderSummary => ({
+  id: part.id,
+  shop: { name: part.shopName },
+  state: part.state,
+  total: moneyIn(part.currency)(totalOf(part)),
+  number: part.number,
+  paymentStatus: part.paymentStatus,
+  createdAt: part.createdAt.toISOString(),
+});
+
+type Payable = Pick<OrderRow, 'paymentStatus' | 'paymentInstructions'>;
+
+export const isPaidOnline = (order: Payable): boolean =>
+  order.paymentStatus === 'unpaid' && order.paymentInstructions === null;
+
+export const isConfirmedByHand = (order: Payable): boolean =>
+  order.paymentStatus === 'unpaid' && order.paymentInstructions !== null;
+
+export const canBePaid = (order: Payable & Pick<OrderRow, 'payBy'>, now: Date): boolean =>
   isPaidOnline(order) && order.payBy !== null && order.payBy > now;
 
-/** Until a shop has begun with it. */
 export const canBeCancelled = (
   { paymentStatus }: Pick<OrderRow, 'paymentStatus'>,
   parts: readonly Pick<SellerOrderRow, 'status'>[],
 ): boolean =>
-  paymentStatus !== 'cancelled' &&
   paymentStatus !== 'refunded' &&
   parts.some(({ status }) => status === 'pending') &&
   parts.every(({ status }) => status === 'pending' || status === 'cancelled');
-
-function toOrder(order: OrderRow, parcels: Parcel[]): Order {
-  const money = moneyIn(order.currency);
-  const cancelled = parcels.filter(({ status }) => status === 'cancelled');
-  const isUnpaid = order.paymentStatus === 'unpaid';
-  return {
-    id: order.id,
-    ...shared(order),
-    paymentInstructions: isUnpaid ? order.paymentInstructions : null,
-    payBy: isUnpaid ? (order.payBy?.toISOString() ?? null) : null,
-    canBePaid: canBePaid(order, new Date()),
-    parcels,
-    subtotal: money(order.subtotalMinor),
-    shipping: money(order.shippingMinor),
-    total: money(order.totalMinor),
-    tax: order.taxMinor === null ? null : money(order.taxMinor),
-    cancelled: money(cancelled.reduce((sum, { total }) => sum + total.amount, 0)),
-    refunded: money(order.refundedMinor),
-    canBeCancelled: canBeCancelled(order, parcels),
-  };
-}

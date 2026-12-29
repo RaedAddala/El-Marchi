@@ -59,7 +59,6 @@ export const CURRENT_VERSION = 3;
 
 const samples = resource({ path: 'samples', schema: sampleSchema });
 
-/** Hold it, in the test's database, to keep the slow request in flight. */
 export const SLOW_SAMPLE_LOCK = 4711;
 
 @OpenToAll()
@@ -67,7 +66,7 @@ export const SLOW_SAMPLE_LOCK = 4711;
 export class SamplesController {
   constructor(private readonly db: Db) {}
 
-  @samples.Create({ body: createSampleSchema })
+  @samples.Create({ body: createSampleSchema, answer: sampleSchema })
   async create(body: CreateSample): Promise<Sample & { quantity: number }> {
     await this.db.tx.insert(settings).values({ key: body.key, value: body.value });
     return { id: randomUUID(), key: body.key, value: body.value, quantity: body.quantity };
@@ -91,9 +90,7 @@ export class SamplesController {
     );
   }
 
-  /**
-   * Declared before the routes below on purpose: `/samples/wide` must not be taken for an id.
-   */
+  /** Declared first on purpose: `/samples/wide` must not be taken for an id. */
   @samples.Read()
   read(id: string): Sample {
     if (id !== KNOWN_ID) throw new ProblemException(404, 'sample_not_found');

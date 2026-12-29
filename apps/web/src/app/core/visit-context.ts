@@ -1,4 +1,4 @@
 export interface VisitContext {
-  readonly address?: string;
+  readonly caller: Readonly<Record<string, string>>;
   readonly publicOrigin?: string;
 }

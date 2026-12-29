@@ -1,12 +1,9 @@
 {
   "title": "Gestion",
-  "nothing": "Rien ici.",
   "any": "Tous",
   "filter": "Chercher",
   "state": "État",
   "shop": "Boutique",
-  "when": "Quand",
-  "slug": "Adresse de la page",
   "slugHint": "Lettres minuscules, chiffres et tirets. Les liens vers l’ancienne adresse ne marcheront plus.",
   "slugHintNew": "Laissez vide pour la créer à partir du nom.",
   "overtaken": "Quelqu’un d’autre vient d’enregistrer une modification.",
@@ -29,7 +26,6 @@
   "overview": {
     "noTerms": "Personne ne peut encore commander chez vous : indiquez vos frais de livraison.",
     "refunds": "{count, plural, one {# remboursement attend que quelqu’un envoie l’argent.} other {# remboursements attendent que quelqu’un envoie l’argent.}}",
-    "sales": "Les 30 derniers jours",
     "lowStock": "Bientôt épuisés",
     "allStocked": "Il y a assez de tout ce qui est en vente.",
     "allLow": "Voir les {count}"
@@ -72,8 +68,6 @@
   "orders": {
     "number": "Numéro",
     "placed": "Passée le",
-    "total": "Total",
-    "payment": "Paiement",
     "items": "Ce qui a été commandé",
     "item": "Produit",
     "quantity": "Quantité",
@@ -90,7 +84,6 @@
       "deliver": "La commande est livrée.",
       "cancel": "La commande est annulée."
     },
-    "cancelTitle": "Annuler cette commande ?",
     "cancelText": "Les produits retournent en stock, et ce qui a été payé est rendu au client.",
     "forgotten": "N’est plus conservée.",
     "whole": "Toute la commande",
@@ -131,12 +124,11 @@
       "unpublish": "Le produit est de nouveau un brouillon.",
       "archive": "Le produit est archivé.",
       "restore": "Le produit est de nouveau un brouillon."
-    }
+    },
+    "noShop": "Choisissez la boutique qui le vend."
   },
   "images": {
-    "title": "Photos",
     "later": "Les photos s’ajoutent une fois le produit enregistré.",
-    "name": "Photo {number}",
     "earlier": "Avancer la photo {number}",
     "later_": "Reculer la photo {number}",
     "remove": "Supprimer la photo {number}",
@@ -174,14 +166,12 @@
     "down": "Descendre : {name}",
     "edit": "Modifier : {name}",
     "parent": "Dans",
-    "none": "Rien : un rayon à part entière",
-    "delete": "Supprimer"
+    "none": "Rien : un rayon à part entière"
   },
   "shops": {
     "add": "Nouvelle boutique",
     "create": "Ouvrir la boutique",
     "added": "La boutique est ouverte. Indiquez ses frais de livraison pour qu’on puisse y commander.",
-    "name": "Nom",
     "owner": "Propriétaire",
     "ownerHint": "Cette personne pourra alors gérer la boutique.",
     "handOver": "La confier à quelqu’un d’autre",
@@ -201,7 +191,6 @@
   },
   "people": {
     "find": "Nom ou adresse e-mail",
-    "search": "Nom ou adresse e-mail",
     "none": "Personne trouvé.",
     "role": "Rôle",
     "since": "Depuis",

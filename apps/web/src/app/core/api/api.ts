@@ -14,6 +14,7 @@ import { LOCALE_HEADER } from '@el-marchi/i18n';
 import { firstValueFrom } from 'rxjs';
 import * as z from 'zod/mini';
 import { Language } from '../i18n/language';
+import { ProblemTexts } from '../i18n/problem-texts';
 import { Memory } from './memory';
 import { ApiProblem, problemOf } from './problem';
 import { StepUp } from './step-up';
@@ -24,7 +25,6 @@ const LONGEST_UPLOAD_MS = 120_000;
 
 type ApiPath = `/${string}`;
 
-/** Refused with 412 when somebody else has changed it since this version. */
 export const ifStill = (version: number): Record<string, string> => ({
   'If-Match': `"${version}"`,
 });
@@ -42,10 +42,8 @@ export class Api {
   private readonly language = inject(Language);
   private readonly stepUp = inject(StepUp);
   private readonly refused = signal(0);
-  /** Goes up each time the API says that nobody is signed in. */
   readonly refusals = this.refused.asReadonly();
 
-  /** For every answer that failed, whoever asked. */
   notice(problem: ApiProblem): void {
     if (problem.code === PROBLEM_CODES.unauthenticated) this.refused.update((times) => times + 1);
   }
@@ -120,7 +118,8 @@ export class Api {
 
 export interface ApiData<Value> {
   readonly value: Signal<Value | undefined>;
-  readonly error: Signal<Error | undefined>;
+  readonly problem: Signal<ApiProblem | undefined>;
+  readonly problemText: Signal<string>;
   readonly isLoading: Signal<boolean>;
   reload(): void;
 }
@@ -128,26 +127,26 @@ export interface ApiData<Value> {
 interface Wanted {
   readonly path: ApiPath;
   readonly query?: Query;
-  /** `no-cache` for whoever has just changed what shoppers may see a minute late. */
+  /** `no-cache` for whoever has just changed it. */
   readonly cache?: RequestCache;
 }
 
 interface Keeping {
-  /** What is shown stays until the next answer, for as long as this gives the same. */
+  /** The old value stays while this gives the same; by default, the path. */
   readonly sameWhile?: () => unknown;
-  /** Coming back within a minute shows the last answer at once, while a new one is fetched. */
   readonly isRemembered?: boolean;
 }
 
 export function apiResource<Schema extends z.core.$ZodType>(
   schema: Schema,
   request: () => Wanted | undefined,
-  { sameWhile, isRemembered = false }: Keeping = {},
+  { sameWhile = () => request()?.path, isRemembered = false }: Keeping = {},
 ): ApiData<z.output<Schema>> {
   type Value = z.output<Schema>;
   const language = inject(Language);
   const memory = inject(Memory);
   const api = inject(Api);
+  const texts = inject(ProblemTexts);
   const live = httpResource(
     () => {
       const wanted = request();
@@ -163,30 +162,38 @@ export function apiResource<Schema extends z.core.$ZodType>(
     },
     { parse: (body) => z.parse(schema, body) },
   );
-  effect(() => {
+  const problem = computed(() => {
     const error = live.error();
-    if (error) {
+    return error && problemOf(error);
+  });
+  effect(() => {
+    const known = problem();
+    if (known) {
       untracked(() => {
-        api.notice(problemOf(error));
+        api.notice(known);
       });
     }
   });
   const key = computed(() => (isRemembered ? JSON.stringify([language.code(), request()]) : ''));
   const known = computed(() => {
-    // Reading the value of a request that failed would throw.
+    // Reading the value of a failed request throws.
     if (!live.hasValue()) return live.error() ? undefined : (memory.find(key()) as Value);
     const value = live.value() as Value;
     if (isRemembered) memory.keep(key(), value);
     return value;
   });
   const value = linkedSignal<{ now: Value | undefined; subject: unknown }, Value | undefined>({
-    source: () => ({ now: known(), subject: sameWhile?.() }),
+    source: () => ({ now: known(), subject: sameWhile() }),
     computation: ({ now, subject }, before) =>
-      now ?? (sameWhile && before?.source.subject === subject ? before?.value : undefined),
+      now ?? (before?.source.subject === subject ? before?.value : undefined),
   });
   return {
     value: value.asReadonly(),
-    error: live.error,
+    problem,
+    problemText: computed(() => {
+      const known = problem();
+      return known ? texts.of(known) : '';
+    }),
     isLoading: computed(() => live.isLoading() && known() === undefined),
     reload: () => {
       live.reload();

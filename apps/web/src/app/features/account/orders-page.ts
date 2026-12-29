@@ -1,19 +1,18 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { orderSchema, pageSchema } from '@el-marchi/contracts';
+import { orderSummarySchema, pageSchema } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { apiResource } from '../../core/api/api';
 import { Formats } from '../../core/i18n/formats';
 import { Language } from '../../core/i18n/language';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Pagination } from '../../ui/pagination';
-import { Picture } from '../../ui/picture';
-import { plateFor } from '../../ui/plates';
-import { Price } from '../../ui/price';
-import { Skeleton } from '../../ui/skeleton';
+import { pageNumber, Pagination } from '../../ui/pagination';
+import { Thumb } from '../../ui/thumb';
+import { Price } from '../../core/price';
 import { StateMessage } from '../../ui/state-message';
-import { OrderStatus } from './order-status';
+import { StateBadge } from '../../core/state-badge';
+import { Moment } from '../../core/moment';
 
 const PAGE_SIZE = 10;
 
@@ -21,20 +20,20 @@ const PAGE_SIZE = 10;
   selector: 'app-orders-page',
   imports: [
     Button,
+    Moment,
     Notice,
-    OrderStatus,
     Pagination,
-    Picture,
     Price,
     RouterLink,
-    Skeleton,
+    StateBadge,
     StateMessage,
+    Thumb,
     TranslocoPipe,
   ],
   template: `
     <h2 class="pb-4 text-part">{{ 'orders.title' | transloco }}</h2>
-    @if (orders.error()) {
-      <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+    @if (orders.problemText(); as text) {
+      <app-notice kind="danger">{{ text }}</app-notice>
     } @else if (orders.value(); as list) {
       @if (list.total === 0) {
         <app-state-message
@@ -60,31 +59,30 @@ const PAGE_SIZE = 10;
                   >{{ 'order.number' | transloco }} <bdi dir="ltr">{{ order.number }}</bdi></a
                 >
               </h3>
-              <app-price [value]="order.total" [locale]="formats.tag()" />
+              <app-price [value]="order.total" />
             </div>
             <p class="text-sm text-quiet">
-              <time [dateTime]="order.createdAt">{{ formats.dateTime(order.createdAt) }}</time>
+              <app-moment [at]="order.createdAt" />
             </p>
             @for (parcel of order.parcels; track parcel.id) {
               <div class="flex flex-wrap items-center gap-3 pt-3">
                 <ul class="flex gap-1.5">
                   @for (item of parcel.items.slice(0, 4); track item.productId) {
-                    <li class="size-12 rounded-control p-1" [class]="plateFor(item.productId)">
-                      @if (item.image; as image) {
-                        <app-picture
-                          [source]="image"
-                          [alt]="item.name"
-                          sizes="3rem"
-                          class="on-plate size-full"
-                        />
-                      }
+                    <li>
+                      <app-thumb
+                        [plate]="item.productId"
+                        [image]="item.image"
+                        [alt]="item.name"
+                        sizes="3rem"
+                        class="size-12 p-1"
+                      />
                     </li>
                   }
                 </ul>
                 <span class="grow text-sm"
                   ><bdi>{{ parcel.shop.name }}</bdi></span
                 >
-                <app-order-status [value]="parcel.status" />
+                <app-state-badge texts="order.status" [value]="parcel.state" />
               </div>
             }
           </li>
@@ -98,19 +96,17 @@ const PAGE_SIZE = 10;
         class="block pt-8"
       />
     } @else {
-      <app-skeleton class="h-64" />
+      <div class="skeleton h-64"></div>
     }
   `,
 })
-export class OrdersPage {
+export default class OrdersPage {
   readonly page = input<string>();
   protected readonly language = inject(Language);
   protected readonly formats = inject(Formats);
-  protected readonly plateFor = plateFor;
-  protected readonly number = computed(() => Math.max(1, Math.trunc(Number(this.page())) || 1));
-  protected readonly orders = apiResource(
-    pageSchema(orderSchema),
-    () => ({ path: '/me/orders', query: { page: this.number(), pageSize: PAGE_SIZE } }),
-    { sameWhile: () => true },
-  );
+  protected readonly number = computed(() => pageNumber(this.page()));
+  protected readonly orders = apiResource(pageSchema(orderSummarySchema), () => ({
+    path: '/me/orders',
+    query: { page: this.number(), pageSize: PAGE_SIZE },
+  }));
 }

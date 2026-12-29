@@ -14,7 +14,6 @@ import { countStates, sumDays, sumShops } from './reports.queries.js';
 
 const DAY_MS = 86_400_000;
 
-/** A seller sees the numbers of their own shop. */
 @Injectable()
 export class ReportsService {
   constructor(
@@ -25,12 +24,7 @@ export class ReportsService {
 
   async counts(worker: CurrentUser): Promise<OrderCounts> {
     const rows = await countStates(this.db.tx, await this.orders.shopOf(worker));
-    const byState = new Map(
-      rows.map(({ status, isAwaiting, count }) => [
-        isAwaiting ? 'awaiting_payment' : status,
-        count,
-      ]),
-    );
+    const byState = new Map(rows.map(({ state, count }) => [state, count]));
     return {
       items: SELLER_ORDER_STATES.map((state) => ({ state, count: byState.get(state) ?? 0 })),
     };

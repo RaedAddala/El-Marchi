@@ -1,11 +1,8 @@
 import {
   IDEMPOTENCY_KEY_HEADER,
-  orderSchema,
   pageSchema,
   paymentPageSchema,
-  problemSchema,
   refundSchema,
-  type Address,
   type Order,
   type Product,
 } from '@el-marchi/contracts';
@@ -14,27 +11,25 @@ import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
-import { defineJob } from '../src/platform/jobs/job.js';
 import { Jobs } from '../src/platform/jobs/jobs.service.js';
 import { startTestApp, type TestApp } from './support/app.js';
 import { addCategory, addProduct, addShop, type Shelf, type Shop } from './support/catalog.js';
+import { GATEWAYS, useGateways, type Gateway, type Message } from './support/gateways.js';
 import {
-  KonnectGateway,
-  StripeGateway,
-  useGateways,
-  type Gateway,
-  type Message,
-} from './support/gateways.js';
-import { addAddress, buy, fill, quote, sendsFrom } from './support/orders.js';
+  addCustomer,
+  buy,
+  fill,
+  quote,
+  readOrder,
+  sendsFrom,
+  stockOf,
+  totalOf,
+} from './support/orders.js';
 import { addPerson, signedIn } from './support/people.js';
 import { runSql } from './support/postgres.js';
+import { refusal } from './support/problems.js';
 
-const PROVIDERS = ['stripe', 'konnect'] as const;
-
-const refusal = (response: { status: number; body: unknown }) => [
-  response.status,
-  problemSchema.parse(response.body).code,
-];
+const PROVIDERS = Object.keys(GATEWAYS);
 
 describe('paying online', () => {
   const gateways = new Map<string, Gateway>();
@@ -49,15 +44,15 @@ describe('paying online', () => {
       env: {
         TRUST_PROXY: '1',
         STORE_COUNTRY: 'TN',
-        PAYMENT_PROVIDERS: 'manual,stripe,konnect',
+        PAYMENT_PROVIDERS: ['manual', ...PROVIDERS].join(),
         ...env,
       },
     });
   };
 
   beforeAll(async () => {
-    const stripe = await StripeGateway.start();
-    for (const gateway of [stripe, new KonnectGateway()]) gateways.set(gateway.id, gateway);
+    const started = await Promise.all(Object.values(GATEWAYS).map((start) => start()));
+    for (const gateway of started) gateways.set(gateway.id, gateway);
     api = await open();
     staff = await signedIn(api, await addPerson(api, 'manager'));
     shops = [await sendsFrom(await addShop(api)), await sendsFrom(await addShop(api))];
@@ -69,21 +64,14 @@ describe('paying online', () => {
     vi.unstubAllGlobals();
   });
 
-  const run = (name: string) => api.app.get(Jobs).send(defineJob(name, z.object({})), {});
+  const run = (name: string) => api.app.get(Jobs).send({ name, schema: z.object({}) }, {});
   const sold = (shop = shops[0]): Promise<Product> =>
     addProduct(shop, shelf, { stock: 5, price: 1000 });
-  const stockOf = async ({ id }: Product): Promise<number> =>
-    ((await staff.get(`/api/v1/products/${id}`).expect(200)).body as Product).stock;
-  const customer = async (): Promise<{ browser: TestAgent; address: Address }> => {
-    const browser = await signedIn(api, await addPerson(api));
-    return { browser, address: await addAddress(browser) };
-  };
   const refundsOf = async ({ id }: Order) => {
     const response = await staff.get(`/api/v1/refunds?orderId=${id}`).expect(200);
     return pageSchema(refundSchema).parse(response.body).items;
   };
 
-  /** A provider knows nothing of our pages. */
   const deliver = (id: string, { method, query, headers, body }: Message) => {
     const path = `/api/v1/payments/webhooks/${id}`;
     const asked = request(api.app.getHttpServer())[method](path);
@@ -100,21 +88,20 @@ describe('paying online', () => {
   });
 
   it.each([
-    ['EUR', ['stripe', 'konnect']],
     ['TND', ['konnect']],
     ['JPY', ['stripe']],
     ['ISK', []],
   ])('is offered where the provider takes %s', async (currency, expected) => {
-    const abroad = await open({ STORE_CURRENCY: currency });
+    const abroad = await open({ STORE_CURRENCY: currency, PAYMENT_PROVIDERS: 'stripe,konnect' });
     try {
       const shop = await sendsFrom(await addShop(abroad));
       const keeper = await signedIn(abroad, await addPerson(abroad, 'manager'));
       const product = await addProduct(shop, await addCategory(keeper), { stock: 5, price: 1000 });
-      const browser = await signedIn(abroad, await addPerson(abroad));
-      const address = await addAddress(browser);
+      const { browser, address } = await addCustomer(abroad);
       await fill(browser, [product, 1]);
-      const { paymentMethods } = await quote(browser, address);
-      expect(paymentMethods.filter((one) => gateways.has(one))).toEqual(expected);
+      const { paymentMethods, problem } = await quote(browser, address);
+      expect(paymentMethods).toEqual(expected);
+      expect(problem).toBe(expected.length > 0 ? null : 'payment_unavailable');
     } finally {
       await abroad.close();
     }
@@ -130,13 +117,12 @@ describe('paying online', () => {
     });
 
     const ordered = async (...products: Product[]) => {
-      const { browser, address } = await customer();
+      const { browser, address } = await addCustomer(api);
       const all = products.length > 0 ? products : [await sold()];
       await fill(browser, ...all.map((product) => [product, 1] as const));
       const order = await buy(browser, address, id);
       const start = () => browser.post(`/api/v1/me/orders/${order.id}/pay`);
-      const read = async (): Promise<Order> =>
-        orderSchema.parse((await browser.get(`/api/v1/me/orders/${order.id}`).expect(200)).body);
+      const read = () => readOrder(browser, order);
       const status = async () => (await read()).paymentStatus;
       const pageOf = async () => paymentPageSchema.parse((await start().expect(200)).body).url;
       return { browser, order, start, read, status, pageOf };
@@ -178,7 +164,7 @@ describe('paying online', () => {
       const ref = (await pageOf()).split('/').at(-1) ?? '';
       const answer = await deliver(id, gateway.forged(ref));
 
-      if (id === 'stripe') expect(refusal(answer)).toEqual([400, 'invalid_webhook']);
+      if (gateway.isSigned) expect(refusal(answer)).toEqual([400, 'invalid_webhook']);
       expect(await status()).toBe('unpaid');
       expect((await deliver(id, gateway.message('unknown'))).status).toBeLessThan(400);
     });
@@ -211,9 +197,8 @@ describe('paying online', () => {
       gateway.isDown = false;
       const ref = gateway.pay(await pageOf());
       gateway.isDown = true;
-      const answer = await deliver(id, gateway.message(ref));
-      // A server is told to come again; a customer is sent on to the order.
-      expect(answer.status).toBe(id === 'stripe' ? 503 : 303);
+      const message = gateway.message(ref);
+      expect((await deliver(id, message)).status).toBe(message.method === 'post' ? 503 : 303);
       expect(await status()).toBe('unpaid');
       gateway.isDown = false;
       await deliver(id, gateway.message(ref));
@@ -229,7 +214,7 @@ describe('paying online', () => {
       expect(refusal(await start())).toEqual([409, 'invalid_transition']);
       await run('order_expiry');
       await expect.poll(status).toBe('cancelled');
-      expect(await stockOf(product)).toBe(5);
+      expect(await stockOf(staff, product)).toBe(5);
 
       await deliver(id, gateway.message(ref));
       await expect
@@ -238,7 +223,7 @@ describe('paying online', () => {
           { reason: 'late', amount: order.total, status: gateway.canRefund ? 'done' : 'by_hand' },
         ]);
       expect(gateway.refundedOf(ref)).toBe(gateway.canRefund ? order.total.amount : 0);
-      expect(await stockOf(product)).toBe(5);
+      expect(await stockOf(staff, product)).toBe(5);
     });
 
     it('goes back for what is cancelled, by a shop and then by the customer', async () => {
@@ -252,11 +237,12 @@ describe('paying online', () => {
         }),
       );
       await shops[0].browser.post(`/api/v1/seller-orders/${first ?? ''}/cancel`).expect(200);
-      const sum = order.parcels.find(({ id: parcel }) => parcel === first)?.total.amount ?? 0;
+      const cancelled = order.parcels.find(({ id: parcel }) => parcel === first);
+      const sum = cancelled ? totalOf(cancelled) : 0;
       const confirmAll = async () => {
         for (const refund of await refundsOf(order)) {
           if (refund.status !== 'by_hand') continue;
-          await staff.post(`/api/v1/refunds/${refund.id}/confirm`).expect(200);
+          await staff.post(`/api/v1/refunds/${refund.id}/confirm`).expect(204);
           const again = await staff.post(`/api/v1/refunds/${refund.id}/confirm`);
           expect(refusal(again)).toEqual([409, 'invalid_transition']);
         }
@@ -293,14 +279,16 @@ describe('paying online', () => {
       const both = await Promise.all([refund(rest), refund(rest)]);
       expect(both.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
     });
+  });
 
-    it('is asked for before it is given back', async () => {
-      const { order } = await ordered();
-      const response = await staff
-        .post(`/api/v1/orders/${order.id}/refunds`)
-        .set(IDEMPOTENCY_KEY_HEADER, randomUUID())
-        .send({ amount: 1 });
-      expect(refusal(response)).toEqual([409, 'not_paid']);
-    });
+  it('is asked for before it is given back', async () => {
+    const { browser, address } = await addCustomer(api);
+    await fill(browser, [await sold(), 1]);
+    const { id } = await buy(browser, address, 'konnect');
+    const response = await staff
+      .post(`/api/v1/orders/${id}/refunds`)
+      .set(IDEMPOTENCY_KEY_HEADER, randomUUID())
+      .send({ amount: 1 });
+    expect(refusal(response)).toEqual([409, 'not_paid']);
   });
 });

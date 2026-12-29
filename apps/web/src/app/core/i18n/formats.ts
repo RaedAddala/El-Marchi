@@ -5,9 +5,7 @@ import type { PaginationText } from '../../ui/pagination';
 import { StoreConfigStore } from '../store-config';
 import { Language } from './language';
 
-/**
- * Arabic in Tunisia uses other digits than Arabic in Egypt, so the country is part of the tag.
- */
+/** Digits differ between Arabic countries, so the country is part of the tag. */
 @Service()
 export class Formats {
   private readonly language = inject(Language);
@@ -38,34 +36,27 @@ export class Formats {
       timeStyle: 'short',
       // CLDR has "5:00 PM" for French in Tunisia, where people write 17:00.
       hourCycle: 'h23',
-      // The server is elsewhere, and what it writes must not change in the browser.
       timeZone: this.config.value().timeZone,
     });
     return format.format(new Date(iso));
   }
 
-  /** Of a day without an hour, as `2026-12-28`. */
   day(day: string): string {
-    const format = new Intl.DateTimeFormat(this.tag(), { dateStyle: 'medium', timeZone: 'UTC' });
-    return format.format(new Date(day));
+    return this.dates({ dateStyle: 'medium' }).format(new Date(day));
   }
 
-  /** Of `2026-12`. */
   month(month: string): string {
-    const format = new Intl.DateTimeFormat(this.tag(), {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-    return format.format(new Date(month));
+    return this.dates({ month: 'long', year: 'numeric' }).format(new Date(month));
   }
 
   days(from: string, to: string): string {
-    const format = new Intl.DateTimeFormat(this.tag(), { dateStyle: 'medium', timeZone: 'UTC' });
-    return format.formatRange(new Date(from), new Date(to));
+    return this.dates({ dateStyle: 'medium' }).formatRange(new Date(from), new Date(to));
   }
 
-  /** What day it is where the store is. */
+  private dates(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    return new Intl.DateTimeFormat(this.tag(), { ...options, timeZone: 'UTC' });
+  }
+
   today(): string {
     const { timeZone } = this.config.value();
     return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
@@ -77,7 +68,6 @@ export class Formats {
     return format.formatToParts(0).find(({ type }) => type === 'currency')?.value ?? currency;
   }
 
-  /** `undefined` for what is no amount. */
   toMinor(typed = ''): number | undefined {
     const text = typed.trim().replace(',', '.');
     if (!/^\d+(?:\.\d+)?$/.test(text)) return undefined;
@@ -85,7 +75,6 @@ export class Formats {
     return amount <= MAX_AMOUNT ? amount : undefined;
   }
 
-  /** As it is typed into a field. */
   fromMinor(amount: number): string {
     const units = this.minorUnits();
     return (amount / units).toFixed(String(units).length - 1);

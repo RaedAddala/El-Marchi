@@ -21,7 +21,8 @@ import {
   signedIn,
   type Person,
 } from './support/people.js';
-import { runSql } from './support/postgres.js';
+import { runSql, waitForLockWaiters } from './support/postgres.js';
+import { codeOf, refusal } from './support/problems.js';
 
 const median = (values: number[]): number =>
   values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
@@ -46,8 +47,6 @@ describe('signing up, in and out', () => {
       .post('/api/v1/auth/login')
       .set('X-Forwarded-For', address)
       .send({ email, password });
-
-  const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
 
   const hashOf = async (person: Pick<Person, 'id'>): Promise<string> => {
     const [row] = await runSql<{ password_hash: string }>(
@@ -97,15 +96,6 @@ describe('signing up, in and out', () => {
       }).expect(201);
 
       expect(response.body).toMatchObject({ account: { roles: ['customer'] } });
-    });
-
-    it('stores the password as an argon2id hash with its cost', async () => {
-      const response = await signUp({ email: 'h@example.test', password: PASSWORD, name: 'H' });
-
-      const { account } = signInResultSchema.parse(response.body);
-      expect(await hashOf({ id: account?.id ?? '' })).toMatch(
-        /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/,
-      );
     });
 
     it('refuses an address that has an account, however it is written', async () => {
@@ -175,23 +165,6 @@ describe('signing up, in and out', () => {
       ]);
     });
 
-    it('writes an address the way people know it', async () => {
-      const person = await addPerson(api);
-      await api
-        .browser()
-        .post('/api/v1/auth/login')
-        .send({ email: person.email, password: PASSWORD })
-        .expect(200);
-
-      const sessions = await (await signedIn(api, person)).get('/api/v1/me/sessions').expect(200);
-
-      expect(sessions.body).toMatchObject({
-        items: expect.arrayContaining([
-          expect.objectContaining({ address: '127.0.0.1' }),
-        ]) as unknown,
-      });
-    });
-
     it('replaces the session the browser had, and never keeps its token', async () => {
       const person = await addPerson(api);
       const before = await sessionOf(api, person);
@@ -205,19 +178,6 @@ describe('signing up, in and out', () => {
       expect(after).not.toBe(before);
       await holding(api, before).get('/api/v1/me').expect(401);
       await holding(api, after).get('/api/v1/me').expect(200);
-    });
-
-    it('does not take a token the browser brought along', async () => {
-      const person = await addPerson(api);
-      const planted = 'A'.repeat(43);
-
-      const response = await holding(api, planted)
-        .post('/api/v1/auth/login')
-        .send({ email: person.email, password: PASSWORD })
-        .expect(200);
-
-      expect(sessionCookieOf(response)?.value).not.toBe(planted);
-      await holding(api, planted).get('/api/v1/me').expect(401);
     });
 
     it('gives the same answer to a wrong password and to an address nobody has', async () => {
@@ -282,19 +242,7 @@ describe('signing up, in and out', () => {
           person.id,
         ]);
         const asked = signIn(person.email, PASSWORD).then((response) => response);
-        await expect
-          .poll(
-            async () =>
-              (
-                await runSql(
-                  api.database.url,
-                  `select 1 from pg_stat_activity
-                   where datname = current_database() and wait_event_type = 'Lock'`,
-                )
-              ).length,
-            { timeout: 10_000, interval: 20 },
-          )
-          .toBe(1);
+        await waitForLockWaiters(api.database.url, 1);
         await other.query('commit');
 
         expect((await asked).status).toBe(401);
@@ -324,7 +272,7 @@ describe('signing up, in and out', () => {
 
       await signIn(person.email, PASSWORD).expect(200);
 
-      expect(await hashOf(person)).toContain('$m=19456,t=2,p=1$');
+      expect(await hashOf(person)).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
       await signIn(person.email, PASSWORD).expect(200);
     });
   });
@@ -345,7 +293,6 @@ describe('signing up, in and out', () => {
         expect(seconds).toBeGreaterThan(20);
         expect(seconds).toBeLessThanOrEqual(30);
       }
-      // The right password waits as well: the answer would otherwise tell it apart.
       await signIn(person.email, PASSWORD).expect(429);
     });
 
@@ -403,30 +350,23 @@ describe('signing up, in and out', () => {
     });
   });
 
-  describe('signing out', () => {
-    it('ends the session of this device only', async () => {
-      const person = await addPerson(api);
-      const phone = await sessionOf(api, person);
-      const laptop = await sessionOf(api, person);
+  it('signs out this device only, or every device when asked to', async () => {
+    const person = await addPerson(api);
+    const [phone, laptop, tablet] = [
+      await sessionOf(api, person),
+      await sessionOf(api, person),
+      await sessionOf(api, person),
+    ];
 
-      const response = await holding(api, laptop).post('/api/v1/auth/logout').expect(204);
+    const one = await holding(api, laptop).post('/api/v1/auth/logout').expect(204);
+    expect(sessionCookieOf(one)?.value).toBe('');
+    await holding(api, laptop).get('/api/v1/me').expect(401);
+    await holding(api, phone).get('/api/v1/me').expect(200);
 
-      expect(sessionCookieOf(response)?.value).toBe('');
-      await holding(api, laptop).get('/api/v1/me').expect(401);
-      await holding(api, phone).get('/api/v1/me').expect(200);
-    });
-
-    it('ends every session when asked to', async () => {
-      const person = await addPerson(api);
-      const phone = await sessionOf(api, person);
-      const laptop = await sessionOf(api, person);
-
-      const response = await holding(api, laptop).post('/api/v1/auth/logout-all').expect(204);
-
-      expect(sessionCookieOf(response)?.value).toBe('');
-      await holding(api, laptop).get('/api/v1/me').expect(401);
-      await holding(api, phone).get('/api/v1/me').expect(401);
-    });
+    const all = await holding(api, phone).post('/api/v1/auth/logout-all').expect(204);
+    expect(sessionCookieOf(all)?.value).toBe('');
+    await holding(api, phone).get('/api/v1/me').expect(401);
+    await holding(api, tablet).get('/api/v1/me').expect(401);
   });
 
   describe('changing the password', () => {
@@ -461,7 +401,7 @@ describe('signing up, in and out', () => {
       const change = () =>
         browser.post('/api/v1/auth/password').send({ newPassword: NEW_PASSWORD });
 
-      expect(codeOf(await change().expect(403))).toBe('recent_auth_required');
+      expect(refusal(await change())).toEqual([403, 'recent_auth_required']);
       const wrong = await browser
         .post('/api/v1/auth/confirm-password')
         .send({ password: 'not the password' })

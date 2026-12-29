@@ -145,9 +145,8 @@
     "passwordHint": "Au moins 12 caractères. Quelques mots à la suite conviennent bien.",
     "name": "Nom",
     "phone": "Téléphone",
-    "phoneHint": "Avec l’indicatif du pays, par exemple +216 12 345 678. Facultatif.",
+    "phoneHint": "Avec l’indicatif du pays, en commençant par +. Facultatif.",
     "birthDate": "Date de naissance",
-    "birthDateHint": "Facultatif.",
     "language": "Langue de nos e-mails",
     "code": "Code",
     "showPassword": "Afficher le mot de passe",
@@ -159,8 +158,7 @@
     "invalid_email": "Saisissez une adresse complète, comme amina@example.com.",
     "too_small": "{minimum, plural, one {Au moins # caractère.} other {Au moins # caractères.}}",
     "too_big": "{maximum, plural, one {Au plus # caractère.} other {Au plus # caractères.}}",
-    "contains_email": "N’utilisez pas votre adresse e-mail dans le mot de passe.",
-    "invalid_format": "Cela ne semble pas correct. Vérifiez."
+    "contains_email": "N’utilisez pas votre adresse e-mail dans le mot de passe."
   },
   "signIn": {
     "title": "Bon retour",
@@ -231,6 +229,7 @@
     "cancelText": "Elle est annulée en entier. Vous pourrez commander à nouveau à tout moment.",
     "cancelled": "La commande est annulée.",
     "status": {
+      "awaiting_payment": "En attente de votre paiement",
       "pending": "En attente de la boutique",
       "confirmed": "En préparation",
       "shipped": "En route",
@@ -259,7 +258,7 @@
     "title": "Adresses",
     "add": "Une autre adresse",
     "name": "Qui reçoit le colis",
-    "phoneHint": "Pour la personne qui livre. Avec l’indicatif du pays, par exemple +216 12 345 678.",
+    "phoneHint": "Pour la personne qui livre. Avec l’indicatif du pays, en commençant par +.",
     "line1": "Rue et numéro",
     "line2": "Bâtiment, étage, porte",
     "optional": "Facultatif.",
@@ -381,8 +380,8 @@
     "cart_changed": "Un produit de votre panier est épuisé ou n’est plus en vente. Revoyez le panier.",
     "total_changed": "Un prix a changé. Regardez le nouveau total avant de commander.",
     "not_delivered": "Une boutique ne livre pas à cette adresse. Choisissez une autre adresse ou retirez ses produits du panier.",
-    "payment_unavailable": "Ce moyen de paiement n’est pas possible pour cette commande. Choisissez-en un autre.",
-    "invalid_transition": "Ce n’est plus possible. Regardez de nouveau la commande.",
+    "payment_unavailable": "Le paiement n’est pas possible pour cette commande.",
+    "invalid_transition": "Ce n’est plus possible : quelque chose a changé entre-temps. Rechargez la page.",
     "payment_provider_unavailable": "La page de paiement ne répond pas. Votre commande est gardée : réessayez dans un instant.",
     "not_paid": "Cette commande n’est pas payée : il n’y a rien à rembourser.",
     "refund_too_large": "C’est plus que ce qu’il reste à rembourser."

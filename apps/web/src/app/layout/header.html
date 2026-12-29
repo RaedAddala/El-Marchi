@@ -45,10 +45,7 @@
         </a>
       }
 
-      <a
-        [routerLink]="language.home().concat('cart')"
-        class="relative grid size-11 shrink-0 place-items-center rounded-control hover:bg-tint"
-      >
+      <a [routerLink]="language.home().concat('cart')" class="icon-button relative shrink-0">
         <app-icon name="cart" />
         <span class="sr-only">{{ 'cart.link' | transloco: { count: cart.count() } }}</span>
         @if (cart.count() > 0) {

@@ -1,24 +1,68 @@
-import { Directive, ElementRef, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { Button } from '../../ui/button';
 
-/** The fields of a form as the query of the address. A field that is left empty is left out. */
-@Directive({
-  selector: 'form[appFilters]',
-  host: {
-    method: 'get',
-    role: 'search',
-    class: 'flex flex-wrap items-end gap-3 pb-6',
-    '(submit)': 'apply($event)',
-    '(change)': 'apply($event)',
-  },
+@Component({
+  selector: 'app-filter',
+  imports: [TranslocoPipe],
+  template: `
+    <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -- one of the two fields below -->
+    <label>
+      <span class="block pb-1 text-sm font-medium">{{ label() }}</span>
+      @if (choices(); as known) {
+        <select [name]="name()" class="control">
+          <option value="">{{ 'manage.any' | transloco }}</option>
+          @for (one of known; track one) {
+            <option [value]="one" [selected]="one === value()">
+              {{ texts() + '.' + one | transloco: { count: 1 } }}
+            </option>
+          }
+        </select>
+      } @else {
+        <input
+          [type]="type()"
+          [name]="name()"
+          [attr.dir]="dir()"
+          [value]="value() ?? ''"
+          class="control"
+        />
+      }
+    </label>
+  `,
+})
+export class Filter {
+  readonly name = input.required<string>();
+  readonly label = input.required<string>();
+  readonly value = input.required<string | undefined>();
+  readonly choices = input<readonly string[]>();
+  readonly texts = input('');
+  readonly type = input<'search' | 'date'>('search');
+  readonly dir = input<'ltr'>();
+}
+
+@Component({
+  selector: 'app-filters',
+  imports: [Button, TranslocoPipe],
+  template: `
+    <form
+      #form
+      method="get"
+      role="search"
+      (submit)="$event.preventDefault(); apply(form)"
+      (change)="apply(form)"
+      class="flex flex-wrap items-end gap-3 pb-6"
+    >
+      <ng-content />
+      <button appButton="secondary" type="submit">{{ 'manage.filter' | transloco }}</button>
+    </form>
+  `,
 })
 export class Filters {
   private readonly router = inject(Router);
-  private readonly form = inject<ElementRef<HTMLFormElement>>(ElementRef).nativeElement;
 
-  protected apply(event: Event): void {
-    event.preventDefault();
-    const typed = Array.from(new FormData(this.form), ([name, value]) => [
+  protected apply(form: HTMLFormElement): void {
+    const typed = Array.from(new FormData(form), ([name, value]) => [
       name,
       typeof value === 'string' && value.trim() ? value.trim() : null,
     ]);
@@ -28,6 +72,3 @@ export class Filters {
     });
   }
 }
-
-export const pageNumber = (page: string | undefined): number =>
-  Math.max(1, Math.trunc(Number(page)) || 1);

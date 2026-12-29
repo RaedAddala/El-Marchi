@@ -26,7 +26,6 @@ export class Toasts {
   private last = 0;
 
   show(kind: Toast['kind'], text: string): void {
-    // Good news is only worth the last of it; what went wrong stays until it is read.
     const old = this.shown().filter((toast) => kind === 'success' && toast.kind === 'success');
     for (const { id } of old) this.dismiss(id);
     this.last += 1;
@@ -41,7 +40,6 @@ export class Toasts {
     this.shown.update((toasts) => toasts.filter((toast) => toast.id !== id));
   }
 
-  /** While somebody reads them, none goes away. */
   hold(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
   }
@@ -65,7 +63,7 @@ export class Toasts {
   selector: 'app-toast-outlet',
   imports: [Icon],
   template: `
-    <!-- Always in the page, so that a change is read out; a popover, so that it lies above all. -->
+    <!-- Always in the page, or screen readers would miss changes. -->
     <div
       #box
       popover="manual"
@@ -107,7 +105,7 @@ export class ToastOutlet {
   constructor() {
     afterRenderEffect(() => {
       const { nativeElement } = this.box();
-      // Shown again each time, so that it comes to lie above a dialog opened since.
+      // Shown again each time, to lie above a dialog opened since.
       nativeElement.hidePopover();
       if (this.toasts.all().length > 0) nativeElement.showPopover();
     });

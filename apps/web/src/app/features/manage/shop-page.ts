@@ -1,31 +1,32 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { form, FormField, validateStandardSchema } from '@angular/forms/signals';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { FormField } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { type Seller, sellerSchema, slugSchema, type User, userSchema } from '@el-marchi/contracts';
+import {
+  createdSchema,
+  type Seller,
+  sellerSchema,
+  slugSchema,
+  userSchema,
+} from '@el-marchi/contracts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import * as z from 'zod/mini';
 import { Api, apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
-import { sendForm } from '../../core/forms';
+import { injectSending, schemaForm } from '../../core/forms';
 import { Language } from '../../core/i18n/language';
-import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Button } from '../../ui/button';
 import { Control, Field } from '../../ui/field';
-import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
-import { Toasts } from '../../ui/toast';
-import { injectActing } from './act';
+import { injectActing } from '../../core/act';
 import { DeliveryForm } from './delivery-form';
-import { PersonPicker } from './person-picker';
-import { StateBadge } from './state-badge';
+import { type Choice, Picker } from './picker';
+import { StateBadge } from '../../core/state-badge';
+import { FormProblem } from '../../ui/form-problem';
 
 const typedSchema = z.object({
   name: z.string().check(z.trim(), z.minLength(1), z.maxLength(100)),
   slug: z.union([z.literal(''), slugSchema]),
 });
 
-/** A new shop, or one that is there. */
 @Component({
   selector: 'app-shop-page',
   imports: [
@@ -34,22 +35,21 @@ const typedSchema = z.object({
     DeliveryForm,
     Field,
     FormField,
-    Link,
+    FormProblem,
     Notice,
-    PersonPicker,
+    Picker,
     RouterLink,
-    Skeleton,
     StateBadge,
     TranslocoPipe,
   ],
   template: `
     <p class="pb-2">
-      <a appLink [routerLink]="list()">{{ 'manage.pages.shops' | transloco }}</a>
+      <a class="link" [routerLink]="list()">{{ 'manage.pages.shops' | transloco }}</a>
     </p>
-    @if (loadProblem(); as text) {
+    @if (answer.problemText(); as text) {
       <app-notice kind="danger">{{ text }}</app-notice>
     } @else if (!isNew() && !shop()) {
-      <app-skeleton class="h-96" />
+      <div class="skeleton h-96"></div>
     } @else {
       <div class="flex flex-wrap items-center gap-4 pb-6">
         <h1 class="text-section">
@@ -60,19 +60,17 @@ const typedSchema = z.object({
           }
         </h1>
         @if (shop(); as known) {
-          <app-state-badge of="accountStates" [value]="known.status" />
+          <app-state-badge texts="manage.accountStates" [value]="known.status" />
         }
       </div>
       <div class="grid gap-x-14 gap-y-12 lg:grid-cols-2">
         <form method="post" novalidate (submit)="save($event)" class="flex max-w-md flex-col gap-5">
-          @if (problem(); as text) {
-            <app-notice kind="danger">{{ text }}</app-notice>
-          }
-          <app-field [label]="'manage.shops.name' | transloco">
+          <app-form-problem [text]="sending.problem()" />
+          <app-field [label]="'fields.name' | transloco">
             <input autocomplete="off" dir="auto" [formField]="form.name" />
           </app-field>
           <app-field
-            [label]="'manage.slug' | transloco"
+            [label]="'manage.products.slug' | transloco"
             [hint]="(isNew() ? 'manage.slugHintNew' : 'manage.slugHint') | transloco"
           >
             <input dir="ltr" autocomplete="off" [formField]="form.slug" />
@@ -88,7 +86,11 @@ const typedSchema = z.object({
               </p>
             }
             @if (isNew() || isHandingOver()) {
-              <app-person-picker [(chosen)]="chosen" />
+              <app-picker
+                path="/users"
+                [label]="'manage.people.find' | transloco"
+                [(chosen)]="chosen"
+              />
               <p class="pt-2 text-sm text-quiet">{{ 'manage.shops.ownerHint' | transloco }}</p>
             } @else {
               <button appButton="quiet" type="button" (click)="isHandingOver.set(true)">
@@ -125,76 +127,60 @@ const typedSchema = z.object({
     }
   `,
 })
-export class ShopPage {
-  /** `new` for one that is not there yet. */
+export default class ShopPage {
   readonly id = input.required<string>();
   private readonly api = inject(Api);
   private readonly language = inject(Language);
-  private readonly problems = inject(ProblemTexts);
   private readonly router = inject(Router);
   private readonly texts = inject(TranslocoService);
-  private readonly toasts = inject(Toasts);
   protected readonly acting = injectActing();
 
   protected readonly isNew = computed(() => this.id() === 'new');
   protected readonly list = computed(() => this.language.home().concat('manage', 'shops'));
-  private readonly answer = apiResource(sellerSchema, () =>
+  protected readonly answer = apiResource(sellerSchema, () =>
     this.isNew() ? undefined : { path: `/sellers/${this.id()}` },
   );
-  protected readonly shop = signal<Seller | undefined>(undefined);
+  protected readonly shop = linkedSignal(() => this.answer.value());
   protected readonly owner = apiResource(userSchema, () => {
     const shop = this.shop();
     return shop && { path: `/users/${shop.ownerId}` };
   });
-  protected readonly chosen = signal<User | undefined>(undefined);
+  protected readonly chosen = signal<Choice | undefined>(undefined);
   protected readonly isHandingOver = signal(false);
-  protected readonly problem = signal('');
-  protected readonly loadProblem = computed(() => {
-    const error = this.answer.error();
-    return error ? this.problems.of(problemOf(error)) : '';
-  });
-  private readonly draft = signal({ name: '', slug: '' });
-  protected readonly form = form(
-    this.draft,
-    (path) => {
-      validateStandardSchema(path, typedSchema);
-    },
-    { name: 'shop' },
+  protected readonly sending = injectSending();
+  private readonly saved = computed(
+    () => ({ name: this.shop()?.name ?? '', slug: this.shop()?.slug ?? '' }),
+    { equal: (one, other) => one.name === other.name && one.slug === other.slug },
   );
-
-  constructor() {
-    effect(() => {
-      const shop = this.answer.value();
-      if (shop) {
-        untracked(() => {
-          this.receive(shop);
-        });
-      }
-    });
-  }
+  private readonly draft = linkedSignal(() => this.saved());
+  protected readonly form = schemaForm(this.draft, typedSchema, 'shop');
 
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    this.problem.set('');
     const ownerId = this.chosen()?.id;
     const known = this.shop();
     if (!known && ownerId === undefined) {
-      this.problem.set(this.texts.translate('manage.shops.noOwner'));
+      event.preventDefault();
+      this.sending.problem.set(this.texts.translate('manage.shops.noOwner'));
       return;
     }
-    const problem = await sendForm(this.form, async ({ name, slug }) => {
-      const fields = { name, ...(slug && { slug }), ...(ownerId !== undefined && { ownerId }) };
-      if (known) {
-        const path = `/sellers/${known.id}` as const;
-        this.receive(await this.api.send('PATCH', path, fields, sellerSchema));
-        this.toasts.show('success', this.texts.translate('common.saved'));
-        return;
-      }
-      const { id } = await this.api.send('POST', '/sellers', fields, sellerSchema);
-      this.toasts.show('success', this.texts.translate('manage.shops.added'));
-      await this.router.navigate(this.list().concat(id), { replaceUrl: true });
-    });
-    if (problem) this.problem.set(this.problems.of(problem));
+    await this.sending.send(
+      event,
+      this.form,
+      async ({ name, slug }) => {
+        const fields = { name, ...(slug && { slug }), ...(ownerId !== undefined && { ownerId }) };
+        if (known) {
+          const path = `/sellers/${known.id}` as const;
+          this.shop.set(await this.api.send('PATCH', path, fields, sellerSchema));
+          this.chosen.set(undefined);
+          this.isHandingOver.set(false);
+          return;
+        }
+        const { id } = await this.api.send('POST', '/sellers', fields, createdSchema);
+        this.chosen.set(undefined);
+        await this.router.navigate(this.list().concat(id), { replaceUrl: true });
+      },
+      known ? 'common.saved' : 'manage.shops.added',
+    );
   }
 
   protected async act({ id, status }: Seller): Promise<void> {
@@ -202,12 +188,5 @@ export class ShopPage {
     await this.acting.run(async () => {
       this.shop.set(await this.api.send('POST', path, null, sellerSchema));
     });
-  }
-
-  private receive(shop: Seller): void {
-    this.shop.set(shop);
-    this.draft.set({ name: shop.name, slug: shop.slug });
-    this.chosen.set(undefined);
-    this.isHandingOver.set(false);
   }
 }

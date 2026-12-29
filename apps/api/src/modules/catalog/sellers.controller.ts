@@ -1,4 +1,5 @@
 import {
+  createdSchema,
   createSellerSchema,
   listManagedSellersQuerySchema,
   managedSellerSchema,
@@ -7,6 +8,7 @@ import {
   sellerSchema,
   sellerSummarySchema,
   updateSellerSchema,
+  type Created,
   type CreateSeller,
   type ListManagedSellersQuery,
   type ManagedSeller,
@@ -60,7 +62,7 @@ export class SellersController {
     body: CreateSeller,
     @CurrentUser() actor: CurrentUser,
     @Client() client: ClientInfo,
-  ): Promise<Seller> {
+  ): Promise<Created> {
     return this.sellers.create(body, { actor, client });
   }
 
@@ -94,8 +96,8 @@ export class MyShopController {
 
   @Get()
   @Require('read', 'Product')
-  @Returns(sellerSchema)
-  read(@CurrentUser() user: CurrentUser): Promise<Seller> {
+  @Returns(createdSchema)
+  read(@CurrentUser() user: CurrentUser): Promise<Created> {
     return this.sellers.shopOf(user.id);
   }
 }

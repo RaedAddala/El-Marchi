@@ -1,20 +1,9 @@
 import { REFUND_REASONS, REFUND_STATUSES } from '@el-marchi/contracts';
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  integer,
-  snakeCase,
-  text,
-  timestamp,
-  unique,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, integer, snakeCase, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { id, moment, now } from '../../platform/db/columns.js';
 import { orders } from '../orders/orders.schema.js';
 
-const moment = () => timestamp({ withTimezone: true }).notNull().defaultNow();
-
-/** One for an order: a card that is refused is tried again on the same page. */
 export const payments = snakeCase.table(
   'payments',
   {
@@ -26,9 +15,8 @@ export const payments = snakeCase.table(
     url: text().notNull(),
     amountMinor: integer().notNull(),
     currency: text().notNull(),
-    expiresAt: timestamp({ withTimezone: true }).notNull(),
-    paidAt: timestamp({ withTimezone: true }),
-    createdAt: moment(),
+    expiresAt: moment().notNull(),
+    paidAt: moment(),
   },
   (table) => [
     unique('payments_ref').on(table.provider, table.ref),
@@ -41,19 +29,16 @@ export const payments = snakeCase.table(
 export const refunds = snakeCase.table(
   'refunds',
   {
-    id: uuid()
-      .primaryKey()
-      .default(sql`uuidv7()`),
+    id: id(),
     orderId: uuid()
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
     amountMinor: integer().notNull(),
     reason: text({ enum: REFUND_REASONS }).notNull(),
     status: text({ enum: REFUND_STATUSES }).notNull(),
-    /** What it was opened for: the same cause never opens two. */
     key: text().notNull().unique(),
-    createdAt: moment(),
-    updatedAt: moment(),
+    createdAt: now(),
+    updatedAt: now(),
   },
   (table) => [
     check('refunds_amount_positive', sql`${table.amountMinor} > 0`),

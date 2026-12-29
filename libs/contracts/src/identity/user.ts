@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
-import { listQuerySchema, searchQuerySchema } from '../common/list.js';
+import { searchQuerySchema } from '../common/list.js';
+import { pageQuerySchema } from '../common/pagination.js';
 import { newPasswordSchema } from './fields.js';
 import { ROLES, roleSchema } from './roles.js';
 
@@ -12,22 +13,22 @@ export const userSchema = z.object({
   email: z.string(),
   name: z.string(),
   phone: z.nullable(z.string()),
-  locale: z.string(),
   roles: z.array(roleSchema),
   status: userStatusSchema,
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
 });
 
 export type User = z.infer<typeof userSchema>;
 
-export const listUsersQuerySchema = z.extend(
-  z.extend(listQuerySchema(['created_at', 'email', 'name'], 'desc'), searchQuerySchema.shape),
-  {
-    role: z.optional(roleSchema),
-    status: z.optional(userStatusSchema),
-  },
-);
+export const userSummarySchema = z.extend(z.omit(userSchema, { phone: true }), {
+  createdAt: z.iso.datetime(),
+});
+
+export type UserSummary = z.infer<typeof userSummarySchema>;
+
+export const listUsersQuerySchema = z.extend(z.extend(pageQuerySchema, searchQuerySchema.shape), {
+  role: z.optional(roleSchema),
+  status: z.optional(userStatusSchema),
+});
 
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 

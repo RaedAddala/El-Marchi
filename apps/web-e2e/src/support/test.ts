@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { type APIResponse, test as base, expect, type Page, type Route } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 
 interface Fixtures {
@@ -7,16 +7,15 @@ interface Fixtures {
   readonly complaints: string[];
 }
 
-// eslint-disable-next-line sonarjs/no-hardcoded-passwords -- the seed prints it, and refuses to run in production
-export const SEEDED_PASSWORD = 'souk-of-many-lamps';
-
-const someAddress = (): string => `198.18.${randomInt(256)}.${randomInt(1, 255)}`;
+/** A new address for each test, because the API limits requests by address. */
+export const anotherVisitor = (): Record<string, string> => ({
+  'X-Forwarded-For': `198.18.${randomInt(256)}.${randomInt(1, 255)}`,
+});
 
 export const test = base.extend<Fixtures>({
-  // Each test is another visitor: the API limits how often one address may ask.
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures it depends on from here
   visitor: async ({}, use) => {
-    await use({ 'X-Forwarded-For': someAddress() });
+    await use(anotherVisitor());
   },
   extraHTTPHeaders: async ({ visitor }, use) => {
     await use(visitor);
@@ -30,11 +29,9 @@ export const test = base.extend<Fixtures>({
       const complaints: string[] = [];
       page.on('pageerror', (error) => complaints.push(error.message));
       page.on('console', (message) => {
-        // The browser reports each refused request; what the page makes of it is what is tested.
         const isRefusal = message.text().startsWith('Failed to load resource');
-        // Firefox's own remark about a site that is visited and never clicked.
         const isRemark = message.text().includes('bounce tracker');
-        // What Firefox had not finished loading when the page was left: a font, a script.
+        // What Firefox was still loading when the page was left.
         const isCancelled = /status=2152398850|Loading failed for the module/.test(message.text());
         const isBad = message.type() === 'error' || message.type() === 'warning';
         if (isBad && !isRefusal && !isRemark && !isCancelled) complaints.push(message.text());
@@ -46,11 +43,15 @@ export const test = base.extend<Fixtures>({
   ],
 });
 
-/** Opens a page and waits until it answers to clicks: before that, a form is sent the old way. */
+/** Waits until the page is hydrated: before that, a form is sent natively. */
 export async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
-  // In Firefox the signal is missing now and then, with every request answered.
+  // Firefox sometimes never reports it, with every request answered.
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
 }
+
+/** Playwright cannot unpack zstd, which Firefox asks for. */
+export const refetch = (route: Route): Promise<APIResponse> =>
+  route.fetch({ headers: { ...route.request().headers(), 'accept-encoding': 'gzip' } });
 
 export { expect };

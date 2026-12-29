@@ -1,5 +1,3 @@
-// The products of dummyjson.com, a public service of made-up data. Each file is fetched once
-// and kept in `var/seed-cache/`.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +48,6 @@ export class Source {
     }
     const bytes = await fetchPatiently(url);
     await mkdir(dirname(path), { recursive: true });
-    // Written beside it first: a run that is cut off leaves no half file to be taken for a whole one.
     await writeFile(`${path}.part`, bytes);
     await rename(`${path}.part`, path);
     return bytes;

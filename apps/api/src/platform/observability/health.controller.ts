@@ -9,7 +9,6 @@ import { HealthService } from './health.service.js';
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 
-  /** The process answers. Asks nothing of others: starting it again would not repair a database. */
   @Public()
   @Get('live')
   @SkipThrottle()
@@ -18,7 +17,6 @@ export class HealthController {
     return { status: 'ok' };
   }
 
-  /** It can also do its work, so requests may be sent to it. */
   @Public()
   @Get('ready')
   @SkipThrottle()

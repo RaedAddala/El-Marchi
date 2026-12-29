@@ -1,10 +1,3 @@
-// Fills a development store with a catalogue, shops and accounts. Run it with
-// `pnpm seed`; it may be run again, and then adds only what is missing.
-//
-//   --reset       first removes the catalogue and the accounts of an earlier run
-//   --count=50    only so many products
-//   --no-images   leaves the pictures out
-//   --offline     uses only what an earlier run has fetched
 import { faker } from '@faker-js/faker';
 import type { PaymentStatus, Role, SellerOrderStatus } from '@el-marchi/contracts';
 import { NestFactory } from '@nestjs/core';
@@ -80,8 +73,7 @@ const { slugFrom } = (await built(
   'modules/catalog/slugs.js',
 )) as typeof import('../../src/modules/catalog/slugs.js');
 
-// The options type is a class, but the framework documents passing a plain object.
-// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- NestJS documents a plain object here
 const app = await NestFactory.createApplicationContext(AppModule, {
   logger: false,
   abortOnError: false,
@@ -92,7 +84,6 @@ const config = app.get<import('../../src/platform/config/config.js').Config>(CON
 if (config.env !== 'development') {
   stop('The seed is for a development store: it runs only with NODE_ENV=development.');
 }
-// The files of a removed picture are deleted by a job.
 await app.get(Jobs).start();
 
 const seeded = (seed: number): typeof faker => {
@@ -136,11 +127,10 @@ async function account(address: string, name: string, roles: Role[]): Promise<st
   const locale = config.store.defaultLocale;
   const created = await insertUser(db.tx, { email, name, locale, passwordHash, roles });
   if (created !== undefined) {
-    // Otherwise a store with mail would ask addresses that do not exist for a confirmation.
     await markEmailVerified(db.tx, created);
     return created;
   }
-  const existing = await findUserByEmail(db.tx, email);
+  const existing = await findUserByEmail(db.tx, email, 'id');
   if (!existing) throw new Error(`${email} was neither created nor found.`);
   return existing.id;
 }
@@ -152,7 +142,6 @@ const digits =
 const units = (amount: number): number => Math.round(amount * 10 ** digits);
 
 const { regions } = await app.get(PlacesService).list(defaultLocale);
-/** The chief town of a region mostly has its name. */
 function placeOf(number: number): { readonly region: string | null; readonly city: string } {
   const region = regions[(number * 7) % Math.max(1, regions.length)];
   return region ? { region: region.code, city: region.name } : { region: null, city: 'Medina' };
@@ -203,7 +192,6 @@ async function category(
     const offered = (Object.entries(names) as [string, string][]).filter(([code]) =>
       config.store.locales.includes(code),
     );
-    // A store that speaks none of the three still needs a name to show.
     const rows = offered.length > 0 ? offered : [[config.store.defaultLocale, names.en] as const];
     await db.tx
       .insert(categoryTranslations)
@@ -233,19 +221,10 @@ async function tree(): Promise<ReadonlyMap<string, string>> {
   return new Map(made.flat());
 }
 
-async function customer(number: number): Promise<string> {
+async function customer(number: number) {
   const random = seeded(100 + number);
   const name = random.person.fullName();
-  const id = await account(`customer${number}`, name, ['customer']);
-  if ((await db.tx.$count(addresses, eq(addresses.userId, id))) === 0) {
-    await db.tx.insert(addresses).values({ userId: id, ...deliveryOf(name, number) });
-  }
-  return id;
-}
-
-function deliveryOf(name: string, number: number) {
-  const random = seeded(200 + number);
-  return {
+  const delivery = {
     name,
     phone: `+216${random.string.numeric({ length: 8, allowLeadingZeros: false })}`,
     line1: random.location.streetAddress(),
@@ -253,6 +232,11 @@ function deliveryOf(name: string, number: number) {
     postalCode: random.location.zipCode('####'),
     ...placeOf(number),
   };
+  const id = await account(`customer${number}`, name, ['customer']);
+  if ((await db.tx.$count(addresses, eq(addresses.userId, id))) === 0) {
+    await db.tx.insert(addresses).values({ userId: id, ...delivery });
+  }
+  return { id, delivery };
 }
 
 const HISTORY: readonly (readonly [PaymentStatus, ...SellerOrderStatus[]])[] = [
@@ -266,17 +250,21 @@ const HISTORY: readonly (readonly [PaymentStatus, ...SellerOrderStatus[]])[] = [
   ['paid', 'delivered'],
 ];
 
-/** What was bought before today, for the back office and the customers' own lists. */
-async function history(customerIds: readonly string[], sellerIds: readonly string[]) {
+async function history(
+  customers: readonly Awaited<ReturnType<typeof customer>>[],
+  sellerIds: readonly string[],
+) {
   const onSale = await db.tx
     .select({
       id: products.id,
       sellerId: products.sellerId,
+      shopName: sellers.name,
       name: products.name,
       locale: products.sourceLocale,
       price: products.priceMinor,
     })
     .from(products)
+    .innerJoin(sellers, eq(sellers.id, products.sellerId))
     .where(inArray(products.sellerId, [...sellerIds]))
     .orderBy(products.slug);
   const numbers = Array.from({ length: ORDERS }, (_, index) => index + 1);
@@ -292,33 +280,25 @@ async function history(customerIds: readonly string[], sellerIds: readonly strin
       const subtotal = items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
       return items.length > 0 ? [{ status, sellerId, items, subtotal }] : [];
     });
-    if (parts.length === 0) return;
-    const userId = customerIds[number % customerIds.length] ?? '';
-    const [person] = await db.tx
-      .select({ name: users.name })
-      .from(users)
-      .where(eq(users.id, userId));
-    // The youngest waits for its money still: the job that gives up on them leaves it alone.
+    const person = customers[number % customers.length];
+    if (parts.length === 0 || !person) return;
     const createdAt = new Date(Date.now() - (ORDERS - number) * 61 * 3_600_000 - 3_600_000);
     const isTransfer = paymentStatus === 'unpaid';
-    const subtotalMinor = parts.reduce((sum, { subtotal }) => sum + subtotal, 0);
-    const shippingMinor = parts.length * units(8);
+    const totalMinor = parts.reduce((sum, { subtotal }) => sum + subtotal + units(8), 0);
     await db.transaction(async () => {
       const [order] = await db.tx
         .insert(orders)
         .values({
           number: `SEED-${String(number).padStart(4, '0')}`,
-          userId,
+          userId: person.id,
           locale: defaultLocale,
           paymentStatus,
           paymentMethod: isTransfer ? 'bank_transfer' : 'cash_on_delivery',
           paymentInstructions: isTransfer ? 'IBAN TN59 1000 6035 1835 9847 8831' : null,
           payBy: isTransfer ? new Date(Date.now() + 7 * 86_400_000) : null,
-          delivery: deliveryOf(person?.name ?? '', number),
+          delivery: person.delivery,
           currency,
-          subtotalMinor,
-          shippingMinor,
-          totalMinor: subtotalMinor + shippingMinor,
+          totalMinor,
           idempotencyKey: `seed-${number}`,
           createdAt,
         })
@@ -327,17 +307,12 @@ async function history(customerIds: readonly string[], sellerIds: readonly strin
       if (!order) return;
       for (const { sellerId, status, items, subtotal } of parts) {
         // eslint-disable-next-line no-await-in-loop -- one connection, and two shops at the most
-        const [shop] = await db.tx
-          .select({ name: sellers.name })
-          .from(sellers)
-          .where(eq(sellers.id, sellerId));
-        // eslint-disable-next-line no-await-in-loop -- as above
         const [part] = await db.tx
           .insert(sellerOrders)
           .values({
             orderId: order.id,
             sellerId,
-            shopName: shop?.name ?? '',
+            shopName: items[0]?.shopName ?? '',
             status,
             subtotalMinor: subtotal,
             shippingMinor: units(8),
@@ -376,7 +351,7 @@ async function product(
   const pictures = flags['no-images']
     ? []
     : await Promise.all(item.images.map((url) => source.image(url)));
-  const stored = await Promise.all(pictures.map((bytes) => media.create({ bytes, ownerId: null })));
+  const stored = await Promise.all(pictures.map((bytes) => media.create(bytes)));
 
   await db.transaction(async () => {
     const [created] = await db.tx
@@ -393,7 +368,6 @@ async function product(
         currency,
         stock: item.stock,
         featured: item.id % 9 === 1,
-        // Spread over the last weeks, so that "newest first" has an order.
         createdAt: new Date(Date.now() - ((item.id * 37) % 194) * 5 * 3_600_000),
       })
       .returning({ id: products.id });
@@ -413,7 +387,7 @@ try {
 
   await account('admin', 'Amina Ben Salah', ['admin']);
   await account('manager', 'Karim Trabelsi', ['manager']);
-  const customerIds = await Promise.all(
+  const customers = await Promise.all(
     Array.from({ length: CUSTOMERS }, (_, index) => customer(index + 1)),
   );
   const sellerIds = await shops();
@@ -431,7 +405,7 @@ try {
     outcome[await product(item, { categoryId, sellerId }, source)] += 1;
   });
 
-  await history(customerIds, sellerIds);
+  await history(customers, sellerIds);
 
   console.info(`${outcome.added} products added, ${outcome.there} were there already.`);
   console.info(`Everyone's password is ${PASSWORD}`);

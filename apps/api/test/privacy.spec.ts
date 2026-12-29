@@ -1,10 +1,11 @@
-import { accountExportSchema, problemSchema } from '@el-marchi/contracts';
+import { accountExportSchema } from '@el-marchi/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
 import { addCategory, addProduct, addShop } from './support/catalog.js';
 import { mailOn, mailTo } from './support/mailbox.js';
 import { addPerson, PASSWORD, signedIn } from './support/people.js';
 import { runSql } from './support/postgres.js';
+import { refusal } from './support/problems.js';
 
 describe('what a person can do with their data', () => {
   let api: TestApp;
@@ -22,11 +23,6 @@ describe('what a person can do with their data', () => {
     await browser.post('/api/v1/auth/login').send({ email, password: PASSWORD }).expect(200);
     return browser;
   };
-  const refusal = (response: { status: number; body: unknown }) => [
-    response.status,
-    problemSchema.parse(response.body).code,
-  ];
-
   it('is to take all of it with them', async () => {
     const staff = await signedIn(api, await addPerson(api, 'manager'));
     const shop = await addShop(api);
@@ -41,7 +37,10 @@ describe('what a person can do with their data', () => {
 
     const response = await browser.get('/api/v1/me/export').expect(200);
     const all = accountExportSchema.parse(response.body);
-    expect(all).toMatchObject({ account: { email: person.email }, cart: { count: 1 } });
+    expect(all).toMatchObject({
+      account: { email: person.email },
+      cart: { lines: [{ quantity: 1 }] },
+    });
     expect(all.sessions).toHaveLength(1);
     expect(all.activity.map(({ type }) => type)).toEqual(['signed_in']);
     expect(JSON.stringify(all)).not.toMatch(/password|token/i);

@@ -1,4 +1,3 @@
-<!-- A real form with a real address: it also works before the scripts are there. -->
 <search>
   <form
     method="get"
@@ -12,7 +11,7 @@
       id="search"
       type="search"
       name="q"
-      maxlength="100"
+      [attr.maxlength]="maxLength"
       autocomplete="off"
       role="combobox"
       aria-autocomplete="list"
@@ -36,7 +35,7 @@
 </search>
 
 @if (isShown()) {
-  <!-- The focus stays in the field: a press would take it away before the click. -->
+  <!-- Keeps the focus in the field, which a press would take before the click. -->
   <div (mousedown)="$event.preventDefault()" class="suggestions">
     @if (found()?.products?.length === 0 && found()?.categories?.length === 0) {
       <p role="status" class="px-4 py-2 text-quiet">{{ 'header.nothingFound' | transloco }}</p>

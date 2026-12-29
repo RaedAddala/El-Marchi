@@ -15,7 +15,7 @@ const WITHOUT_DECIMALS = new Set(
   'BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF VND VUV XAF XOF XPF'.split(' '),
 );
 
-/** Only where one of ours is one of theirs: ISK, for one, has no decimals here and two there. */
+/** ISK, for one, has no decimals here and two at Stripe. */
 function hasSameUnits(currency: string): boolean {
   const format = new Intl.NumberFormat('en', { style: 'currency', currency });
   const digits = format.resolvedOptions().maximumFractionDigits;
@@ -42,12 +42,12 @@ function createProvider(secretKey: string, webhookSecret: string): OnlineProvide
   return {
     id: 'stripe',
     kind: 'online',
-    supports: ({ currency }) => hasSameUnits(currency),
+    supports: hasSameUnits,
 
     async start({ orderId, orderNumber, amountMinor, currency, expiresAt, returnUrl, cancelUrl }) {
       const { id, url } = await client.checkout.sessions.create({
         mode: 'payment',
-        // Others can take days, and the goods would wait for them.
+        // Others can take days to settle.
         allowed_payment_method_types: ['card'],
         line_items: [
           {

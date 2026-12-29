@@ -21,7 +21,6 @@
           "tsc --build tsconfig.app.json --watch --preserveWatchOutput",
           "node --watch --watch-preserve-output --enable-source-maps dist/main.js"
         ],
-        "parallel": true,
         "env": {
           "NODE_ENV": "development"
         }

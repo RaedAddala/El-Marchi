@@ -1,19 +1,19 @@
 <p class="pb-2">
-  <a appLink [routerLink]="orders()">{{ 'manage.pages.orders' | transloco }}</a>
+  <a class="link" [routerLink]="orders()">{{ 'manage.pages.orders' | transloco }}</a>
 </p>
 @if (parcel(); as order) {
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <h1 class="text-section">
       {{ 'order.number' | transloco }} <bdi dir="ltr">{{ order.number }}</bdi>
     </h1>
-    <app-state-badge of="states" [value]="stateOf(order)" />
+    <app-state-badge texts="manage.states" [value]="order.state" />
   </div>
   <p class="pb-6 text-quiet">
-    <time [dateTime]="order.createdAt">{{ formats.dateTime(order.createdAt) }}</time>
+    <app-moment [at]="order.createdAt" />
     · <bdi>{{ order.shop.name }}</bdi>
   </p>
 
-  @if (isAwaiting()) {
+  @if (order.state === 'awaiting_payment') {
     <app-notice class="mb-6">{{ 'manage.orders.wait' | transloco }}</app-notice>
   }
   @if (actions().length > 0) {
@@ -31,7 +31,7 @@
     </div>
     <app-dialog
       [(open)]="isAsking"
-      [heading]="'manage.orders.cancelTitle' | transloco"
+      [heading]="'order.cancelTitle' | transloco"
       [closeLabel]="'common.close' | transloco"
     >
       <p class="pb-6">{{ 'manage.orders.cancelText' | transloco }}</p>
@@ -42,19 +42,14 @@
   }
 
   <div class="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-    <div
-      role="region"
-      tabindex="0"
-      [attr.aria-label]="'manage.orders.items' | transloco"
-      class="overflow-x-auto border-t border-line"
-    >
+    <div [appScroller]="'manage.orders.items' | transloco" class="border-t border-line">
       <table>
         <thead>
           <tr>
             <th scope="col">{{ 'manage.orders.item' | transloco }}</th>
             <th scope="col">{{ 'manage.orders.quantity' | transloco }}</th>
             <th scope="col">{{ 'manage.products.price' | transloco }}</th>
-            <th scope="col">{{ 'manage.orders.total' | transloco }}</th>
+            <th scope="col">{{ 'cart.total' | transloco }}</th>
           </tr>
         </thead>
         <tbody>
@@ -64,19 +59,19 @@
                 <bdi [attr.lang]="item.locale">{{ item.name }}</bdi>
               </td>
               <td>{{ formats.number(item.quantity) }}</td>
-              <td><app-price [value]="item.price" [locale]="formats.tag()" /></td>
-              <td><app-price [value]="item.total" [locale]="formats.tag()" /></td>
+              <td><app-price [value]="item.price" /></td>
+              <td><app-price [value]="item.total" /></td>
             </tr>
           }
           <tr>
             <td colspan="3">{{ 'order.shipping' | transloco }}</td>
-            <td><app-price [value]="order.shipping" [locale]="formats.tag()" /></td>
+            <td><app-price [value]="order.shipping" /></td>
           </tr>
           <tr>
-            <th scope="row" colspan="3" class="text-base! font-semibold! text-ink!">
-              {{ 'manage.orders.total' | transloco }}
+            <th scope="row" colspan="3" class="font-semibold">
+              {{ 'cart.total' | transloco }}
             </th>
-            <td><app-price [value]="order.total" [locale]="formats.tag()" class="text-lg" /></td>
+            <td><app-price [value]="order.total" class="text-lg" /></td>
           </tr>
         </tbody>
       </table>
@@ -91,7 +86,7 @@
         }
       </section>
       <section>
-        <h2 class="pb-2 text-lg">{{ 'manage.orders.payment' | transloco }}</h2>
+        <h2 class="pb-2 text-lg">{{ 'order.payment' | transloco }}</h2>
         <p class="font-medium">{{ 'payment.' + order.paymentMethod | transloco }}</p>
         <p class="text-quiet">{{ 'manage.payment.' + order.paymentStatus | transloco }}</p>
       </section>
@@ -110,27 +105,24 @@
               class="flex min-h-11 grow items-center hover:underline aria-[current=true]:font-semibold"
               ><bdi>{{ part.shop.name }}</bdi></a
             >
-            <app-state-badge
-              of="states"
-              [value]="stateOf({ status: part.status, paymentStatus: all.paymentStatus })"
-            />
-            <app-price [value]="part.total" [locale]="formats.tag()" class="min-w-28 text-end" />
+            <app-state-badge texts="manage.states" [value]="part.state" />
+            <app-price [value]="part.total" class="min-w-28 text-end" />
           </li>
         }
       </ul>
       <dl class="grid max-w-2xl grid-cols-[1fr_auto] gap-y-1 py-4">
-        <dt class="font-semibold">{{ 'manage.orders.total' | transloco }}</dt>
+        <dt class="font-semibold">{{ 'cart.total' | transloco }}</dt>
         <dd class="text-end">
-          <app-price [value]="all.total" [locale]="formats.tag()" />
+          <app-price [value]="all.total" />
         </dd>
         @if (all.refunded.amount > 0) {
           <dt>{{ 'manage.orders.refunded' | transloco }}</dt>
           <dd class="text-end">
-            <app-price [value]="all.refunded" [locale]="formats.tag()" />
+            <app-price [value]="all.refunded" />
           </dd>
         }
       </dl>
-      @if (all.paymentStatus === 'unpaid' && all.paymentInstructions !== null) {
+      @if (all.canConfirmPayment) {
         <button appButton type="button" [busy]="acting.isBusy()" (click)="confirmPayment(all.id)">
           {{ 'manage.orders.arrived' | transloco }}
         </button>
@@ -138,8 +130,8 @@
       <app-order-refunds [order]="all" (changed)="refresh()" class="block max-w-2xl pt-6" />
     </section>
   }
-} @else if (problem()) {
-  <app-notice kind="danger">{{ problem() }}</app-notice>
+} @else if (answer.problemText(); as text) {
+  <app-notice kind="danger">{{ text }}</app-notice>
 } @else {
-  <app-skeleton class="h-96" />
+  <div class="skeleton h-96"></div>
 }

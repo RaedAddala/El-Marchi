@@ -5,7 +5,6 @@ export interface FieldProblem {
   readonly message?: string;
 }
 
-/** The fields of this folder know no language; the application provides what does. */
 export const FIELD_ERROR_TEXT = new InjectionToken<(problem: FieldProblem) => string>(
   'FIELD_ERROR_TEXT',
   { providedIn: 'root', factory: () => (problem) => problem.message ?? problem.kind },

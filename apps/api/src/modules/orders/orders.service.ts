@@ -7,12 +7,16 @@ import {
   refundReasonSchema,
   SELLER_ORDER_TRANSITIONS,
   type ListSellerOrdersQuery,
+  type ManagedOrder,
   type Order,
+  type OrderSummary,
   type Page,
   type PageQuery,
   type PaymentAction,
+  type PlacedOrder,
   type SellerOrder,
   type SellerOrderAction,
+  type SellerOrderSummary,
 } from '@el-marchi/contracts';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import * as z from 'zod';
@@ -20,19 +24,27 @@ import type { CurrentUser } from '../../platform/auth/current-user.js';
 import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
 import { toPage } from '../../platform/db/listing.js';
-import { ProblemException } from '../../platform/http/problem.js';
-import { defineJob } from '../../platform/jobs/job.js';
+import { notFound, refused } from '../../platform/http/problem.js';
 import { Jobs } from '../../platform/jobs/jobs.service.js';
 import { ProductsService, SellersService } from '../catalog/index.js';
 import { OrderMailService } from './order-mail.service.js';
-import { canBeCancelled, canBePaid, OrderReader } from './order-reader.js';
 import {
+  canBeCancelled,
+  canBePaid,
+  isConfirmedByHand,
+  LISTED,
+  listedPart,
+  MANAGED,
+  OrderReader,
+  SHOWN,
+  totalOf,
+} from './order-reader.js';
+import {
+  cancelPending,
   findManagedPart,
   findOrder,
-  findOrderOf,
   forgetDeliveries,
-  holdOrder,
-  insertMovements,
+  LISTED_PART,
   movePart,
   movePayment,
   selectItems,
@@ -41,44 +53,32 @@ import {
   selectOrdersOf,
   selectOverdue,
   selectParts,
-  setPayBy,
-  setRefunded,
+  updateOrder,
+  type OrderFields,
   type OrderRow,
-  type SellerOrderRow,
 } from './orders.queries.js';
 
-const expiry = defineJob('order_expiry', z.object({}));
-const retention = defineJob('order_retention', z.object({}));
+const expiry = { name: 'order_expiry', schema: z.object({}) };
+const retention = { name: 'order_retention', schema: z.object({}) };
 
-/** Queued with the change that causes it, and handled by whoever took the money. */
-export const refundDue = defineJob(
-  'refund_due',
-  z.object({
+export const refundDue = {
+  name: 'refund_due',
+  schema: z.object({
     orderId: z.uuid(),
     amountMinor: z.int().positive(),
     reason: refundReasonSchema,
-    /** The same cause never opens two. */
     key: z.string(),
   }),
-);
+};
 
-/** For the answer to a payment made at the last moment. */
+const EVERYTHING = { page: 1, pageSize: 10_000 };
+const PAYABLE = ['paymentStatus', 'paymentInstructions', 'payBy'] as const;
+
 const GRACE_MS = 15 * 60_000;
 
-export interface PayableOrder {
-  readonly id: string;
-  readonly number: string;
-  readonly locale: string;
-  readonly paymentMethod: string;
-  readonly totalMinor: number;
-  readonly currency: string;
-  readonly payBy: Date;
-}
+export type PaidOrder = Pick<OrderRow, 'paymentMethod' | 'totalMinor'>;
 
-export type PaidOrder = Omit<PayableOrder, 'payBy'>;
-
-const notFound = (): ProblemException => new ProblemException(404, PROBLEM_CODES.notFound);
-const refused = (code: string): ProblemException => new ProblemException(409, code);
+type Payment = Pick<OrderRow, 'id' | 'paymentStatus'>;
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -97,71 +97,97 @@ export class OrdersService implements OnModuleInit {
     this.jobs.handle(retention, () => this.forget(), { cron: '17 4 * * *' });
   }
 
-  async list(userId: string, query: PageQuery): Promise<Page<Order>> {
-    const { rows, total } = await selectOrdersOf(this.db.tx, userId, query);
-    return toPage(await this.reader.orders(rows), { total }, query);
+  async list(userId: string, query: PageQuery): Promise<Page<OrderSummary>> {
+    const { rows, total } = await selectOrdersOf(this.db.tx, userId, query, ...LISTED);
+    return toPage(await this.reader.list(rows), { total }, query);
+  }
+
+  async export(userId: string): Promise<Order[]> {
+    const { rows } = await selectOrdersOf(this.db.tx, userId, EVERYTHING, ...SHOWN);
+    return this.reader.read(rows);
   }
 
   async read(userId: string, id: string): Promise<Order> {
-    return this.describe(await findOrderOf(this.db.tx, userId, { id }));
+    const row = await findOrder(this.db.tx, { id, userId }, ...SHOWN);
+    const [order] = row ? await this.reader.read([row]) : [];
+    if (!order) throw notFound();
+    return order;
   }
 
-  /** By the customer, who has all of it or nothing. */
+  async readPlaced(userId: string, id: string): Promise<PlacedOrder> {
+    const order = await findOrder(this.db.tx, { id, userId }, ...PAYABLE);
+    if (!order) throw notFound();
+    return { id, canBePaid: canBePaid(order, new Date()) };
+  }
+
   async cancel(userId: string, id: string): Promise<Order> {
     await this.db.transaction(async () => {
-      const order = await holdOrder(this.db.tx, id);
-      if (order?.userId !== userId) throw notFound();
-      const parts = await selectParts(this.db.tx, [id]);
-      const isDone = parts.every(({ status }) => status === 'cancelled');
-      if (isDone || !canBeCancelled(order, parts)) {
-        throw refused(ORDER_PROBLEM_CODES.invalidTransition);
-      }
+      const order = await this.hold(id, 'id', 'userId', 'paymentStatus');
+      if (order.userId !== userId) throw notFound();
+      const parts = await selectParts(this.db.tx, [id], 'status');
+      if (!canBeCancelled(order, parts)) throw refused(PROBLEM_CODES.invalidTransition);
       await this.cancelAll(order);
     });
     return this.read(userId, id);
   }
 
-  async readAny(id: string): Promise<Order> {
-    return this.describe(await findOrder(this.db.tx, id));
+  async readManaged(id: string): Promise<ManagedOrder> {
+    const order = await findOrder(this.db.tx, { id }, ...MANAGED);
+    if (!order) throw notFound();
+    return this.reader.managed(order);
   }
 
-  /** By staff, who have seen a transfer arrive. Paid online, only the provider says so. */
-  async confirmPayment(id: string): Promise<Order> {
-    const order = await this.db.transaction(async () => {
-      const held = await holdOrder(this.db.tx, id);
-      if (!held) throw notFound();
-      if (held.paymentStatus !== 'unpaid' || held.paymentInstructions === null) {
-        throw refused(ORDER_PROBLEM_CODES.invalidTransition);
-      }
-      await this.pay(held, 'receive');
-      return holdOrder(this.db.tx, id);
+  async confirmPayment(id: string): Promise<void> {
+    await this.db.transaction(async () => {
+      const order = await this.hold(id, 'id', 'paymentStatus', 'paymentInstructions');
+      if (!isConfirmedByHand(order)) throw refused(PROBLEM_CODES.invalidTransition);
+      await this.pay(order, 'receive');
     });
-    return this.describe(order);
   }
 
-  async readPayable(userId: string, id: string): Promise<PayableOrder> {
-    const order = await findOrderOf(this.db.tx, userId, { id });
+  async readPayable(userId: string, id: string) {
+    const order = await findOrder(
+      this.db.tx,
+      { id, userId },
+      ...PAYABLE,
+      'id',
+      'number',
+      'locale',
+      'paymentMethod',
+      'totalMinor',
+      'currency',
+    );
     if (!order) throw notFound();
     const { payBy } = order;
     if (payBy === null || !canBePaid(order, new Date())) {
-      throw refused(ORDER_PROBLEM_CODES.invalidTransition);
+      throw refused(PROBLEM_CODES.invalidTransition);
     }
     return { ...order, payBy };
   }
 
-  async readFacts(ids: readonly string[]): Promise<ReadonlyMap<string, PaidOrder>> {
-    const rows = await selectOrders(this.db.tx, [...new Set(ids)]);
+  async localeOf(id: string): Promise<string | undefined> {
+    return (await findOrder(this.db.tx, { id }, 'locale'))?.locale;
+  }
+
+  async forRefunds(ids: readonly string[]) {
+    const rows = await selectOrders(
+      this.db.tx,
+      [...new Set(ids)],
+      'id',
+      'number',
+      'paymentMethod',
+      'currency',
+    );
     return new Map(rows.map((order) => [order.id, order]));
   }
 
   async waitUntil(id: string, payBy: Date): Promise<void> {
-    await setPayBy(this.db.tx, id, payBy);
+    await updateOrder(this.db.tx, id, { payBy });
   }
 
-  /** The provider has the money. Of an order that was given up by then, all of it goes back. */
   async receivePayment(id: string): Promise<void> {
-    const order = await holdOrder(this.db.tx, id);
-    if (!order || !(await this.pay(order, 'receive'))) return;
+    const order = await this.hold(id, 'id', 'paymentStatus', 'totalMinor');
+    if (!(await this.pay(order, 'receive'))) return;
     if (order.paymentStatus === 'unpaid') {
       await this.mail.confirm(id);
       return;
@@ -174,107 +200,103 @@ export class OrdersService implements OnModuleInit {
     });
   }
 
-  /** Until the transaction ends, nobody else refunds it. */
   async holdPaid(id: string): Promise<PaidOrder | undefined> {
-    const order = await holdOrder(this.db.tx, id);
-    if (!order) throw notFound();
+    const order = await this.hold(id, 'paymentStatus', 'paymentMethod', 'totalMinor');
     return order.paymentStatus === 'paid' ? order : undefined;
   }
 
   async recordRefund(id: string, amountMinor: number): Promise<void> {
-    const order = await holdOrder(this.db.tx, id);
-    if (!order) throw notFound();
-    const refunded = order.refundedMinor + amountMinor;
-    await setRefunded(this.db.tx, id, refunded);
-    if (refunded === order.totalMinor) await this.pay(order, 'refund');
+    const order = await this.hold(id, 'id', 'paymentStatus', 'totalMinor', 'refundedMinor');
+    const refundedMinor = order.refundedMinor + amountMinor;
+    await updateOrder(this.db.tx, id, { refundedMinor });
+    if (refundedMinor === order.totalMinor) await this.pay(order, 'refund');
   }
 
-  async listManaged(query: ListSellerOrdersQuery, worker: CurrentUser): Promise<Page<SellerOrder>> {
+  async listParts(
+    query: ListSellerOrdersQuery,
+    worker: CurrentUser,
+  ): Promise<Page<SellerOrderSummary>> {
     const { rows, total } = await selectManagedParts(this.db.tx, query, await this.shopOf(worker));
-    return toPage(await this.reader.sellerOrders(rows), { total }, query);
+    return toPage(rows.map(listedPart), { total }, query);
   }
 
-  async readManaged(id: string, worker: CurrentUser): Promise<SellerOrder> {
-    const part = await findManagedPart(this.db.tx, id, await this.shopOf(worker));
-    const [sellerOrder] = part ? await this.reader.sellerOrders([part]) : [];
-    if (!sellerOrder) throw notFound();
-    return sellerOrder;
+  async readPart(id: string, worker: CurrentUser): Promise<SellerOrder> {
+    const shop = await this.shopOf(worker);
+    const part = await findManagedPart(
+      this.db.tx,
+      id,
+      shop,
+      ...LISTED_PART,
+      'orderId',
+      'paymentMethod',
+      'delivery',
+    );
+    if (!part) throw notFound();
+    return this.reader.sellerOrder(part);
   }
 
   async act(id: string, action: SellerOrderAction, worker: CurrentUser): Promise<SellerOrder> {
     const shop = await this.shopOf(worker);
     await this.db.transaction(async () => {
-      const known = await findManagedPart(this.db.tx, id, shop);
-      const order = known && (await holdOrder(this.db.tx, known.orderId));
-      // Read again: it may have moved while the order was not held yet.
-      const part = await findManagedPart(this.db.tx, id, shop);
-      if (!order || !part) throw notFound();
+      const found = await findManagedPart(this.db.tx, id, shop, 'orderId');
+      if (!found) throw notFound();
+      const order = await this.hold(found.orderId, 'id', 'paymentStatus');
+      // Read again under the lock.
+      const part = await findManagedPart(this.db.tx, id, shop, 'status');
+      if (!part) throw notFound();
       if (order.paymentStatus === 'unpaid' && action !== 'cancel') {
         throw refused(ORDER_PROBLEM_CODES.awaitingPayment);
       }
       const isRefunded = order.paymentStatus === 'refunded' && action !== 'deliver';
       const to = isRefunded ? undefined : next(SELLER_ORDER_TRANSITIONS, part.status, action);
       if (!to || !(await movePart(this.db.tx, id, part.status, to))) {
-        throw refused(ORDER_PROBLEM_CODES.invalidTransition);
+        throw refused(PROBLEM_CODES.invalidTransition);
       }
-      if (to === 'cancelled') await this.undo(order, [part]);
+      if (to === 'cancelled') await this.undo(order, [id]);
       await this.settle(order);
     });
-    return this.readManaged(id, worker);
+    return this.readPart(id, worker);
   }
 
-  /** Whose orders they see: staff those of every shop. */
   async shopOf(worker: CurrentUser): Promise<string | undefined> {
     return isStaff(worker.roles) ? undefined : (await this.sellers.shopOf(worker.id)).id;
   }
 
-  private async describe(row: OrderRow | undefined): Promise<Order> {
-    const [order] = row ? await this.reader.orders([row]) : [];
+  private async hold<Named extends OrderFields>(id: string, ...names: Named) {
+    const order = await findOrder(this.db.tx, { id, hold: true }, ...names);
     if (!order) throw notFound();
     return order;
   }
 
-  private async cancelAll(order: OrderRow): Promise<void> {
-    const parts = await selectParts(this.db.tx, [order.id]);
-    const open = parts.filter(({ status }) => status === 'pending');
-    for (const { id } of open) {
-      // eslint-disable-next-line no-await-in-loop -- one connection, and a handful of shops
-      await movePart(this.db.tx, id, 'pending', 'cancelled');
-    }
-    await this.undo(order, open);
+  private async cancelAll(order: Payment): Promise<void> {
+    await this.undo(order, await cancelPending(this.db.tx, order.id));
     await this.settle(order);
   }
 
-  /** The goods go back on the shelf, and what was paid for them to the customer. */
-  private async undo(order: OrderRow, parts: readonly SellerOrderRow[]): Promise<void> {
-    const ids = parts.map(({ id }) => id);
-    const items = await selectItems(this.db.tx, ids);
-    const changes = items.map(({ productId, sellerOrderId, quantity }) => ({
-      productId,
-      sellerOrderId,
-      change: quantity,
-    }));
-    await this.products.changeStock(changes);
-    await insertMovements(this.db.tx, changes);
+  private async undo(order: Payment, ids: readonly string[]): Promise<void> {
+    const items = await selectItems(this.db.tx, ids, 'productId', 'quantity');
+    await this.products.changeStock(
+      items.map(({ productId, quantity }) => ({ productId, change: quantity })),
+    );
     if (order.paymentStatus !== 'paid') return;
-    for (const { id, subtotalMinor, shippingMinor } of parts) {
-      const amountMinor = subtotalMinor + shippingMinor;
+    const parts = await selectParts(this.db.tx, [order.id], 'id', 'subtotalMinor', 'shippingMinor');
+    for (const part of parts.filter(({ id }) => ids.includes(id))) {
+      const amountMinor = totalOf(part);
       if (amountMinor === 0) continue;
-      const due = { orderId: order.id, amountMinor, key: `cancelled:${id}` };
+      const due = { orderId: order.id, amountMinor, key: `cancelled:${part.id}` };
       // eslint-disable-next-line no-await-in-loop -- one connection, and a handful of shops
       await this.jobs.send(refundDue, { ...due, reason: 'cancelled' });
     }
   }
 
-  /** The payment follows the parcels: nothing left to pay for, or all of it handed over. */
-  private async settle(order: OrderRow): Promise<void> {
-    const parts = await selectParts(this.db.tx, [order.id]);
+  private async settle(order: Payment): Promise<void> {
+    const parts = await selectParts(this.db.tx, [order.id], 'status');
     const open = parts.filter(({ status }) => status !== 'cancelled');
     if (open.length === 0) await this.pay(order, 'cancel');
     else if (open.every(({ status }) => status === 'delivered')) await this.pay(order, 'collect');
   }
 
-  private async pay(order: OrderRow, action: PaymentAction): Promise<boolean> {
+  private async pay(order: Payment, action: PaymentAction): Promise<boolean> {
     const to = next(PAYMENT_TRANSITIONS, order.paymentStatus, action);
     return to !== undefined && movePayment(this.db.tx, order.id, order.paymentStatus, to);
   }
@@ -283,9 +305,9 @@ export class OrdersService implements OnModuleInit {
     for (const id of await selectOverdue(this.db.tx, new Date(Date.now() - GRACE_MS))) {
       // eslint-disable-next-line no-await-in-loop -- each on its own: one that fails holds up no other for long
       await this.db.transaction(async () => {
-        const order = await holdOrder(this.db.tx, id);
-        // Paid at the last moment.
-        if (order?.paymentStatus === 'unpaid') await this.cancelAll(order);
+        const order = await findOrder(this.db.tx, { id, hold: true }, 'id', 'paymentStatus');
+        if (order?.paymentStatus !== 'unpaid') return;
+        await this.cancelAll(order);
       });
     }
   }

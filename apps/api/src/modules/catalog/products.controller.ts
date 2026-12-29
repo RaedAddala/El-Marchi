@@ -1,4 +1,5 @@
 import {
+  createdSchema,
   createProductSchema,
   listManagedProductsQuerySchema,
   listProductsQuerySchema,
@@ -7,12 +8,12 @@ import {
   pageQuerySchema,
   pageSchema,
   productDetailSchema,
-  productImageSchema,
   productSchema,
   productSummarySchema,
   relatedProductsSchema,
   slugSchema,
   updateProductSchema,
+  type Created,
   type CreateProduct,
   type ListManagedProductsQuery,
   type ListProductsQuery,
@@ -22,7 +23,6 @@ import {
   type PageQuery,
   type Product,
   type ProductDetail,
-  type ProductImage,
   type ProductSummary,
   type RelatedProducts,
   type UpdateProduct,
@@ -33,16 +33,15 @@ import { Public, Require } from '../../platform/auth/access.js';
 import { CurrentUser } from '../../platform/auth/current-user.js';
 import { PublicCache } from '../../platform/http/caching.js';
 import { resource } from '../../platform/http/resource.js';
-import { Creates, Returns } from '../../platform/http/response.js';
+import { Creates, Returns, ReturnsNothing } from '../../platform/http/response.js';
 import { UploadedImage } from '../../platform/http/upload.js';
-import { IdParam, SlugParam, ValidQuery } from '../../platform/http/validation.js';
+import { IdParam, SlugParam, ValidBody, ValidQuery } from '../../platform/http/validation.js';
 import { RequestLocale } from '../../platform/i18n/request-locale.js';
 import { ImagesService } from './images.service.js';
 import { ProductsService } from './products.service.js';
 
 const products = resource({ path: 'products', schema: productSchema });
 
-/** Short, because a price or the last one in stock may change at any time. */
 const OF_ONE = { maxAge: 30 };
 const OF_MANY = { maxAge: 30, staleFor: 300 };
 
@@ -79,7 +78,6 @@ export class ProductsController {
     return this.products.related(id, locale);
   }
 
-  /** For the site map. */
   @Get('slugs')
   @Public()
   @PublicCache({ maxAge: 3600 })
@@ -102,7 +100,7 @@ export class ProductsController {
 
   @products.Create({ body: createProductSchema })
   @Require('create', 'Product')
-  create(body: CreateProduct, @CurrentUser() user: CurrentUser): Promise<Product> {
+  create(body: CreateProduct, @CurrentUser() user: CurrentUser): Promise<Created> {
     return this.products.create(body, user);
   }
 
@@ -147,23 +145,21 @@ export class ProductsController {
     return this.products.act(id, 'restore', user);
   }
 
-  @products.Action('order-images', {
-    body: orderImagesSchema,
-  })
+  @Post(':id/order-images')
   @Require('update', 'Product')
+  @ReturnsNothing()
   async orderImages(
-    id: string,
-    { imageIds }: OrderImages,
+    @IdParam() id: string,
+    @ValidBody(orderImagesSchema) { imageIds }: OrderImages,
     @CurrentUser() user: CurrentUser,
-  ): Promise<Product> {
+  ): Promise<void> {
     await this.images.order(id, imageIds, user);
-    return this.products.read(id, user);
   }
 }
 
 const images = resource({
   path: 'products/:productId/images',
-  schema: productImageSchema,
+  schema: createdSchema,
   parentId: 'productId',
 });
 
@@ -173,12 +169,12 @@ export class ProductImagesController {
 
   @Post()
   @Require('update', 'Product')
-  @Creates(productImageSchema)
+  @Creates(createdSchema)
   create(
     @IdParam('productId') productId: string,
     @UploadedImage() bytes: Uint8Array,
     @CurrentUser() user: CurrentUser,
-  ): Promise<ProductImage> {
+  ): Promise<Created> {
     return this.images.add(productId, bytes, user);
   }
 

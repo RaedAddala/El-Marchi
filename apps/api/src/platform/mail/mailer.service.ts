@@ -1,23 +1,15 @@
+import type { Money } from '@el-marchi/contracts';
 import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { InjectConfig, type Config } from '../config/config.js';
 import { toHtml, toText, type MailContent, type MailRow } from './mail-layout.js';
 import { format, loadMailTexts, type MailTemplate, type MailTexts } from './mail-texts.js';
 
-interface Money {
-  readonly amount: number;
-  readonly currency: string;
-}
-
 interface Receipt {
   readonly parcels: readonly {
     readonly shop: string;
-    readonly items: readonly {
-      readonly name: string;
-      readonly quantity: number;
-      readonly total: Money;
-    }[];
     readonly shipping: Money;
+    readonly items: readonly { readonly label: string; readonly total: Money }[];
   }[];
   readonly total: Money;
   readonly tax: Money | null;
@@ -31,7 +23,6 @@ export interface Mail {
   readonly values?: Readonly<Record<string, string | number>>;
   readonly path?: string;
   readonly code?: string;
-  /** Shown as it is, after the text. */
   readonly note?: string;
   readonly receipt?: Receipt;
   readonly occasion?: {
@@ -51,7 +42,7 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
   constructor(@InjectConfig() private readonly config: Config) {
     this.transport =
       config.mail &&
-      // eslint-disable-next-line sonarjs/no-clear-text-protocols -- encrypted whenever the server offers it; .env.example says how to insist
+      // eslint-disable-next-line sonarjs/no-clear-text-protocols -- encrypted whenever the server offers it; smtps:// insists
       createTransport({
         url: config.mail.smtpUrl,
         pool: true,
@@ -90,7 +81,7 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
         headers: { 'Auto-Submitted': 'auto-generated' },
       });
     } catch (error) {
-      // The server's own words may quote the address, and this ends up in the log.
+      // The server's own words may quote the address, and this is logged.
       const { code, responseCode } = error as { code?: string; responseCode?: number };
       // eslint-disable-next-line preserve-caught-error -- its message and its fields are what must not be passed on
       throw new Error(`The mail server did not take a mail (${responseCode ?? code ?? 'unknown'})`);
@@ -152,17 +143,13 @@ export class Mailer implements OnModuleInit, OnApplicationShutdown {
     say: (message: string, more?: Readonly<Record<string, string | number>>) => string,
   ): MailRow[] {
     const money = ({ amount, currency }: Money): string => {
-      // With the country, as on the pages: Arabic has other digits in Tunisia than in Egypt.
       const tag = `${locale}-${this.config.store.country}`;
       const format = new Intl.NumberFormat(tag, { style: 'currency', currency });
       return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
     };
     return [
       ...parcels.flatMap(({ shop, items, shipping }) => [
-        ...items.map(({ name, quantity, total: sum }) => ({
-          label: `${quantity} × ${name}`,
-          value: money(sum),
-        })),
+        ...items.map(({ label, total: sum }) => ({ label, value: money(sum) })),
         { label: say(common.delivery, { shop }), value: money(shipping) },
       ]),
       { label: common.total, value: money(total), isSum: true },

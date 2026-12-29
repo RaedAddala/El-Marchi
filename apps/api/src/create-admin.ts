@@ -4,8 +4,6 @@ import { UsersService } from './modules/identity/index.js';
 import { loadFirstAdmin } from './platform/config/first-admin.js';
 import { ProblemException } from './platform/http/problem.js';
 
-// Creates the first administrator, from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD. Run it once,
-// after the migrations: `pnpm db:admin`, or `node dist/create-admin.js`.
 function reasonOf(error: unknown): string {
   const refused = error instanceof ProblemException ? error.details.errors : undefined;
   if (refused) return `SEED_ADMIN_PASSWORD is ${refused.map(({ code }) => code).join(', ')}.`;
@@ -14,8 +12,7 @@ function reasonOf(error: unknown): string {
 
 try {
   const { email, password } = loadFirstAdmin();
-  // The options type is a class, but the framework documents passing a plain object.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- NestJS documents a plain object here
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: false,
     abortOnError: false,

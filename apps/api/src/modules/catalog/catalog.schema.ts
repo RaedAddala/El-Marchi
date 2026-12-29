@@ -10,31 +10,18 @@ import {
   primaryKey,
   snakeCase,
   text,
-  timestamp,
   uuid,
   type PgColumn,
 } from 'drizzle-orm/pg-core';
+import { id, now } from '../../platform/db/columns.js';
 import { media } from '../../platform/storage/media.schema.js';
 import { userId } from '../identity/identity.schema.js';
 
-const id = () =>
-  uuid()
-    .primaryKey()
-    .default(sql`uuidv7()`);
-const moment = () => timestamp({ withTimezone: true }).notNull().defaultNow();
-
 const searchWords = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
-/**
- * A function of the database, made by the migration: text without case, accents or Arabic vowel
- * signs.
- */
 export const searchText = (value: PgColumn | SQL | string): SQL => sql`search_text(${value})`;
 
-/**
- * Kept beside the text by the database itself, ready to search: worked out while searching, they
- * were where all the time went.
- */
+/** Stored, because computing them is what made searching slow. */
 const forSearch = (words: SQL) => ({
   searchName: text()
     .notNull()
@@ -52,8 +39,6 @@ export const sellers = snakeCase.table(
     name: text().notNull(),
     slug: text().notNull().unique(),
     status: text({ enum: SELLER_STATUSES }).notNull().default('active'),
-    createdAt: moment(),
-    updatedAt: moment(),
   },
   (table) => [check('sellers_status_known', sql`${table.status} in ('active', 'suspended')`)],
 );
@@ -66,8 +51,6 @@ export const categories = snakeCase.table(
     slug: text().notNull().unique(),
     position: integer().notNull().default(0),
     version: integer().notNull().default(1),
-    createdAt: moment(),
-    updatedAt: moment(),
   },
   (table) => [
     foreignKey({ columns: [table.parentId], foreignColumns: [table.id] }).onDelete('restrict'),
@@ -109,8 +92,8 @@ export const products = snakeCase.table(
     stock: integer().notNull().default(0),
     featured: boolean().notNull().default(false),
     version: integer().notNull().default(1),
-    createdAt: moment(),
-    updatedAt: moment(),
+    createdAt: now(),
+    updatedAt: now(),
     ...forSearch(sql`name || ' ' || coalesce(brand, '') || ' ' || description`),
   },
   (table) => [

@@ -11,20 +11,14 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/.env.example",
       "{workspaceRoot}/infra/compose.yaml",
-      "{workspaceRoot}/tools/eslint-plugin/src/**/*",
-      { "env": "TEST_S3_ENDPOINT" },
-      { "env": "TEST_S3_REGION" },
-      { "env": "TEST_S3_BUCKET" },
-      { "env": "TEST_S3_ACCESS_KEY_ID" },
-      { "env": "TEST_S3_SECRET_ACCESS_KEY" }
+      "{workspaceRoot}/tools/eslint-plugin/src/**/*"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
       "default",
       "!{projectRoot}/test/**/*",
       "!{projectRoot}/tsconfig.spec.json",
-      "!{projectRoot}/vitest.config.ts",
-      "!{projectRoot}/eslint.config.js"
+      "!{projectRoot}/vitest.config.ts"
     ]
   },
   "plugins": [

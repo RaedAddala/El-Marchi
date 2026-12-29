@@ -32,11 +32,8 @@ export const categorySchema = z.object({
   id: z.uuid(),
   parentId: z.nullable(z.uuid()),
   slug: slugSchema,
-  position: z.int().check(z.minimum(0)),
   names: z.array(z.object({ locale: z.string(), name: z.string() })),
   version: z.int(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
 });
 
 export type Category = z.infer<typeof categorySchema>;
@@ -44,21 +41,17 @@ export type Category = z.infer<typeof categorySchema>;
 export const createCategorySchema = z.object({
   parentId: z._default(z.nullable(z.uuid()), null),
   slug: slugSchema,
-  position: z._default(z.int().check(z.minimum(0), z.maximum(10_000)), 0),
   names: categoryNamesSchema,
 });
 
 export type CreateCategory = z.infer<typeof createCategorySchema>;
 
-/** Only the fields sent change. `names` replaces them all. */
 export const updateCategorySchema = z.object({
   parentId: z.optional(z.nullable(z.uuid())),
   slug: z.optional(slugSchema),
-  position: z.optional(z.int().check(z.minimum(0), z.maximum(10_000))),
   names: z.optional(categoryNamesSchema),
 });
 
-/** All that have this parent, in their new order. */
 export const orderCategoriesSchema = z.object({
   parentId: z.nullable(z.uuid()),
   ids: z.array(z.uuid()).check(z.minLength(1), z.maxLength(1000)),

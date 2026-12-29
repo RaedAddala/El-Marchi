@@ -1,9 +1,6 @@
 import { DOCUMENT, inject } from '@angular/core';
 
-/**
- * After the `#`, a browser sends the secret to no server. It is taken out of the address, so
- * the history does not keep it. Call it where `inject` works.
- */
+/** Takes the secret out of the address and the history. Needs an injection context. */
 export function takeLinkToken(): string {
   const window = inject(DOCUMENT).defaultView;
   if (!window) return '';

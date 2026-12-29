@@ -5,6 +5,7 @@ import {
   resetUserPasswordSchema,
   updateUserSchema,
   userSchema,
+  userSummarySchema,
   type AuthEvent,
   type ListAuthEventsQuery,
   type ListUsersQuery,
@@ -12,12 +13,15 @@ import {
   type ResetUserPassword,
   type UpdateUser,
   type User,
+  type UserSummary,
 } from '@el-marchi/contracts';
-import { Controller } from '@nestjs/common';
+import { Controller, Post } from '@nestjs/common';
 import { RecentAuth, Require } from '../../../platform/auth/access.js';
 import { Client, type ClientInfo } from '../../../platform/auth/client.js';
 import { CurrentUser } from '../../../platform/auth/current-user.js';
 import { resource } from '../../../platform/http/resource.js';
+import { ReturnsNothing } from '../../../platform/http/response.js';
+import { IdParam, ValidBody } from '../../../platform/http/validation.js';
 import { AuthEventsService } from '../events/auth-events.service.js';
 import { UsersService } from './users.service.js';
 
@@ -27,9 +31,9 @@ const users = resource({ path: 'users', schema: userSchema });
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
-  @users.List({ query: listUsersQuerySchema })
+  @users.List({ query: listUsersQuerySchema, item: userSummarySchema })
   @Require('read', 'User')
-  list(query: ListUsersQuery): Promise<Page<User>> {
+  list(query: ListUsersQuery): Promise<Page<UserSummary>> {
     return this.users.list(query);
   }
 
@@ -73,18 +77,17 @@ export class UsersController {
     return this.users.enable(id, { actor, client });
   }
 
-  @users.Action('reset-password', {
-    body: resetUserPasswordSchema,
-  })
+  @Post(':id/reset-password')
   @Require('update', 'User')
   @RecentAuth()
-  resetPassword(
-    id: string,
-    body: ResetUserPassword,
+  @ReturnsNothing()
+  async resetPassword(
+    @IdParam() id: string,
+    @ValidBody(resetUserPasswordSchema) body: ResetUserPassword,
     @CurrentUser() actor: CurrentUser,
     @Client() client: ClientInfo,
-  ): Promise<User> {
-    return this.users.resetPassword(id, body, { actor, client });
+  ): Promise<void> {
+    await this.users.resetPassword(id, body, { actor, client });
   }
 }
 

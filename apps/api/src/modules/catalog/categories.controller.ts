@@ -7,15 +7,17 @@ import {
   type Category,
   type CategoryTree,
   type CreateCategory,
+  type Created,
   type OrderCategories,
   type UpdateCategory,
 } from '@el-marchi/contracts';
-import { Controller, Get, Post } from '@nestjs/common';
+import { Controller, Get, Patch, Post } from '@nestjs/common';
 import { Public, Require } from '../../platform/auth/access.js';
 import { PublicCache } from '../../platform/http/caching.js';
 import { resource } from '../../platform/http/resource.js';
 import { Returns, ReturnsNothing } from '../../platform/http/response.js';
-import { ValidBody } from '../../platform/http/validation.js';
+import { IfMatch } from '../../platform/http/preconditions.js';
+import { IdParam, ValidBody } from '../../platform/http/validation.js';
 import { RequestLocale } from '../../platform/i18n/request-locale.js';
 import { CategoriesService } from './categories.service.js';
 
@@ -35,7 +37,7 @@ export class CategoriesController {
 
   @categories.Create({ body: createCategorySchema })
   @Require('create', 'Category')
-  create(body: CreateCategory): Promise<Category> {
+  create(body: CreateCategory): Promise<Created> {
     return this.categories.create(body);
   }
 
@@ -52,10 +54,15 @@ export class CategoriesController {
     return this.categories.read(id);
   }
 
-  @categories.Update({ body: updateCategorySchema, versioned: true })
+  @Patch(':id')
   @Require('update', 'Category')
-  update(id: string, body: UpdateCategory, version: number): Promise<Category> {
-    return this.categories.update(id, body, version);
+  @ReturnsNothing()
+  async update(
+    @IdParam() id: string,
+    @ValidBody(updateCategorySchema) body: UpdateCategory,
+    @IfMatch() version: number,
+  ): Promise<void> {
+    await this.categories.update(id, body, version);
   }
 
   @categories.Delete({ versioned: true })

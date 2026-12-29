@@ -4,7 +4,6 @@ import {
   type TwoFactorMode,
   twoFactorModeSchema,
 } from '@el-marchi/contracts';
-import { findLocale } from '@el-marchi/i18n';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import * as z from 'zod/mini';
 import { Api, apiResource } from '../../core/api/api';
@@ -12,12 +11,12 @@ import { Formats } from '../../core/i18n/formats';
 import { StoreConfigStore } from '../../core/store-config';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
-import { injectActing } from './act';
+import { injectActing } from '../../core/act';
+import { languageName } from '../../core/i18n/language';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [Button, Notice, Skeleton, TranslocoPipe],
+  imports: [Button, Notice, TranslocoPipe],
   template: `
     <h1 class="pb-8 text-section">{{ 'manage.pages.settings' | transloco }}</h1>
     <section class="max-w-xl pb-12">
@@ -52,10 +51,10 @@ import { injectActing } from './act';
             </button>
           </fieldset>
         </form>
-      } @else if (answer.error()) {
-        <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+      } @else if (answer.problemText(); as text) {
+        <app-notice kind="danger">{{ text }}</app-notice>
       } @else {
-        <app-skeleton class="h-64" />
+        <div class="skeleton h-64"></div>
       }
     </section>
 
@@ -75,7 +74,7 @@ import { injectActing } from './act';
     </section>
   `,
 })
-export class SettingsPage {
+export default class SettingsPage {
   private readonly api = inject(Api);
   private readonly config = inject(StoreConfigStore);
   private readonly formats = inject(Formats);
@@ -89,7 +88,6 @@ export class SettingsPage {
 
   protected readonly facts = computed(() => {
     const store = this.config.value();
-    const nameOf = (code: string) => findLocale(code)?.name ?? code;
     const country = new Intl.DisplayNames(this.formats.tag(), { type: 'region' });
     const fact = (label: string, text: string) => ({ label, text });
     return [
@@ -97,8 +95,8 @@ export class SettingsPage {
       fact('country', country.of(store.country) ?? store.country),
       fact('currency', store.currency),
       fact('timeZone', store.timeZone),
-      fact('languages', store.locales.map(nameOf).join(' · ')),
-      fact('mainLanguage', nameOf(store.defaultLocale)),
+      fact('languages', store.locales.map(languageName).join(' · ')),
+      fact('mainLanguage', languageName(store.defaultLocale)),
       fact('payment', store.paymentProviders.map((id) => this.nameOf(id)).join(' · ')),
       fact('mail', this.texts.translate(`manage.settings.mail${store.mailEnabled ? 'On' : 'Off'}`)),
     ];

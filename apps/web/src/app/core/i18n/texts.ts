@@ -18,7 +18,6 @@ import { IntlMessageFormat } from 'intl-messageformat';
 
 @Service()
 class CatalogueLoader implements TranslocoLoader {
-  /** `fr`, or `manage/fr` for the texts that only the back office needs. */
   async getTranslation(path: string): Promise<Translation> {
     const code = path.split('/').at(-1) ?? '';
     const file = (await (path === code
@@ -30,10 +29,7 @@ class CatalogueLoader implements TranslocoLoader {
   }
 }
 
-/**
- * Transloco's own ICU plugin uses `new Function`, which a strict content security policy
- * forbids.
- */
+/** Transloco's own ICU plugin uses `new Function`, which the content security policy forbids. */
 @Injectable()
 class IcuTranspiler implements TranslocoTranspiler {
   private readonly formats = new Map<string, IntlMessageFormat>();

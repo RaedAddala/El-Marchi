@@ -25,6 +25,7 @@ import {
 } from 'drizzle-orm';
 import { alias, union, type PgColumn } from 'drizzle-orm/pg-core';
 import type { CurrentUser } from '../../platform/auth/current-user.js';
+import { only, type Fields } from '../../platform/db/columns.js';
 import type { Changes, Database } from '../../platform/db/database.js';
 import { containing, pageWindow, sortOrder } from '../../platform/db/listing.js';
 import { media } from '../../platform/storage/media.schema.js';
@@ -36,11 +37,27 @@ import {
   searchText,
   sellers,
 } from './catalog.schema.js';
-import { categoriesWithin, type Languages, type PictureRow } from './categories.queries.js';
+import { categoriesWithin, type Languages } from './categories.queries.js';
 
-const { searchName: _name, searchWords: _words, ...stored } = getColumns(products);
+const columns = getColumns(products);
 
-export type ProductRow = Omit<typeof products.$inferSelect, 'searchName' | 'searchWords'>;
+export const STORED = [
+  'id',
+  'slug',
+  'status',
+  'categoryId',
+  'name',
+  'description',
+  'sourceLocale',
+  'brand',
+  'priceMinor',
+  'currency',
+  'stock',
+  'featured',
+  'version',
+] as const;
+
+export type ProductRow = Pick<typeof products.$inferSelect, (typeof STORED)[number]>;
 export type ProductTranslation = Pick<
   typeof productTranslations.$inferSelect,
   'locale' | 'name' | 'description'
@@ -67,11 +84,10 @@ const summary = {
   slug: products.slug,
   name: text.name,
   locale: text.locale,
-  brand: products.brand,
   priceMinor: products.priceMinor,
   currency: products.currency,
   stock: products.stock,
-  seller: shop,
+  seller: { name: sellers.name },
 };
 
 const translated = ({ requested, fallback }: Languages) => ({
@@ -83,25 +99,21 @@ const translated = ({ requested, fallback }: Languages) => ({
   fallback: and(
     eq(inFallback.productId, products.id),
     eq(inFallback.locale, fallback),
-    // The product's own text comes before a translation when it is in the language asked for.
     ne(products.sourceLocale, requested),
     ne(products.sourceLocale, fallback),
   ),
 });
 
-/** What a picture needs to be shown, with its own id and not that of its file. */
 const picture = {
   id: productImages.id,
   key: media.key,
-  width: media.width,
-  height: media.height,
-  variants: media.variants,
+  widths: media.widths,
   hasAvif: media.hasAvif,
 };
 
 const firstPicture = (tx: Database) =>
   tx
-    .select(picture)
+    .select(only(picture, ['key', 'widths', 'hasAvif']))
     .from(productImages)
     .innerJoin(media, eq(media.id, productImages.mediaId))
     .where(eq(productImages.productId, products.id))
@@ -109,14 +121,11 @@ const firstPicture = (tx: Database) =>
     .limit(1)
     .as('first_picture');
 
-const pictureOf = ({
-  id,
+const pictureOf = ({ key, widths, hasAvif }: ReturnType<typeof firstPicture>) => ({
   key,
-  width,
-  height,
-  variants,
+  widths,
   hasAvif,
-}: ReturnType<typeof firstPicture>) => ({ id, key, width, height, variants, hasAvif });
+});
 
 const selectSummaries = (tx: Database, languages: Languages) => {
   const on = translated(languages);
@@ -132,9 +141,8 @@ const selectSummaries = (tx: Database, languages: Languages) => {
 
 export type SummaryRow = Awaited<ReturnType<typeof selectSummaries>>[number];
 
-/** Nobody looks through more, and finding and ranking them all is what makes a search slow. */
+/** Ranking every match is what makes a search slow. */
 const MOST_FOUND = 1000;
-/** Fewer letters are inside of nearly every word. */
 const LETTERS_FOR_PARTS = 3;
 
 interface Searchable {
@@ -144,7 +152,6 @@ interface Searchable {
 
 type Matches = (texts: Searchable) => SQL | undefined;
 
-/** Every word, and what may be the beginning of the last one. */
 function wordsOf(q: string): SQL {
   const words = sql`websearch_to_tsquery('simple', ${searchText(q)})::text`;
   return sql`(nullif(${words}, '') || ':*')::tsquery`;
@@ -155,7 +162,7 @@ const byWords =
   ({ searchWords }) =>
     sql`${searchWords} @@ ${wordsOf(q)}`;
 
-/** Inside of words, as Arabic writes the article onto them, and with a slip of the finger. */
+/** Finds parts of words, for the Arabic article, and typing errors. */
 const byLetters =
   (q: string): Matches =>
   ({ searchName }) =>
@@ -188,18 +195,17 @@ async function selectMatching(
 }
 
 interface Found {
-  /** Of the products `wanted` lets through, those that fit the text. */
   readonly where: SQL | undefined;
   readonly total: number;
   readonly isTotalCapped: boolean;
 }
 
-/** By words first. By letters, which is slower and finds more than was meant, only if need be. */
+/** By letters is slower and finds too much, so only when words find too little. */
 async function find(
   tx: Database,
   q: string,
   wanted: SQL | undefined,
-  query: PageQuery & { readonly sort: string },
+  query: PageQuery & { readonly sort?: string },
 ): Promise<Found> {
   let ids = await selectMatching(tx, byWords(q), wanted);
   if (ids.length < query.pageSize && q.length >= LETTERS_FOR_PARTS) {
@@ -210,7 +216,6 @@ async function find(
   if (!isTotalCapped || query.sort === 'relevance') {
     return { where: inArray(products.id, ids.slice(0, MOST_FOUND)), total, isTotalCapped };
   }
-  // The cheapest of them all may not be among those found so far, so each row is asked.
   const matches = byWords(q);
   const inTranslation = tx
     .select({ id: productTranslations.productId })
@@ -242,17 +247,14 @@ export interface StockChange {
   readonly change: number;
 }
 
-export interface RowPage<Row> {
+interface RowPage<Row> {
   readonly rows: Row[];
   readonly total: number;
   readonly isTotalCapped?: boolean;
 }
 
-export async function selectProductPage(
-  tx: Database,
-  query: ListProductsQuery,
-  languages: Languages,
-): Promise<RowPage<SummaryRow>> {
+/** Ids from the index first; only those are joined with their pictures. */
+async function findPage(tx: Database, query: ListProductsQuery, languages: Languages) {
   const { q, category, seller, minPrice, maxPrice, featured, inStock } = query;
   const wanted = and(
     isOnSale,
@@ -278,7 +280,6 @@ export async function selectProductPage(
     products.id,
   );
   const on = translated(languages);
-  // First which ones, from the index alone; only those are then joined with their pictures.
   const page = tx
     .select({ id: products.id })
     .from(products)
@@ -289,16 +290,42 @@ export async function selectProductPage(
     .orderBy(...order)
     .limit(limit)
     .offset(offset);
+  return { isOnPage: inArray(products.id, page), order, found, wanted };
+}
+
+export async function selectProductPage(
+  tx: Database,
+  query: ListProductsQuery,
+  languages: Languages,
+): Promise<RowPage<SummaryRow>> {
+  const { isOnPage, order, found, wanted } = await findPage(tx, query, languages);
   const [rows, total] = await Promise.all([
     selectSummaries(tx, languages)
-      .where(inArray(products.id, page))
+      .where(isOnPage)
       .orderBy(...order),
     found?.total ?? countWhere(tx, wanted),
   ]);
   return { rows, total, ...(found?.isTotalCapped && { isTotalCapped: true }) };
 }
 
-/** For the site map: the addresses alone, in an order that new products do not disturb. */
+export async function selectSuggested(
+  tx: Database,
+  query: ListProductsQuery,
+  languages: Languages,
+) {
+  const { isOnPage, order } = await findPage(tx, query, languages);
+  const on = translated(languages);
+  const first = firstPicture(tx);
+  return tx
+    .select({ slug: products.slug, name: text.name, picture: pictureOf(first) })
+    .from(products)
+    .leftJoin(inRequested, on.requested)
+    .leftJoin(inFallback, on.fallback)
+    .leftJoinLateral(first, sql`true`)
+    .where(isOnPage)
+    .orderBy(...order);
+}
+
 export async function selectSlugPage(tx: Database, query: PageQuery): Promise<RowPage<string>> {
   const { limit, offset } = pageWindow(query);
   const [rows, total] = await Promise.all([
@@ -315,26 +342,63 @@ export async function selectSlugPage(tx: Database, query: PageQuery): Promise<Ro
   return { rows: rows.map(({ slug }) => slug), total };
 }
 
-/** Also those that are no longer sold: a cart says so. */
-export async function selectOffers(tx: Database, ids: readonly string[], languages: Languages) {
-  const on = translated(languages);
-  const first = firstPicture(tx);
+const shelf = {
+  id: products.id,
+  priceMinor: products.priceMinor,
+  stock: products.stock,
+  isOnSale: sql<boolean>`${isOnSale}`,
+};
+
+export type ShelfFields = Fields<typeof shelf>;
+
+export async function selectShelf<Named extends ShelfFields>(
+  tx: Database,
+  ids: readonly string[],
+  ...names: Named
+) {
   return tx
-    .select({
-      ...summary,
-      picture: pictureOf(first),
-      sellerId: products.sellerId,
-      isOnSale: sql<boolean>`${products.status} = 'active' and ${sellers.status} = 'active'`,
-    })
+    .select(only(shelf, names))
+    .from(products)
+    .innerJoin(sellers, eq(sellers.id, products.sellerId))
+    .where(inArray(products.id, [...ids]));
+}
+
+const offer = {
+  ...shelf,
+  name: text.name,
+  locale: text.locale,
+  currency: products.currency,
+  seller: shop,
+  sellerId: products.sellerId,
+  shopName: sellers.name,
+};
+
+export async function selectOffers<Named extends Fields<typeof offer>>(
+  tx: Database,
+  ids: readonly string[],
+  languages: Languages,
+  ...names: Named
+) {
+  const on = translated(languages);
+  return tx
+    .select(only(offer, names))
     .from(products)
     .innerJoin(sellers, eq(sellers.id, products.sellerId))
     .leftJoin(inRequested, on.requested)
     .leftJoin(inFallback, on.fallback)
+    .where(inArray(products.id, [...ids]));
+}
+
+export async function selectCards(tx: Database, ids: readonly string[]) {
+  const first = firstPicture(tx);
+  return tx
+    .select({ id: products.id, slug: products.slug, picture: pictureOf(first) })
+    .from(products)
     .leftJoinLateral(first, sql`true`)
     .where(inArray(products.id, [...ids]));
 }
 
-/** In one order for everybody, so that two orders of the same products never wait for each other. */
+/** Always in the same order, so that two orders cannot deadlock. */
 export async function holdProducts(tx: Database, ids: readonly string[]): Promise<void> {
   await tx
     .select({ id: products.id })
@@ -344,7 +408,7 @@ export async function holdProducts(tx: Database, ids: readonly string[]): Promis
     .for('update');
 }
 
-/** Raises the version too: an editor that was open would put back the number it had read. */
+/** Raises the version too, or an open editor would put the old stock back. */
 export async function changeStock(tx: Database, changes: readonly StockChange[]): Promise<void> {
   const ids = sql.param(changes.map(({ productId }) => productId));
   const by = sql.param(changes.map(({ change }) => change));
@@ -359,7 +423,13 @@ export async function changeStock(tx: Database, changes: readonly StockChange[])
 export async function findOnSaleBySlug(tx: Database, slug: string, languages: Languages) {
   const on = translated(languages);
   const [row] = await tx
-    .select({ ...summary, description: text.description, categoryId: products.categoryId })
+    .select({
+      ...summary,
+      seller: shop,
+      brand: products.brand,
+      description: text.description,
+      categoryId: products.categoryId,
+    })
     .from(products)
     .innerJoin(sellers, eq(sellers.id, products.sellerId))
     .leftJoin(inRequested, on.requested)
@@ -417,33 +487,28 @@ export async function selectManagedPage(
   );
   const found = query.q === undefined ? undefined : await find(tx, query.q, wanted, query);
   const { limit, offset } = pageWindow(query);
-  const columns = {
-    updated_at: products.updatedAt,
-    name: products.name,
-    price: products.priceMinor,
-    stock: products.stock,
-  };
+  const order =
+    query.maxStock === undefined
+      ? [desc(products.updatedAt), desc(products.id)]
+      : [asc(products.stock), asc(products.id)];
   const first = firstPicture(tx);
   const [rows, total] = await Promise.all([
     tx
       .select({
         id: products.id,
-        slug: products.slug,
         status: products.status,
         name: products.name,
         priceMinor: products.priceMinor,
         currency: products.currency,
         stock: products.stock,
-        featured: products.featured,
-        updatedAt: products.updatedAt,
-        seller: shop,
+        seller: { name: sellers.name },
         picture: pictureOf(first),
       })
       .from(products)
       .innerJoin(sellers, eq(sellers.id, products.sellerId))
       .leftJoinLateral(first, sql`true`)
       .where(found ? found.where : wanted)
-      .orderBy(...sortOrder(query, columns, products.id))
+      .orderBy(...order)
       .limit(limit)
       .offset(offset),
     found?.total ?? countWhere(tx, wanted),
@@ -451,51 +516,33 @@ export async function selectManagedPage(
   return { rows, total, ...(found?.isTotalCapped && { isTotalCapped: true }) };
 }
 
-/** Whether the product is this worker's to change, and what decides if it may be. */
-export async function checkManaged(
+export async function findManaged<Named extends Fields<typeof columns>>(
   tx: Database,
-  id: string,
-  worker: CurrentUser,
-  { hold = false } = {},
-): Promise<Pick<ProductRow, 'status' | 'sourceLocale'> | undefined> {
+  {
+    id,
+    worker,
+    hold,
+  }: { readonly id: string; readonly worker: CurrentUser; readonly hold?: boolean },
+  ...names: Named
+) {
   const query = tx
-    .select({ status: products.status, sourceLocale: products.sourceLocale })
+    .select(only(columns, names))
     .from(products)
     .where(and(eq(products.id, id), within(tx, worker)));
   const [row] = await (hold ? query.for('update') : query);
   return row;
 }
 
-export async function findManaged(
-  tx: Database,
-  id: string,
-  worker: CurrentUser,
-): Promise<ProductRow | undefined> {
-  const [row] = await tx
-    .select(stored)
-    .from(products)
-    .where(and(eq(products.id, id), within(tx, worker)));
-  return row;
-}
-
-export async function findShopOf(tx: Database, ownerId: string): Promise<string | undefined> {
-  const [row] = await tx
-    .select({ id: sellers.id })
-    .from(sellers)
-    .where(eq(sellers.ownerId, ownerId));
-  return row?.id;
-}
-
 export async function insertProduct(
   tx: Database,
   product: typeof products.$inferInsert,
-): Promise<ProductRow | undefined> {
+): Promise<string | undefined> {
   const [created] = await tx
     .insert(products)
     .values(product)
     .onConflictDoNothing({ target: products.slug })
-    .returning(stored);
-  return created;
+    .returning({ id: products.id });
+  return created?.id;
 }
 
 export async function updateProductAt(
@@ -508,7 +555,7 @@ export async function updateProductAt(
     .update(products)
     .set({ ...change, version: version + 1, updatedAt: new Date() })
     .where(and(eq(products.id, id), eq(products.version, version)))
-    .returning(stored);
+    .returning(only(columns, STORED));
   return changed;
 }
 
@@ -522,17 +569,19 @@ export async function moveProduct(
     .update(products)
     .set({ status: to, version: sql`${products.version} + 1`, updatedAt: new Date() })
     .where(and(eq(products.id, id), eq(products.status, from)))
-    .returning(stored);
+    .returning(only(columns, STORED));
   return moved;
 }
 
-export async function selectTranslations(tx: Database, id: string): Promise<ProductTranslation[]> {
+const translation = only(getColumns(productTranslations), ['locale', 'name', 'description']);
+
+export async function selectTranslations<Named extends Fields<typeof translation>>(
+  tx: Database,
+  id: string,
+  ...names: Named
+) {
   return tx
-    .select({
-      locale: productTranslations.locale,
-      name: productTranslations.name,
-      description: productTranslations.description,
-    })
+    .select(only(translation, names))
     .from(productTranslations)
     .where(eq(productTranslations.productId, id))
     .orderBy(asc(productTranslations.locale));
@@ -550,9 +599,16 @@ export async function replaceTranslations(
     .values(translations.map((translation) => ({ productId, ...translation })));
 }
 
-export async function selectPicturesOf(tx: Database, productId: string): Promise<PictureRow[]> {
+export const countPicturesOf = (tx: Database, productId: string) =>
+  tx.$count(productImages, eq(productImages.productId, productId));
+
+export async function selectPicturesOf<Named extends Fields<typeof picture>>(
+  tx: Database,
+  productId: string,
+  ...names: Named
+) {
   return tx
-    .select(picture)
+    .select(only(picture, names))
     .from(productImages)
     .innerJoin(media, eq(media.id, productImages.mediaId))
     .where(eq(productImages.productId, productId))

@@ -1,24 +1,38 @@
-import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Db } from '../../platform/db/db.js';
 
-/** What every visitor is shown the same. Never a price that is charged, or who may do what. */
+const KEPT_FOR_MS = 60_000;
+const MOST_ENTRIES = 5000;
+
+interface Kept {
+  readonly until: number;
+  readonly answer: Promise<unknown>;
+}
+
+/** Only what every visitor sees the same: never a charged price or a permission. */
 @Injectable()
 export class CatalogCache {
-  constructor(
-    @Inject(CACHE_MANAGER) private readonly cache: Cache,
-    private readonly db: Db,
-  ) {}
+  private readonly kept = new Map<string, Kept>();
 
-  /** Those who ask at the same time wait for one answer. The key has to name the language. */
-  async read<Answer>(key: string, work: () => Promise<Answer>): Promise<Answer> {
-    return this.cache.wrap(key, work);
+  constructor(private readonly db: Db) {}
+
+  /** The key has to name the language. */
+  read<Answer>(key: string, work: () => Promise<Answer>): Promise<Answer> {
+    const found = this.kept.get(key);
+    if (found && found.until > Date.now()) return found.answer as Promise<Answer>;
+    const entry = { until: Date.now() + KEPT_FOR_MS, answer: work() };
+    this.kept.delete(key);
+    this.kept.set(key, entry);
+    entry.answer.catch(() => {
+      if (this.kept.get(key) === entry) this.kept.delete(key);
+    });
+    if (this.kept.size > MOST_ENTRIES) this.kept.delete(this.kept.keys().next().value ?? '');
+    return entry.answer;
   }
 
-  /** Forgets everything, and only once the change is certain. */
   async change<Result>(work: () => Promise<Result>): Promise<Result> {
     const result = await this.db.transaction(work);
-    await this.cache.clear();
+    this.kept.clear();
     return result;
   }
 }

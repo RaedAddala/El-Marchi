@@ -1,13 +1,10 @@
-# Private working notes. Never run `git clean -x` here: it would delete them.
 .local/
 
-# Dependencies and build output
 node_modules/
 dist/
 out-tsc/
 *.tsbuildinfo
 
-# Tool state
 .nx/
 .angular/
 coverage/
@@ -16,15 +13,12 @@ test-results/
 playwright-report/
 vitest.config.*.timestamp*
 
-# Runtime data: uploads, seed cache
 var/
 
-# Environment files hold secrets; only the example is tracked
 .env
 .env.*
 !.env.example
 
-# Editors and operating systems
 .idea/
 .vscode/*
 !.vscode/extensions.json

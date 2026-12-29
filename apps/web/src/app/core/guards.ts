@@ -37,7 +37,6 @@ export const signedIn: CanActivateFn = async (_route, state) => {
   });
 };
 
-/** For everybody else there is no such page. Whoever is signed out is asked to sign in first. */
 export const onlyFor =
   (...roles: Role[]): CanMatchFn =>
   async () => {
@@ -47,7 +46,6 @@ export const onlyFor =
     return own === undefined || roles.some((role) => own.includes(role));
   };
 
-/** The session can end while someone looks at the page: here, or on another device. */
 export function leaveWhenSignedOut(): void {
   const [router, session, language] = [inject(Router), inject(Session), inject(Language)];
   effect(() => {
@@ -66,7 +64,7 @@ export const signedOut: CanActivateFn = async () => {
   return !session.isSignedIn() || router.createUrlTree(language.home());
 };
 
-/** Anything but an address inside this store leads to the home page. */
+/** Against open redirects: any other address leads home. */
 export function safeReturn(address: string | undefined, locale: string): string {
   return address !== undefined && /^\/(?![/\\])/.test(address) ? address : `/${locale}`;
 }

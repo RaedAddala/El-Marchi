@@ -41,7 +41,6 @@ export function tokenIn(mail: ReceivedMail): string {
 
 const codeIn = (mail: ReceivedMail): string | undefined => /^\d{6}$/m.exec(mail.Text)?.[0];
 
-/** The first code, or a later one. Other mails may arrive between them. */
 export async function codeTo(address: string, count = 1): Promise<string> {
   const codes = async () => (await mailsTo(address)).flatMap((mail) => codeIn(mail) ?? []);
   await expect

@@ -1,14 +1,28 @@
-import type { Role } from '@el-marchi/contracts';
-import { and, count, desc, eq, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import type { PageQuery, Role } from '@el-marchi/contracts';
+import { and, desc, eq, getColumns, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../../platform/db/database.js';
+import { only, type Fields } from '../../../platform/db/columns.js';
+import { pageOf } from '../../../platform/db/listing.js';
 import { sessions, userRoles, users } from '../identity.schema.js';
 
-export type SessionRow = typeof sessions.$inferSelect;
+const columns = getColumns(sessions);
 
 export async function findPresentedSession(tx: Database, tokenHash: string) {
   const [found] = await tx
     .select({
-      session: sessions,
+      session: only(columns, [
+        'id',
+        'userId',
+        'rotatedAt',
+        'receivedAt',
+        'reauthAt',
+        'lastSeenAt',
+        'idleExpiresAt',
+        'absoluteExpiresAt',
+      ]),
+      renewalSalt: sql<
+        string | null
+      >`case when ${sessions.tokenHash} <> ${tokenHash} then ${sessions.renewalSalt} end`,
       isCurrentToken: sql<boolean>`${sessions.tokenHash} = ${tokenHash}`,
       status: users.status,
       emailVerifiedAt: users.emailVerifiedAt,
@@ -98,28 +112,24 @@ export async function deleteSessionsOf(
     );
 }
 
-export async function selectSessionsOf(
+export async function selectSessionsOf<Named extends Fields<typeof columns>>(
   tx: Database,
   userId: string,
-  window: { limit: number; offset: number },
-): Promise<{ rows: SessionRow[]; total: number }> {
+  query: PageQuery,
+  ...names: Named
+) {
   const now = new Date().toISOString();
   const usable = and(
     eq(sessions.userId, userId),
     sql`${sessions.idleExpiresAt} > ${now}::timestamptz`,
     sql`${sessions.absoluteExpiresAt} > ${now}::timestamptz`,
   );
-  const [rows, [counted]] = await Promise.all([
-    tx
-      .select()
-      .from(sessions)
-      .where(usable)
-      .orderBy(desc(sessions.lastSeenAt), desc(sessions.id))
-      .limit(window.limit)
-      .offset(window.offset),
-    tx.select({ total: count() }).from(sessions).where(usable),
-  ]);
-  return { rows, total: counted?.total ?? 0 };
+  const latest = tx
+    .select(only(columns, names))
+    .from(sessions)
+    .where(usable)
+    .orderBy(desc(sessions.lastSeenAt), desc(sessions.id));
+  return pageOf(query, latest, tx.$count(sessions, usable));
 }
 
 export async function deleteExpiredSessions(tx: Database, now: Date): Promise<void> {

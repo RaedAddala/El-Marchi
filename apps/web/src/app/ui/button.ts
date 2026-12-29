@@ -41,7 +41,7 @@ export class Button {
       event.preventDefault();
       event.stopImmediatePropagation();
     };
-    // Capturing, so that it comes before the click handler of whoever uses the button.
+    // Capturing, to run before the click handler of whoever uses the button.
     inject(Renderer2).listen(nativeElement, 'click', hold, { capture: true });
   }
 }

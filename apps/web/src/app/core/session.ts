@@ -10,7 +10,7 @@ import {
 import { type Account, accountSchema, isStaff, type Role } from '@el-marchi/contracts';
 import { Api } from './api/api';
 
-/** The cookie itself is out of a script's reach; its name tells the server that there is one. */
+/** Tells the server that there is a session; the cookie itself is out of a script's reach. */
 const HAS_SESSION = /(?:^|;\s*)(?:__Host-)?session=/;
 
 const TRANSFERRED = makeStateKey<Account | null>('session');
@@ -20,7 +20,6 @@ export class Session {
   private readonly api = inject(Api);
   private readonly transfer = inject(TransferState);
   private readonly request = inject(REQUEST, { optional: true });
-  /** The API saying that nobody is signed in ends what is known here. */
   private readonly known = linkedSignal<number, Account | null>({
     source: this.api.refusals,
     computation: () => null,
@@ -29,7 +28,6 @@ export class Session {
 
   readonly account = this.known.asReadonly();
   readonly isSignedIn = computed(() => this.known() !== null);
-  /** Has a back office to go to. */
   readonly isWorking = computed(() => this.isStaff() || this.has('seller'));
   readonly isStaff = computed(() => isStaff(this.known()?.roles ?? []));
 
@@ -46,7 +44,7 @@ export class Session {
     this.known.set(account);
   }
 
-  /** `leave` comes before the account is forgotten: its pages would ask to sign in again. */
+  /** `leave` runs before the account is forgotten, or its pages would ask to sign in again. */
   async end(path: '/auth/logout' | '/me/delete', leave: () => Promise<unknown>): Promise<void> {
     await this.api.run('POST', path);
     await leave();
@@ -60,7 +58,6 @@ export class Session {
     }
     const mayBeSignedIn =
       !this.request || HAS_SESSION.test(this.request.headers.get('cookie') ?? '');
-    // Not knowing is treated as signed out: what needs an account asks again.
     const account = mayBeSignedIn
       ? await this.api.get('/me', accountSchema).catch(() => null)
       : null;

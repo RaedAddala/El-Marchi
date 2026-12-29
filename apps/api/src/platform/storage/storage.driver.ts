@@ -9,5 +9,4 @@ export interface StorageDriver {
 
 export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
 
-/** A key is written once and its content never changes. */
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';

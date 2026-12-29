@@ -1,6 +1,6 @@
 @if (isMissing()) {
   <app-not-found-page />
-} @else if (product.error()) {
+} @else if (product.problem()) {
   <app-state-message
     isPage
     class="page"
@@ -31,13 +31,13 @@
         <p class="pt-3 text-quiet">
           {{ 'product.soldBy' | transloco }}
           <a
-            appLink
+            class="link"
             [routerLink]="language.home().concat('products')"
             [queryParams]="{ seller: shown.seller.slug }"
             >{{ shown.seller.name }}</a
           >
         </p>
-        <app-price [value]="shown.price" [locale]="formats.tag()" class="block pt-6 text-part" />
+        <app-price [value]="shown.price" class="block pt-6 text-part" />
         <p class="pt-2 font-medium" [class]="shown.inStock ? 'text-success' : 'text-danger'">
           {{
             shown.inStock
@@ -67,25 +67,24 @@
       </div>
     </div>
 
-    @if (related.value()?.items?.length !== 0 && !related.error()) {
+    @if (related.value()?.items?.length !== 0 && !related.problem()) {
       <section class="pt-20">
         <h2 class="pb-7 text-section">{{ 'product.related' | transloco }}</h2>
-        <!-- Its words come with the page; what makes it answer to clicks, when it is in sight. -->
         @defer (on viewport; hydrate on viewport) {
           <app-product-grid [products]="related.value()?.items" />
         } @placeholder {
-          <app-skeleton class="h-96" />
+          <div class="skeleton h-96"></div>
         }
       </section>
     }
   </div>
 } @else {
   <div class="page grid gap-x-16 gap-y-8 pt-16 md:grid-cols-2" aria-busy="true">
-    <app-skeleton class="aspect-[4/5] rounded-t-arch" />
+    <div class="skeleton aspect-[4/5] rounded-t-arch"></div>
     <div class="md:pt-14">
-      <app-skeleton class="h-12 w-3/4" />
-      <app-skeleton class="mt-6 h-8 w-1/3" />
-      <app-skeleton class="mt-6 h-32" />
+      <div class="skeleton h-12 w-3/4"></div>
+      <div class="skeleton mt-6 h-8 w-1/3"></div>
+      <div class="skeleton mt-6 h-32"></div>
     </div>
   </div>
 }

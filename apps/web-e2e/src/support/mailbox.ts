@@ -3,7 +3,6 @@ import { type APIRequestContext, expect } from '@playwright/test';
 const MAILPIT = 'http://localhost:8025/api/v1';
 
 interface Found {
-  /** The newest 50. */
   readonly messages: readonly { readonly ID: string }[];
   readonly messages_count: number;
 }

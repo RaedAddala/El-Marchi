@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IMMUTABLE_CACHE_CONTROL, STORAGE_DRIVER, type StorageDriver } from './storage.driver.js';
 
-/**
- * Every stored file is public. A key is written once, so that copies can be cached for a year:
- * new content gets a new key.
- */
+/** Every file is public and cached for a year: new content needs a new key. */
 @Injectable()
 export class StorageService {
   constructor(@Inject(STORAGE_DRIVER) private readonly driver: StorageDriver) {}
@@ -25,7 +22,6 @@ export class StorageService {
     return this.driver.disk.getBytes(key);
   }
 
-  /** The keys of all files, a page at a time: there can be very many. */
   async *pages(): AsyncGenerator<string[]> {
     let paginationToken: string | undefined;
     do {

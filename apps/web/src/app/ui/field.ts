@@ -11,7 +11,6 @@ import {
 import { FormField } from '@angular/forms/signals';
 import { FIELD_ERROR_TEXT } from './field-errors';
 
-/** A label, a hint and what is wrong, around one of the browser's own fields. */
 @Component({
   selector: 'app-field',
   host: { class: 'block' },
@@ -22,8 +21,8 @@ import { FIELD_ERROR_TEXT } from './field-errors';
         <span class="mb-1.5 block text-note font-medium">{{ label() }}</span>
         <ng-content />
       </label>
-      <!-- Not within the label: its words would become part of the field's name. -->
-      <ng-content select="app-reveal" />
+      <!-- Outside of the label, or it would become part of the field's name. -->
+      <ng-content select="[reveal]" />
     </div>
     <p [attr.id]="errorId()" class="text-sm text-danger" aria-live="polite">
       @if (error()) {
@@ -44,7 +43,6 @@ export class Field {
   protected readonly errorId = computed(() => this.idOf('error'));
   protected readonly hintId = computed(() => this.idOf('hint'));
 
-  /** Nobody is told of a mistake in a field they have not finished. */
   readonly error = computed(() => {
     const field = this.control()?.state();
     const [first] = field?.touched() ? field.errors() : [];
@@ -75,7 +73,7 @@ export class Control {
   protected readonly field = inject(Field);
 
   constructor() {
-    // The page of the server can be typed into before the scripts are there.
+    // Typed before hydration.
     const typed = inject<ElementRef<HTMLInputElement>>(ElementRef).nativeElement.value;
     const { state } = inject<FormField<string>>(FormField);
     afterNextRender(() => {

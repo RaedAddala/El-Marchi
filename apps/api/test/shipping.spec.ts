@@ -1,11 +1,13 @@
-import { placesSchema, problemSchema, type SetShippingTerms } from '@el-marchi/contracts';
+import { placesSchema, type ShippingTerms } from '@el-marchi/contracts';
+import type TestAgent from 'supertest/lib/agent.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ShippingService } from '../src/modules/shipping/index.js';
 import { startTestApp, type TestApp } from './support/app.js';
-import { addShop, type Shop } from './support/catalog.js';
+import { addCategory, addProduct, addShop, type Shop } from './support/catalog.js';
+import { addAddress, fill, quote } from './support/orders.js';
 import { addPerson, signedIn } from './support/people.js';
+import { refusal } from './support/problems.js';
 
-const TERMS: SetShippingTerms = {
+const TERMS: ShippingTerms = {
   region: 'TN-11',
   city: 'La Goulette',
   cityFee: 4000,
@@ -16,10 +18,14 @@ const TERMS: SetShippingTerms = {
 describe('what sending costs', () => {
   let api: TestApp;
   let shop: Shop;
+  let staff: TestAgent;
+  let browser: TestAgent;
 
   beforeAll(async () => {
     api = await startTestApp({ env: { STORE_COUNTRY: 'TN', STORE_LOCALES: 'ar,fr,en' } });
     shop = await addShop(api);
+    staff = await signedIn(api, await addPerson(api, 'manager'));
+    browser = await signedIn(api, await addPerson(api));
   });
 
   afterAll(async () => {
@@ -27,8 +33,10 @@ describe('what sending costs', () => {
   });
 
   const at = ({ id }: Shop) => `/api/v1/sellers/${id}/shipping`;
-  const rateTo = async (region: string, city: string) =>
-    (await api.app.get(ShippingService).rates([shop.id], { region, city })).get(shop.id);
+  const rateTo = async (region: string, city: string) => {
+    const { parcels } = await quote(browser, await addAddress(browser, { region, city }));
+    return parcels.map(({ zone, shipping }) => [zone, shipping?.amount])[0];
+  };
 
   it('knows the regions of the country, in the language of the page', async () => {
     const regionsIn = async (locale: string) => {
@@ -53,8 +61,7 @@ describe('what sending costs', () => {
     await other.browser.patch(at(shop)).send(TERMS).expect(404);
     const customer = await signedIn(api, await addPerson(api));
     await customer.patch(at(shop)).send(TERMS).expect(403);
-    const manager = await signedIn(api, await addPerson(api, 'manager'));
-    await manager.get(at(shop)).expect(200);
+    await staff.get(at(shop)).expect(200);
 
     const places = await api.http.get('/api/v1/places').expect(200);
     expect(placesSchema.parse(places.body).cities).toEqual([
@@ -64,25 +71,22 @@ describe('what sending costs', () => {
 
   it('depends on how far it is', async () => {
     await shop.browser.patch(at(shop)).send(TERMS).expect(200);
-    expect(await rateTo('TN-11', 'LA GOULÉTTE')).toEqual({ zone: 'city', feeMinor: 4000 });
-    expect(await rateTo('TN-11', 'Carthage')).toEqual({ zone: 'region', feeMinor: 7000 });
-    // Two regions can each have a town of that name.
-    expect(await rateTo('TN-61', 'La Goulette')).toEqual({ zone: 'country', feeMinor: 9000 });
+    await fill(browser, [await addProduct(shop, await addCategory(staff)), 1]);
+    expect(await rateTo('TN-11', 'LA GOULÉTTE')).toEqual(['city', 4000]);
+    expect(await rateTo('TN-11', 'Carthage')).toEqual(['region', 7000]);
+    expect(await rateTo('TN-61', 'La Goulette')).toEqual(['country', 9000]);
 
     await shop.browser
       .patch(at(shop))
       .send({ ...TERMS, countryFee: null })
       .expect(200);
-    expect(await rateTo('TN-61', 'Sfax')).toBeUndefined();
+    expect(await rateTo('TN-61', 'Sfax')).toEqual([null, undefined]);
   });
 
   it('is refused for a region the country does not have', async () => {
     for (const region of ['FR-IDF', null]) {
       const response = await shop.browser.patch(at(shop)).send({ ...TERMS, region });
-      expect([response.status, problemSchema.parse(response.body).code]).toEqual([
-        400,
-        'unknown_region',
-      ]);
+      expect(refusal(response)).toEqual([400, 'unknown_region']);
     }
   });
 });

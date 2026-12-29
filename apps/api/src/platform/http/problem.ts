@@ -6,7 +6,6 @@ import { databaseFailure, PG_ERROR } from '../db/errors.js';
 interface ProblemDetails {
   readonly params?: Problem['params'];
   readonly errors?: readonly FieldError[];
-  /** Seconds, sent as `Retry-After`. */
   readonly retryAfter?: number;
   /** For the log. Never sent to the client. */
   readonly cause?: unknown;
@@ -21,6 +20,11 @@ export class ProblemException extends HttpException {
     super(code, status, { cause: details.cause });
   }
 }
+
+export const notFound = (): ProblemException => new ProblemException(404, PROBLEM_CODES.notFound);
+
+export const refused = (code: string, params?: Problem['params']): ProblemException =>
+  new ProblemException(409, code, params && { params });
 
 const CODE_BY_STATUS: Readonly<Record<number, string>> = {
   400: PROBLEM_CODES.badRequest,
@@ -48,17 +52,16 @@ export function problem(status: number, code: string, details: ProblemDetails = 
   };
 }
 
-export function problemOfStatus(status: number): Problem {
-  const fallback = status >= 500 ? PROBLEM_CODES.internalError : PROBLEM_CODES.badRequest;
-  return problem(status, CODE_BY_STATUS[status] ?? fallback);
-}
-
 export function toProblem(error: unknown): Problem {
   if (error instanceof ProblemException) {
     return problem(error.getStatus(), error.code, error.details);
   }
 
-  if (error instanceof HttpException) return problemOfStatus(error.getStatus());
+  if (error instanceof HttpException) {
+    const status = error.getStatus();
+    const fallback = status >= 500 ? PROBLEM_CODES.internalError : PROBLEM_CODES.badRequest;
+    return problem(status, CODE_BY_STATUS[status] ?? fallback);
+  }
 
   switch (databaseFailure(error)?.code) {
     case PG_ERROR.uniqueViolation:
@@ -74,14 +77,13 @@ export function toProblem(error: unknown): Problem {
   }
 }
 
-/** For the log. Statement parameters and row values are left out: they can be personal data. */
+/** Without parameters and row values: they can be personal data. */
 export function describeError(error: unknown): Record<string, unknown> {
   if (!(error instanceof Error)) return { type: typeof error };
 
   const failure = databaseFailure(error);
   return {
     type: error.name,
-    // Drizzle's message is the statement itself.
     message: failure ? failure.message : error.message,
     stack: error.stack,
     ...(failure && {

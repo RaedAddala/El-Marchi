@@ -20,21 +20,11 @@
                 {{ department()?.name ?? ('list.categories' | transloco) }}
               </h2>
               <ul>
-                @if (department(); as parent) {
-                  <li>
-                    <a
-                      [routerLink]="linkTo(parent.slug)"
-                      [attr.aria-current]="parent === category() ? 'page' : null"
-                      class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-                      >{{ 'list.all' | transloco }}</a
-                    >
-                  </li>
-                }
                 @for (choice of choices(); track choice.id) {
                   <li>
                     <a
                       [routerLink]="linkTo(choice.slug)"
-                      [attr.aria-current]="choice === category() ? 'page' : null"
+                      [attr.aria-current]="choice.id === category()?.id ? 'page' : null"
                       class="flex min-h-11 items-center text-quiet hover:text-action aria-[current=page]:font-semibold aria-[current=page]:text-ink"
                       >{{ choice.name }}</a
                     >
@@ -43,7 +33,6 @@
               </ul>
             </nav>
 
-            <!-- A real form with a real address: it also works without scripts. -->
             <form
               #form
               id="filters"
@@ -120,7 +109,7 @@
         [attr.aria-busy]="list.isLoading()"
         class="transition-opacity aria-busy:opacity-60"
       >
-        @if (list.error()) {
+        @if (list.problem()) {
           <app-state-message
             [heading]="'error.title' | transloco"
             [text]="'problems.internal_error' | transloco"

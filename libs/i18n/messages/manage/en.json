@@ -1,12 +1,9 @@
 {
   "title": "Back office",
-  "nothing": "Nothing here.",
   "any": "All",
   "filter": "Search",
   "state": "State",
   "shop": "Shop",
-  "when": "When",
-  "slug": "Address of the page",
   "slugHint": "Small letters, digits and hyphens. Links to the old address stop working.",
   "slugHintNew": "Leave it empty to have it made from the name.",
   "overtaken": "Somebody else has just saved a change.",
@@ -29,7 +26,6 @@
   "overview": {
     "noTerms": "Nobody can order from your shop yet: say what delivery costs.",
     "refunds": "{count, plural, one {# refund waits for somebody to send the money.} other {# refunds wait for somebody to send the money.}}",
-    "sales": "The last 30 days",
     "lowStock": "Running out",
     "allStocked": "There is enough of everything on sale.",
     "allLow": "All {count}"
@@ -72,8 +68,6 @@
   "orders": {
     "number": "Number",
     "placed": "Placed",
-    "total": "Total",
-    "payment": "Payment",
     "items": "What was ordered",
     "item": "Product",
     "quantity": "Quantity",
@@ -90,7 +84,6 @@
       "deliver": "The order is delivered.",
       "cancel": "The order is cancelled."
     },
-    "cancelTitle": "Cancel this order?",
     "cancelText": "The products go back into stock, and what was paid for them goes back to the customer.",
     "forgotten": "No longer kept.",
     "whole": "The whole order",
@@ -131,12 +124,11 @@
       "unpublish": "The product is a draft again.",
       "archive": "The product is withdrawn.",
       "restore": "The product is a draft again."
-    }
+    },
+    "noShop": "Choose the shop that sells it."
   },
   "images": {
-    "title": "Pictures",
     "later": "Pictures can be added once the product is saved.",
-    "name": "Picture {number}",
     "earlier": "Move picture {number} forward",
     "later_": "Move picture {number} back",
     "remove": "Remove picture {number}",
@@ -174,14 +166,12 @@
     "down": "Move down: {name}",
     "edit": "Change: {name}",
     "parent": "Within",
-    "none": "Nothing: a department of its own",
-    "delete": "Delete"
+    "none": "Nothing: a department of its own"
   },
   "shops": {
     "add": "New shop",
     "create": "Open the shop",
     "added": "The shop is open. Say what delivery costs, so that people can order.",
-    "name": "Name",
     "owner": "Owner",
     "ownerHint": "They can manage the shop from then on.",
     "handOver": "Hand it over to somebody else",
@@ -201,7 +191,6 @@
   },
   "people": {
     "find": "Name or email address",
-    "search": "Name or email address",
     "none": "Nobody found.",
     "role": "Role",
     "since": "Since",

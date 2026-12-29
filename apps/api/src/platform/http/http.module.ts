@@ -1,16 +1,13 @@
 import { Module, type ExecutionContext } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { GLOBAL_RATE_LIMIT } from './defaults.js';
+import { CsrfGuard } from '../auth/csrf.guard.js';
 import { ProblemFilter } from './problem.filter.js';
 import { ResponseContractInterceptor } from './response.js';
 
 const OWN_LIMIT = 'THROTTLER:LIMIT';
 
-/**
- * The library counts each route apart. Here all share one count per address, except those with
- * a `@Throttle` of their own.
- */
+/** One count per address for all routes; the library would count each route apart. */
 function rateLimitKey(context: ExecutionContext, address: string, limitName: string): string {
   const handler = context.getHandler();
   const controller = context.getClass();
@@ -24,10 +21,14 @@ function rateLimitKey(context: ExecutionContext, address: string, limitName: str
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot({ throttlers: [GLOBAL_RATE_LIMIT], generateKey: rateLimitKey }),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 300 }],
+      generateKey: rateLimitKey,
+    }),
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_INTERCEPTOR, useClass: ResponseContractInterceptor },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

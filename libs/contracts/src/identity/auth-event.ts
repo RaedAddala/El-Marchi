@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { idSchema } from '../common/id.js';
-import { listQuerySchema } from '../common/list.js';
+import { pageQuerySchema } from '../common/pagination.js';
 
 export const AUTH_EVENT_TYPES = [
   'signed_up',
@@ -37,17 +37,16 @@ export const activitySchema = z.object({
 
 export type Activity = z.infer<typeof activitySchema>;
 
-const personSchema = z.nullable(z.object({ id: z.uuid(), name: z.string(), email: z.string() }));
+const personSchema = z.nullable(z.object({ id: z.uuid(), email: z.string() }));
 
 export const authEventSchema = z.extend(activitySchema, {
   user: personSchema,
-  /** Whoever did it to them, if somebody else did. */
   actor: personSchema,
 });
 
 export type AuthEvent = z.infer<typeof authEventSchema>;
 
-export const listAuthEventsQuerySchema = z.extend(listQuerySchema(['created_at'], 'desc'), {
+export const listAuthEventsQuerySchema = z.extend(pageQuerySchema, {
   userId: z.optional(idSchema),
   type: z.optional(authEventTypeSchema),
 });

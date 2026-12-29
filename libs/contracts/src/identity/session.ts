@@ -5,7 +5,6 @@ export const sessionSchema = z.object({
   current: z.boolean(),
   address: z.nullable(z.string()),
   userAgent: z.nullable(z.string()),
-  createdAt: z.iso.datetime(),
   lastSeenAt: z.iso.datetime(),
 });
 

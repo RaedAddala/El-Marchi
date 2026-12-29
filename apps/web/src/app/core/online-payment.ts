@@ -1,34 +1,20 @@
-import { DOCUMENT, inject, Service, signal } from '@angular/core';
+import { DOCUMENT, inject, Service } from '@angular/core';
 import { paymentPageSchema } from '@el-marchi/contracts';
-import { Toasts } from '../ui/toast';
+import { injectActing } from './act';
 import { Api } from './api/api';
-import { problemOf } from './api/problem';
-import { ProblemTexts } from './i18n/problem-texts';
 
 @Service()
 export class OnlinePayment {
   private readonly api = inject(Api);
   private readonly document = inject(DOCUMENT);
-  private readonly problems = inject(ProblemTexts);
-  private readonly toasts = inject(Toasts);
-  private readonly opening = signal(false);
-  readonly isOpening = this.opening.asReadonly();
+  private readonly acting = injectActing();
+  readonly isOpening = this.acting.isBusy;
 
-  /** Leaves the store for the page of the provider. */
   async open(orderId: string): Promise<void> {
-    this.opening.set(true);
-    try {
-      const page = await this.api.send(
-        'POST',
-        `/me/orders/${orderId}/pay`,
-        null,
-        paymentPageSchema,
-      );
+    await this.acting.run(async () => {
+      const path = `/me/orders/${orderId}/pay` as const;
+      const page = await this.api.send('POST', path, null, paymentPageSchema);
       this.document.location.assign(page.url);
-    } catch (error) {
-      this.toasts.show('danger', this.problems.of(problemOf(error)));
-    } finally {
-      this.opening.set(false);
-    }
+    }, null);
   }
 }

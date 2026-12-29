@@ -9,15 +9,9 @@ import {
   primaryKey,
   snakeCase,
   text,
-  timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-
-const id = () =>
-  uuid()
-    .primaryKey()
-    .default(sql`uuidv7()`);
-const moment = () => timestamp({ withTimezone: true });
+import { id, moment, now } from '../../platform/db/columns.js';
 
 export const users = snakeCase.table(
   'users',
@@ -33,8 +27,7 @@ export const users = snakeCase.table(
     status: text({ enum: ['active', 'disabled'] })
       .notNull()
       .default('active'),
-    createdAt: moment().notNull().defaultNow(),
-    updatedAt: moment().notNull().defaultNow(),
+    createdAt: now(),
   },
   (table) => [
     check('users_email_lower_case', sql`${table.email} = lower(${table.email})`),
@@ -48,7 +41,7 @@ export const credentials = snakeCase.table('credentials', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   passwordHash: text().notNull(),
-  updatedAt: moment().notNull().defaultNow(),
+  updatedAt: now(),
 });
 
 export const userRoles = snakeCase.table(
@@ -74,10 +67,10 @@ export const sessions = snakeCase.table(
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text().notNull().unique(),
     previousTokenHash: text().unique(),
-    /** What the token in use was derived with from the one before it; see `session-tokens.ts`. */
+    /** The current token was derived with it; see `renewToken`. */
     renewalSalt: text(),
     rotatedAt: moment().notNull(),
-    /** When the client first presented the token in use; null until it has. */
+    /** When the client first presented the current token. */
     receivedAt: moment(),
     reauthAt: moment().notNull(),
     lastSeenAt: moment().notNull(),
@@ -100,7 +93,6 @@ export const emailTokens = snakeCase.table(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     purpose: text({ enum: EMAIL_TOKEN_PURPOSES }).notNull(),
-    /** The address the mail went to, and so the one that using the link proves. */
     email: text().notNull(),
     tokenHash: text().notNull().unique(),
     expiresAt: moment().notNull(),
@@ -116,7 +108,6 @@ export const twoFactorChallenges = snakeCase.table(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text().notNull().unique(),
-    /** Keyed hash of the code; null until the mail with it is written. */
     codeHash: text(),
     attempts: integer().notNull().default(0),
     codesSent: integer().notNull().default(1),
@@ -135,7 +126,7 @@ export const authEvents = snakeCase.table(
     actorId: uuid().references(() => users.id, { onDelete: 'set null' }),
     ip: text(),
     userAgent: text(),
-    createdAt: moment().notNull().defaultNow(),
+    createdAt: now(),
   },
   (table) => [
     index('auth_events_user_id').on(table.userId, table.createdAt),

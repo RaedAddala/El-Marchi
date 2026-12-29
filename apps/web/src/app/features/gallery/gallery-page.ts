@@ -8,17 +8,13 @@ import { Dialog } from '../../ui/dialog';
 import { Field } from '../../ui/field';
 import { Gallery } from '../../ui/gallery';
 import { Icon } from '../../ui/icon';
-import { Link } from '../../ui/link';
 import { Menu } from '../../ui/menu';
 import { Notice } from '../../ui/notice';
 import { Pagination, type PaginationText } from '../../ui/pagination';
-import { Price } from '../../ui/price';
-import { Skeleton } from '../../ui/skeleton';
+import { Price } from '../../core/price';
 import { StateMessage } from '../../ui/state-message';
-import { Switch } from '../../ui/switch';
 import { Toasts } from '../../ui/toast';
 
-/** In development only, at `/en/gallery`. */
 @Component({
   selector: 'app-gallery-page',
   imports: [
@@ -29,18 +25,15 @@ import { Toasts } from '../../ui/toast';
     Field,
     Gallery,
     Icon,
-    Link,
     Menu,
     Notice,
     Pagination,
     Price,
-    Skeleton,
     StateMessage,
-    Switch,
   ],
   templateUrl: './gallery-page.html',
 })
-export class GalleryPage {
+export default class GalleryPage {
   protected readonly toasts = inject(Toasts);
   protected readonly isDialogOpen = signal(false);
   protected readonly settings = [

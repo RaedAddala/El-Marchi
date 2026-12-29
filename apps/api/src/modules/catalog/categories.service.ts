@@ -4,6 +4,7 @@ import {
   type Category,
   type CategoryTree,
   type CreateCategory,
+  type Created,
   type OrderCategories,
   type UpdateCategory,
 } from '@el-marchi/contracts';
@@ -11,7 +12,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
 import { databaseFailure, PG_ERROR } from '../../platform/db/errors.js';
-import { ProblemException } from '../../platform/http/problem.js';
+import { notFound, ProblemException, refused } from '../../platform/http/problem.js';
 import { CatalogCache } from './catalog.cache.js';
 import {
   deleteCategoryAt,
@@ -25,12 +26,10 @@ import {
   selectChildren,
   selectNames,
   updateCategoryAt,
-  type CategoryRow,
 } from './categories.queries.js';
 import { ImagesService } from './images.service.js';
 import { requireLocales } from './locales.js';
-
-const refused = (code: string): ProblemException => new ProblemException(409, code);
+import { areSameIds } from './same-ids.js';
 
 @Injectable()
 export class CategoriesService {
@@ -57,37 +56,29 @@ export class CategoriesService {
   }
 
   async read(id: string): Promise<Category> {
-    const found = await this.find(id);
-    return {
-      id: found.id,
-      parentId: found.parentId,
-      slug: found.slug,
-      position: found.position,
-      names: await selectNames(this.db.tx, id),
-      version: found.version,
-      createdAt: found.createdAt.toISOString(),
-      updatedAt: found.updatedAt.toISOString(),
-    };
+    const found = await findCategory(this.db.tx, id, 'id', 'parentId', 'slug', 'version');
+    if (!found) throw notFound();
+    return { ...found, names: await selectNames(this.db.tx, id) };
   }
 
-  async create({ names, ...category }: CreateCategory): Promise<Category> {
+  async create({ names, ...category }: CreateCategory): Promise<Created> {
     requireLocales(this.config, 'names', names);
     return this.cache.change(async () => {
       await lockTree(this.db.tx);
       if (category.parentId !== null) await this.requireTopLevel(category.parentId);
       const id = await insertCategory(this.db.tx, category, names);
       if (id === undefined) throw refused(CATALOG_PROBLEM_CODES.slugTaken);
-      return this.read(id);
+      return { id };
     });
   }
 
-  async update(id: string, change: UpdateCategory, version: number): Promise<Category> {
+  async update(id: string, change: UpdateCategory, version: number): Promise<void> {
     const { names, ...fields } = change;
     const { parentId } = fields;
     if (names) requireLocales(this.config, 'names', names);
-    return this.cache.change(async () => {
+    await this.cache.change(async () => {
       await lockTree(this.db.tx);
-      await this.find(id);
+      await this.requireOne(id);
       if (typeof parentId === 'string') {
         if (parentId === id || (await hasSubcategories(this.db.tx, id))) {
           throw refused(CATALOG_PROBLEM_CODES.invalidParent);
@@ -98,7 +89,6 @@ export class CategoriesService {
         throw new ProblemException(412, PROBLEM_CODES.preconditionFailed);
       }
       if (names) await replaceNames(this.db.tx, id, names);
-      return this.read(id);
     });
   }
 
@@ -106,38 +96,31 @@ export class CategoriesService {
     await this.cache.change(async () => {
       await lockTree(this.db.tx);
       const existing = await selectChildren(this.db.tx, parentId);
-      const wanted = new Set(ids);
-      const isSame =
-        wanted.size === ids.length &&
-        existing.length === ids.length &&
-        existing.every((id) => wanted.has(id));
-      if (!isSame) throw refused(CATALOG_PROBLEM_CODES.categoriesDiffer);
+      if (!areSameIds(ids, existing)) throw refused(CATALOG_PROBLEM_CODES.categoriesDiffer);
       await orderCategories(this.db.tx, ids);
     });
   }
 
   async delete(id: string, version: number): Promise<void> {
     await this.cache.change(async () => {
-      await this.find(id);
+      await lockTree(this.db.tx);
+      await this.requireOne(id);
       if (!(await this.attempt(() => deleteCategoryAt(this.db.tx, id, version)))) {
         throw new ProblemException(412, PROBLEM_CODES.preconditionFailed);
       }
     });
   }
 
-  private async find(id: string): Promise<CategoryRow> {
-    const found = await findCategory(this.db.tx, id);
-    if (!found) throw new ProblemException(404, PROBLEM_CODES.notFound);
-    return found;
+  private async requireOne(id: string): Promise<void> {
+    if (!(await findCategory(this.db.tx, id, 'id'))) throw notFound();
   }
 
   private async requireTopLevel(id: string): Promise<void> {
-    const parent = await findCategory(this.db.tx, id);
+    const parent = await findCategory(this.db.tx, id, 'parentId');
     if (!parent) throw refused(CATALOG_PROBLEM_CODES.unknownCategory);
     if (parent.parentId !== null) throw refused(CATALOG_PROBLEM_CODES.invalidParent);
   }
 
-  /** The database decides what is taken and what is in use, so that nothing can come in between. */
   private async attempt<Result>(work: () => Promise<Result>): Promise<Result> {
     try {
       return await work();

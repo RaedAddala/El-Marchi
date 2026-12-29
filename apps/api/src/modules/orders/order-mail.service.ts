@@ -1,14 +1,13 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import * as z from 'zod';
 import { Db } from '../../platform/db/db.js';
-import { defineJob } from '../../platform/jobs/job.js';
 import { Jobs } from '../../platform/jobs/jobs.service.js';
 import { Mailer } from '../../platform/mail/mailer.service.js';
 import { AccountService } from '../identity/index.js';
-import { OrderReader } from './order-reader.js';
+import { isConfirmedByHand, OrderReader, SHOWN } from './order-reader.js';
 import { findOrder } from './orders.queries.js';
 
-const orderMail = defineJob('order_mail', z.object({ orderId: z.uuid() }));
+const orderMail = { name: 'order_mail', schema: z.object({ orderId: z.uuid() }) };
 
 @Injectable()
 export class OrderMailService implements OnModuleInit {
@@ -31,12 +30,11 @@ export class OrderMailService implements OnModuleInit {
   }
 
   private async write(orderId: string): Promise<void> {
-    const row = await findOrder(this.db.tx, orderId);
-    // The account may be gone by now, and its address with it.
+    const row = await findOrder(this.db.tx, { id: orderId }, ...SHOWN, 'userId', 'locale');
     if (!row?.userId) return;
-    const [{ email, name }, [order]] = await Promise.all([
-      this.accounts.read(row.userId),
-      this.reader.orders([row]),
+    const [[order], { email, name }] = await Promise.all([
+      this.reader.read([row]),
+      this.accounts.addresseeOf(row.userId),
     ]);
     if (!order) return;
     await this.mailer.send({
@@ -45,17 +43,16 @@ export class OrderMailService implements OnModuleInit {
       locale: row.locale,
       template: 'order_placed',
       values: { number: order.number },
-      path: `/account/orders/${order.id}`,
-      ...(order.paymentInstructions !== null && { note: order.paymentInstructions }),
+      path: `/account/orders/${orderId}`,
+      ...(isConfirmedByHand(order) && { note: order.paymentInstructions ?? '' }),
       receipt: {
-        parcels: order.parcels.map(({ shop, items, shipping }) => ({
+        parcels: order.parcels.map(({ shop, shipping, items }) => ({
           shop: shop.name,
-          items: items.map(({ name: product, quantity, total }) => ({
-            name: product,
-            quantity,
+          shipping,
+          items: items.map(({ name: label, quantity, total }) => ({
+            label: `${quantity} × ${label}`,
             total,
           })),
-          shipping,
         })),
         total: order.total,
         tax: order.tax,

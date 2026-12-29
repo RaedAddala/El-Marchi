@@ -26,10 +26,11 @@ async function read<Schema extends z.ZodType>(
   return schema.parse(JSON.parse(await readFile(fileURLToPath(import.meta.resolve(file)), 'utf8')));
 }
 
-/** `tn11`, as Unicode writes it, is `TN-11` in ISO 3166-2. */
+/** CLDR numbers duplicate names, and marks others with a dagger. */
+const FOOTNOTE = / ?[²³†]$/;
+
 const isoCode = (id: string): string => `${id.slice(0, 2)}-${id.slice(2)}`.toUpperCase();
 
-/** The regions of the store's country: every country's are known, in English at least. */
 @Injectable()
 export class PlacesService implements OnModuleInit {
   private readonly regions = new Map<string, ReadonlyMap<string, string>>();
@@ -50,12 +51,17 @@ export class PlacesService implements OnModuleInit {
     const names = english.subdivisions.localeDisplayNames.subdivisions;
     await Promise.all(
       locales.map(async (locale) => {
-        // Not every language has a file: English is what CLDR itself brings.
         const file = `@el-marchi/i18n/messages/regions/${locale}.json`;
         const own = await read(namesSchema, file).catch((): Record<string, string> => ({}));
         const byName = new Intl.Collator(locale);
         const named = ids
-          .map((id) => [isoCode(id), own[isoCode(id)] ?? names[id] ?? isoCode(id)] as const)
+          .map(
+            (id) =>
+              [
+                isoCode(id),
+                own[isoCode(id)] ?? names[id]?.replace(FOOTNOTE, '') ?? isoCode(id),
+              ] as const,
+          )
           .sort(([, one], [, other]) => byName.compare(one, other));
         this.regions.set(locale, new Map(named));
       }),
@@ -67,7 +73,6 @@ export class PlacesService implements OnModuleInit {
     return { regions, cities: await selectCities(this.db.tx) };
   }
 
-  /** A country that has regions needs one: without it, no fee is certain. */
   requireRegion(region: string | null): void {
     const known = this.namesIn(this.config.store.defaultLocale);
     if (region === null ? known.size === 0 : known.has(region)) return;

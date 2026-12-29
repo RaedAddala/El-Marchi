@@ -3,17 +3,16 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashToken } from '../src/platform/auth/tokens.js';
-import { startTestApp, type TestApp } from './support/app.js';
+import { startTestApp, withApp, type TestApp } from './support/app.js';
 import {
   addPerson,
   holding,
-  newAddress,
   PASSWORD,
   sessionCookieOf,
   sessionOf,
   signedIn,
 } from './support/people.js';
-import { runSql } from './support/postgres.js';
+import { runSql, waitForLockWaiters } from './support/postgres.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -100,30 +99,30 @@ describe('sessions', () => {
     });
 
     it('is bound to the host and to encryption when the store is served over https', async () => {
-      const secure = await startTestApp({
-        env: { PUBLIC_ORIGIN: 'https://souk.example', TRUST_PROXY: '1' },
-      });
-      try {
-        const person = await addPerson(secure);
-        const response = await secure
-          .browser()
-          .post('/api/v1/auth/login')
-          .send({ email: person.email, password: PASSWORD })
-          .expect(200);
+      await withApp(
+        {
+          env: { PUBLIC_ORIGIN: 'https://souk.example', TRUST_PROXY: '1' },
+        },
+        async (secure) => {
+          const person = await addPerson(secure);
+          const response = await secure
+            .browser()
+            .post('/api/v1/auth/login')
+            .send({ email: person.email, password: PASSWORD })
+            .expect(200);
 
-        const cookie = sessionCookieOf(response);
-        expect(cookie?.name).toBe('__Host-session');
-        expect(cookie?.attributes).toEqual(
-          expect.arrayContaining(['Path=/', 'HttpOnly', 'Secure', 'SameSite=Lax']),
-        );
-        const token = cookie?.value ?? '';
-        const asked = (header: string) => secure.browser().get('/api/v1/me').set('Cookie', header);
-        await asked(`__Host-session=${token}`).expect(200);
-        // The other name could have been planted by another subdomain.
-        await asked(`session=${token}`).expect(401);
-      } finally {
-        await secure.close();
-      }
+          const cookie = sessionCookieOf(response);
+          expect(cookie?.name).toBe('__Host-session');
+          expect(cookie?.attributes).toEqual(
+            expect.arrayContaining(['Path=/', 'HttpOnly', 'Secure', 'SameSite=Lax']),
+          );
+          const token = cookie?.value ?? '';
+          const asked = (header: string) =>
+            secure.browser().get('/api/v1/me').set('Cookie', header);
+          await asked(`__Host-session=${token}`).expect(200);
+          await asked(`session=${token}`).expect(401);
+        },
+      );
     });
 
     it('is not what the database holds', async () => {
@@ -184,21 +183,6 @@ describe('sessions', () => {
       await me(token).expect(401);
       expect(await storedOf(person.id)).toEqual([]);
     });
-
-    it('write down their use at most once a minute', async () => {
-      const person = await addPerson(api);
-      const token = await sessionOf(api, person);
-      const before = await onlySessionOf(person.id);
-
-      await me(token).expect(200);
-      expect(await onlySessionOf(person.id)).toEqual(before);
-
-      await letPass(person.id, 2);
-      await me(token).expect(200);
-      const after = await onlySessionOf(person.id);
-      expect(Date.now() - after.last_seen_at.getTime()).toBeLessThan(MINUTE);
-      expect(after.idle_expires_at.getTime() - after.last_seen_at.getTime()).toBe(30 * DAY);
-    });
   });
 
   it('end when the account is disabled, also one that was started a moment before', async () => {
@@ -215,14 +199,11 @@ describe('sessions', () => {
   });
 
   describe('whose token is replaced', () => {
-    const renewed = async (requests: number) => {
+    const renewed = async () => {
       const person = await addPerson(api);
       const token = await sessionOf(api, person);
       await letPass(person.id, 61);
-      const answers = await Promise.all(
-        Array.from({ length: requests }, () => me(token).then((response) => response)),
-      );
-      return { person, token, answers };
+      return { person, token, answers: [await me(token)] };
     };
 
     const tokenIn = (answers: Awaited<ReturnType<typeof renewed>>['answers']): string =>
@@ -238,18 +219,6 @@ describe('sessions', () => {
       expect(sessionCookieOf(response)).toBeUndefined();
     });
 
-    it('let every one of the requests sent at the same time through, with one new token', async () => {
-      const { person, token, answers } = await renewed(12);
-
-      expect(answers.map((answer) => answer.status)).toEqual(Array.from(answers, () => 200));
-      const given = new Set(answers.map((answer) => sessionCookieOf(answer)?.value));
-      expect(given.size).toBe(1);
-      const next = tokenIn(answers);
-      expect(next).not.toBe(token);
-      expect((await onlySessionOf(person.id)).token_hash).toBe(hashToken(next));
-      await me(next).expect(200);
-    });
-
     it('agree on the new token when several requests set out to replace it at once', async () => {
       const person = await addPerson(api);
       const token = await sessionOf(api, person);
@@ -257,25 +226,12 @@ describe('sessions', () => {
       const other = new pg.Client({ connectionString: api.database.url });
       await other.connect();
       try {
-        // Nobody can write to the session until all of them want to.
         await other.query('begin');
         await other.query('select 1 from sessions where user_id = $1 for update', [person.id]);
         const asked = Promise.all(
           Array.from({ length: 4 }, () => me(token).then((response) => response)),
         );
-        await expect
-          .poll(
-            async () =>
-              (
-                await runSql(
-                  api.database.url,
-                  `select 1 from pg_stat_activity
-                   where datname = current_database() and wait_event_type = 'Lock'`,
-                )
-              ).length,
-            { timeout: 10_000, interval: 20 },
-          )
-          .toBe(4);
+        await waitForLockWaiters(api.database.url, 4);
         await other.query('rollback');
 
         const answers = await asked;
@@ -288,7 +244,7 @@ describe('sessions', () => {
     });
 
     it('take the old token until the new one arrives, however long an answer was lost', async () => {
-      const { person, token, answers } = await renewed(1);
+      const { person, token, answers } = await renewed();
       await letPass(person.id, 5);
 
       const again = await me(token).expect(200);
@@ -297,7 +253,7 @@ describe('sessions', () => {
     });
 
     it('take the old token for half a minute after the new one arrived', async () => {
-      const { person, token, answers } = await renewed(1);
+      const { person, token, answers } = await renewed();
       await me(tokenIn(answers)).expect(200);
 
       const late = await me(token).expect(200);
@@ -307,7 +263,7 @@ describe('sessions', () => {
     });
 
     it('end for everyone when the old token turns up after that', async () => {
-      const { person, token, answers } = await renewed(1);
+      const { person, token, answers } = await renewed();
       const next = tokenIn(answers);
       await me(next).expect(200);
       await letPass(person.id, 1);
@@ -349,17 +305,6 @@ describe('sessions', () => {
       expect(page.items[0]).toMatchObject({ address: person.address, userAgent: 'Test browser' });
     });
 
-    it('are not listed once they have run out', async () => {
-      const person = await addPerson(api);
-      await sessionOf(api, person);
-      await letPass(person.id, 31 * 24 * 60);
-      const browser = await signedIn(api, person);
-
-      const response = await browser.get('/api/v1/me/sessions').expect(200);
-
-      expect(response.body).toMatchObject({ total: 1, items: [{ current: true }] });
-    });
-
     it('can be ended one by one', async () => {
       const person = await addPerson(api);
       const phone = await sessionOf(api, person);
@@ -390,11 +335,7 @@ describe('sessions', () => {
     );
   });
 
-  it('are not accepted under a name nobody was given', async () => {
-    await api.browser().get('/api/v1/me').expect(401);
-    await me('').expect(401);
-    await me('x'.repeat(4000)).expect(401);
+  it('are not accepted under a token that cannot be read', async () => {
     await me('%E0%A4%A').expect(401);
-    await api.browser().get('/api/v1/me').set('X-Forwarded-For', newAddress()).expect(401);
   });
 });

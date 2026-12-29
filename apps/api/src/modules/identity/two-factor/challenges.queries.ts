@@ -1,8 +1,11 @@
-import { and, count, eq, gt, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import type { TwoFactorMode } from '@el-marchi/contracts';
+import { and, count, eq, getColumns, gt, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import { only, type Fields } from '../../../platform/db/columns.js';
 import type { Database } from '../../../platform/db/database.js';
+import { settings } from '../../../platform/settings/settings.schema.js';
 import { twoFactorChallenges as challenges } from '../identity.schema.js';
 
-type ChallengeRow = typeof challenges.$inferSelect;
+const columns = getColumns(challenges);
 
 const usable = (tokenHash: string) =>
   and(eq(challenges.tokenHash, tokenHash), gt(challenges.expiresAt, new Date()));
@@ -16,11 +19,12 @@ export async function insertChallenge(
   return created.id;
 }
 
-export async function findChallenge(
+export async function findChallenge<Named extends Fields<typeof columns>>(
   tx: Database,
   tokenHash: string,
-): Promise<ChallengeRow | undefined> {
-  const [found] = await tx.select().from(challenges).where(usable(tokenHash));
+  ...names: Named
+) {
+  const [found] = await tx.select(only(columns, names)).from(challenges).where(usable(tokenHash));
   return found;
 }
 
@@ -32,17 +36,13 @@ export async function countChallenges(tx: Database, userId: string): Promise<num
   return counted?.total ?? 0;
 }
 
-/** Counted before the code is compared, so tries that arrive together are all counted. */
-export async function countAttempt(
-  tx: Database,
-  tokenHash: string,
-  most: number,
-): Promise<ChallengeRow | undefined> {
+/** Counted before the code is compared, so that parallel tries all count. */
+export async function countAttempt(tx: Database, tokenHash: string, most: number) {
   const [counted] = await tx
     .update(challenges)
     .set({ attempts: sql`${challenges.attempts} + 1` })
     .where(and(usable(tokenHash), lt(challenges.attempts, most)))
-    .returning();
+    .returning(only(columns, ['id', 'userId', 'codeHash', 'attempts']));
   return counted;
 }
 
@@ -96,4 +96,24 @@ export async function deleteChallengesOf(tx: Database, userId: string): Promise<
 
 export async function deleteExpiredChallenges(tx: Database, now: Date): Promise<void> {
   await tx.delete(challenges).where(lt(challenges.expiresAt, now));
+}
+
+const TWO_FACTOR = 'security.two_factor';
+
+export async function selectTwoFactorMode(tx: Database): Promise<unknown> {
+  const [row] = await tx
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, TWO_FACTOR));
+  return row?.value;
+}
+
+export async function saveTwoFactorMode(tx: Database, mode: TwoFactorMode): Promise<void> {
+  await tx
+    .insert(settings)
+    .values({ key: TWO_FACTOR, value: mode })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value: mode },
+    });
 }

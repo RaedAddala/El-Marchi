@@ -1,10 +1,10 @@
 <p class="pb-2">
-  <a appLink [routerLink]="list()">{{ 'manage.pages.products' | transloco }}</a>
+  <a class="link" [routerLink]="list()">{{ 'manage.pages.products' | transloco }}</a>
 </p>
-@if (loadProblem(); as text) {
+@if (answer.problemText(); as text) {
   <app-notice kind="danger">{{ text }}</app-notice>
 } @else if (!isNew() && !product()) {
-  <app-skeleton class="h-96" />
+  <div class="skeleton h-96"></div>
 } @else {
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-6">
     <h1 class="text-section">
@@ -15,9 +15,9 @@
       }
     </h1>
     @if (product(); as known) {
-      <app-state-badge of="productStates" [value]="known.status" />
+      <app-state-badge texts="manage.productStates" [value]="known.status" />
       @if (known.status === 'active') {
-        <a appLink [routerLink]="language.home().concat('products', known.slug)">{{
+        <a class="link" [routerLink]="language.home().concat('products', known.slug)">{{
           'manage.products.view' | transloco
         }}</a>
       }
@@ -40,9 +40,6 @@
 
   <div class="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
     <form method="post" novalidate (submit)="save($event)" class="flex flex-col gap-5">
-      @if (problem(); as text) {
-        <app-notice kind="danger">{{ text }}</app-notice>
-      }
       @if (isOvertaken()) {
         <app-notice kind="danger">
           <strong class="block font-semibold">{{ 'manage.overtaken' | transloco }}</strong>
@@ -58,16 +55,11 @@
             </ul>
           }
         </app-notice>
+      } @else {
+        <app-form-problem [text]="sending.problem()" />
       }
-      @if (shops.value(); as page) {
-        <app-field [label]="'manage.shop' | transloco">
-          <select [formField]="form.sellerId">
-            <option value="">{{ 'address.choose' | transloco }}</option>
-            @for (shop of page.items; track shop.id) {
-              <option [value]="shop.id">{{ shop.name }}</option>
-            }
-          </select>
-        </app-field>
+      @if (needsShop()) {
+        <app-picker path="/sellers/managed" [label]="'manage.shop' | transloco" [(chosen)]="shop" />
       }
       <app-field [label]="'manage.products.name' | transloco">
         <input autocomplete="off" dir="auto" [formField]="form.name" />
@@ -113,7 +105,7 @@
           </select>
         </app-field>
         <app-field
-          [label]="'manage.slug' | transloco"
+          [label]="'manage.products.slug' | transloco"
           [hint]="(isNew() ? 'manage.slugHintNew' : 'manage.slugHint') | transloco"
         >
           <input dir="ltr" autocomplete="off" [formField]="form.slug" />
@@ -160,7 +152,7 @@
     </form>
 
     @if (product(); as known) {
-      <app-product-images [product]="known" (changed)="refresh()" />
+      <app-product-images [product]="known" (changed)="product.set($event)" />
     } @else {
       <p class="text-quiet">{{ 'manage.images.later' | transloco }}</p>
     }

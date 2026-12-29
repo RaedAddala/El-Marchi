@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { form, FormField, validateStandardSchema } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import {
   authEventSchema,
@@ -12,65 +11,49 @@ import {
 } from '@el-marchi/contracts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Api, apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
-import { sendForm } from '../../core/forms';
-import { Formats } from '../../core/i18n/formats';
+import { injectSending, schemaForm } from '../../core/forms';
 import { Language } from '../../core/i18n/language';
-import { ProblemTexts } from '../../core/i18n/problem-texts';
-import { Reveal } from '../../core/reveal';
+import { Password } from '../../core/password';
 import { Session } from '../../core/session';
 import { Button } from '../../ui/button';
-import { Control, Field } from '../../ui/field';
-import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
 import { Toasts } from '../../ui/toast';
-import { injectActing } from './act';
-import { EventsTable } from './events-table';
-import { ListFrame } from './list-frame';
-import { pageNumber } from './filters';
-import { StateBadge } from './state-badge';
+import { injectActing } from '../../core/act';
+import { EventsTable } from '../../core/events-table';
+import { ListFrame } from '../../core/list-frame';
+import { pageNumber } from '../../ui/pagination';
+import { StateBadge } from '../../core/state-badge';
+import { FormProblem } from '../../ui/form-problem';
 
-/** One account. Managers may look; only administrators change anything. */
 @Component({
   selector: 'app-user-page',
   imports: [
     Button,
-    Control,
     EventsTable,
-    Field,
-    FormField,
-    Link,
+    FormProblem,
     ListFrame,
+    Password,
     Notice,
-    Reveal,
     RouterLink,
-    Skeleton,
     StateBadge,
     TranslocoPipe,
   ],
   templateUrl: './user-page.html',
 })
-export class UserPage {
+export default class UserPage {
   readonly id = input.required<string>();
   readonly page = input<string>();
   private readonly api = inject(Api);
   private readonly language = inject(Language);
-  private readonly problems = inject(ProblemTexts);
   private readonly texts = inject(TranslocoService);
   private readonly toasts = inject(Toasts);
   protected readonly session = inject(Session);
-  protected readonly formats = inject(Formats);
   protected readonly acting = injectActing();
   protected readonly ROLES = ROLES;
 
   protected readonly list = computed(() => this.language.home().concat('manage', 'users'));
-  private readonly answer = apiResource(userSchema, () => ({ path: `/users/${this.id()}` }));
+  protected readonly answer = apiResource(userSchema, () => ({ path: `/users/${this.id()}` }));
   protected readonly user = linkedSignal(() => this.answer.value());
-  protected readonly loadProblem = computed(() => {
-    const error = this.answer.error();
-    return error ? this.problems.of(problemOf(error)) : '';
-  });
   protected readonly events = apiResource(
     pageSchema(authEventSchema),
     () =>
@@ -83,13 +66,11 @@ export class UserPage {
     { sameWhile: () => this.id() },
   );
 
-  protected readonly passwordProblem = signal('');
-  protected readonly passwordForm = form(
+  protected readonly sending = injectSending();
+  protected readonly passwordForm = schemaForm(
     signal({ newPassword: '' }),
-    (path) => {
-      validateStandardSchema(path, resetUserPasswordSchema);
-    },
-    { name: 'reset' },
+    resetUserPasswordSchema,
+    'reset',
   );
 
   protected async setRoles(event: SubmitEvent): Promise<void> {
@@ -108,15 +89,16 @@ export class UserPage {
   }
 
   protected async resetPassword(event: Event): Promise<void> {
-    event.preventDefault();
-    this.passwordProblem.set('');
-    const problem = await sendForm(this.passwordForm, async (typed) => {
-      await this.api.run('POST', `${this.path()}/reset-password`, typed);
-      this.passwordForm().reset({ newPassword: '' });
-      this.toasts.show('success', this.texts.translate('manage.people.passwordSet'));
-      this.events.reload();
-    });
-    if (problem) this.passwordProblem.set(this.problems.of(problem));
+    await this.sending.send(
+      event,
+      this.passwordForm,
+      async (typed) => {
+        await this.api.run('POST', `${this.path()}/reset-password`, typed);
+        this.passwordForm().reset({ newPassword: '' });
+        this.events.reload();
+      },
+      'manage.people.passwordSet',
+    );
   }
 
   protected has(user: User, role: Role): boolean {

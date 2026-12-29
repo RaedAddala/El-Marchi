@@ -3,7 +3,6 @@ import { MAX_SEARCH_LENGTH } from '../common/list.js';
 import { slugSchema } from '../common/slug.js';
 import { productImageSchema } from './image.js';
 
-/** One letter begins half of all words. */
 export const MIN_SUGGESTION_LENGTH = 2;
 
 export const suggestionsQuerySchema = z.object({

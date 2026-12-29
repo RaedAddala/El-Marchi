@@ -2,8 +2,6 @@
 import { bannedImports } from './banned-imports.js';
 
 /**
- * Looks a name up in a table of advice. Only the table's own names count:
- * `constructor` is not one of them.
  * @param {Readonly<Record<string, string>>} table
  * @returns {(name: string) => string | undefined}
  */
@@ -87,7 +85,7 @@ export const problemErrors = bannedImports({
 });
 
 const SINGLETON =
-  'Providers are singletons: one that is built per request makes everything that depends on it be built per request too. Keep what belongs to one request in the nestjs-cls context (ClsService), or pass it as an argument.';
+  'Providers are singletons: one that is built per request makes everything that depends on it be built per request too. Pass what belongs to one request as an argument.';
 
 export const singletonProviders = bannedImports({
   description: 'Forbid request-scoped and transient providers',
@@ -120,7 +118,7 @@ export const noGlobalModules = bannedImports({
 const ZOD = 'Requests and responses are checked with the Zod contracts of @el-marchi/contracts';
 
 /**
- * Parts of the framework that only work with class-validator and class-transformer.
+ * Only work with class-validator and class-transformer.
  * @type {Readonly<Record<string, string>>}
  */
 const CLASS_BASED = {

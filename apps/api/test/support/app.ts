@@ -14,7 +14,7 @@ import { ENV_VARIABLES } from '../../src/platform/config/env.schema.js';
 import { createTestDatabase, type TestDatabase } from './postgres.js';
 
 type EnvName = (typeof ENV_VARIABLES)[number];
-export type TestEnv = Partial<Record<EnvName, string>>;
+type TestEnv = Partial<Record<EnvName, string>>;
 
 export const BASE_ENV = {
   NODE_ENV: 'test',
@@ -29,7 +29,6 @@ export const BASE_ENV = {
   STORE_DEFAULT_LOCALE: 'fr',
 } as const satisfies TestEnv;
 
-/** Nothing leaks in from the developer's shell or `.env`. */
 export function useEnv(env: TestEnv): void {
   for (const name of ENV_VARIABLES) vi.stubEnv(name, env[name]);
 }
@@ -89,4 +88,16 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
       vi.unstubAllEnvs();
     },
   };
+}
+
+export async function withApp(
+  options: TestAppOptions,
+  work: (api: TestApp) => Promise<void>,
+): Promise<void> {
+  const api = await startTestApp(options);
+  try {
+    await work(api);
+  } finally {
+    await api.close();
+  }
 }

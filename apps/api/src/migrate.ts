@@ -1,7 +1,5 @@
 import { runMigrations } from './platform/db/migrate.js';
 
-// Applies the pending migrations. Run it before starting a new version of the API: `pnpm
-// db:migrate`, or `node dist/migrate.js`.
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
   // eslint-disable-next-line no-console -- a command-line program: this is its output

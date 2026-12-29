@@ -6,7 +6,7 @@ export function PublicCache(policy: CachePolicy): MethodDecorator {
   return describeRoute({ cache: policy });
 }
 
-/** Express compares the tag with `If-None-Match` and answers 304 by itself. */
+/** Express answers `If-None-Match` with 304 by itself. */
 export function applyPublicCache(
   response: Response,
   policy: CachePolicy,

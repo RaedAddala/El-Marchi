@@ -5,16 +5,12 @@ import { promisify } from 'node:util';
 const derive = promisify(argon2);
 
 interface Cost {
-  /** KiB. */
   readonly memory: number;
   readonly passes: number;
   readonly parallelism: number;
 }
 
-/**
- * OWASP's Password Storage Cheat Sheet, read on 2026-12-26. Raise it here: every hash carries
- * its cost and is made again at the next sign-in when that is lower.
- */
+/** From OWASP's Password Storage Cheat Sheet. Weaker hashes are renewed at the next sign-in. */
 const COST: Cost = { memory: 19_456, passes: 2, parallelism: 1 };
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
@@ -35,8 +31,7 @@ function parse(encoded: string) {
 }
 
 function digest(password: string, salt: Buffer, length: number, cost: Cost): Promise<Buffer> {
-  // One spelling of each character: the same password typed on another
-  // keyboard can arrive as other code points.
+  // The same password can arrive as other code points from another keyboard.
   return derive('argon2id', {
     message: password.normalize('NFKC'),
     nonce: salt,
@@ -56,10 +51,7 @@ export class Passwords {
     return `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$${toText(salt)}$${toText(hash)}`;
   }
 
-  /**
-   * With no hash the answer is no, after the same work: the time a sign-in takes must not tell
-   * whether the account exists.
-   */
+  /** Without a hash it still does the work, so the time taken does not reveal the account. */
   async verify(password: string, encoded: string | undefined): Promise<boolean> {
     const parsed = parse(encoded ?? (await this.nobody));
     if (!parsed) throw new Error('A stored password hash is not in the form this version writes');

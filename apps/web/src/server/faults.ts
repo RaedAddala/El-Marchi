@@ -13,11 +13,18 @@ const TEXTS = {
   ],
 } as const;
 
-/** What went wrong before there was a page, so it cannot know the visitor's language. */
 export const answerFault: ErrorRequestHandler = (error: unknown, req, res, next) => {
   const status = error instanceof URIError ? 400 : 500;
   const reason = error instanceof Error ? error.message : String(error);
-  console.error(`${req.method} ${JSON.stringify(req.path)} answered ${status}: ${reason}`);
+  console.error(
+    JSON.stringify({
+      requestId: req.get('x-request-id'),
+      method: req.method,
+      path: req.path,
+      status,
+      reason,
+    }),
+  );
   if (res.headersSent) {
     next(error);
     return;

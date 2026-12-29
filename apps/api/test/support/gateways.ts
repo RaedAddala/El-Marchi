@@ -19,25 +19,21 @@ interface Payment {
   paid: number;
 }
 
-/** The server of a provider: it remembers what it was asked, and people pay there. */
 export abstract class Gateway {
   abstract readonly id: string;
   abstract readonly origin: string;
   abstract readonly env: Readonly<Record<string, string>>;
-  /** Whether the store can give money back without a person. */
   abstract readonly canRefund: boolean;
-  /** What it sends when somebody has paid. */
+  /** Whether a forged message can be told from a real one. */
+  abstract readonly isSigned: boolean;
   abstract message(ref: string): Message;
-  /** The same from a stranger, who knows everything but the secrets. */
   abstract forged(ref: string): Message;
   protected abstract answer(request: Request, path: string): Promise<object | undefined>;
 
   readonly payments = new Map<string, Payment>();
-  /** By the key they were asked with. */
   readonly refunds = new Map<string, { readonly ref: string; readonly amount: number }>();
   isDown = false;
 
-  /** The page of a payment ends with its reference. */
   pay(url: string, amount?: number): string {
     const ref = url.split('/').at(-1) ?? '';
     const payment = this.payments.get(ref);
@@ -64,7 +60,6 @@ export abstract class Gateway {
   }
 }
 
-/** Before the API starts: it takes their variables, and reaches them where it would the real ones. */
 export function useGateways(gateways: readonly Gateway[]): void {
   for (const { env } of gateways) {
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
@@ -76,8 +71,8 @@ export function useGateways(gateways: readonly Gateway[]): void {
   });
 }
 
-/** Each request also goes to Stripe's own mock, which knows what the real one accepts. */
-export class StripeGateway extends Gateway {
+/** Each request also goes to Stripe's own mock, which validates it. */
+class StripeGateway extends Gateway {
   static async start(): Promise<StripeGateway> {
     const container = await new GenericContainer('stripe/stripe-mock:v0.208.0')
       .withExposedPorts(12_111)
@@ -89,6 +84,7 @@ export class StripeGateway extends Gateway {
   readonly id = 'stripe';
   readonly origin = 'https://api.stripe.com';
   readonly canRefund = true;
+  readonly isSigned = true;
   readonly env = { STRIPE_SECRET_KEY: 'sk_test_123', STRIPE_WEBHOOK_SECRET: 'whsec_test' };
 
   private constructor(private readonly mock: string) {
@@ -157,11 +153,11 @@ export class StripeGateway extends Gateway {
   }
 }
 
-/** As its documentation says it answers: https://docs.konnect.network */
 export class KonnectGateway extends Gateway {
   readonly id = 'konnect';
   readonly origin = 'https://api.konnect.test';
   readonly canRefund = false;
+  readonly isSigned = false;
   readonly env = {
     KONNECT_API_KEY: 'organisation:key',
     KONNECT_WALLET_ID: 'wallet',
@@ -172,7 +168,6 @@ export class KonnectGateway extends Gateway {
     return { method: 'get', query: { payment_ref: ref } };
   }
 
-  /** It signs nothing, so a stranger can send the very same. */
   forged(ref: string): Message {
     return this.message(ref);
   }
@@ -192,3 +187,8 @@ export class KonnectGateway extends Gateway {
     return { payment: { id, status, amount: paid || amount, token, transactions: [] } };
   }
 }
+
+export const GATEWAYS: Readonly<Record<string, () => Promise<Gateway>>> = {
+  stripe: () => StripeGateway.start(),
+  konnect: () => Promise.resolve(new KonnectGateway()),
+};

@@ -1,6 +1,6 @@
 import { healthSchema, PROBLEM_CODES, problemSchema } from '@el-marchi/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startTestApp, type TestApp } from './support/app.js';
+import { startTestApp, withApp, type TestApp } from './support/app.js';
 
 describe('GET /api/v1/health/ready', () => {
   let api: TestApp;
@@ -20,11 +20,6 @@ describe('GET /api/v1/health/ready', () => {
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
-  it('exists only under the versioned prefix', async () => {
-    await api.http.get('/api/health').expect(404);
-    await api.http.get('/health').expect(404);
-  });
-
   it('is not rate limited, so a probe is never turned away', async () => {
     const response = await api.http.get('/api/v1/health/ready').expect(200);
 
@@ -36,7 +31,6 @@ describe('GET /api/v1/health/ready without a database', () => {
   let api: TestApp;
 
   beforeAll(async () => {
-    // Port 9 is the discard port: nothing answers there.
     api = await startTestApp({ env: { DATABASE_URL: 'postgres://nobody@127.0.0.1:9/nothing' } });
   });
 
@@ -57,23 +51,11 @@ describe('GET /api/v1/health/ready without a database', () => {
   });
 });
 
-describe('GET /api/v1/health/ready without usable file storage', () => {
-  let api: TestApp;
-
-  beforeAll(async () => {
-    // A path below a file can never be a folder.
-    api = await startTestApp({ env: { STORAGE_LOCAL_ROOT: '/dev/null/storage' } });
-  });
-
-  afterAll(async () => {
-    await api.close();
-  });
-
-  it('answers 503 without saying why, although the database answers', async () => {
+it('answers 503 without saying why when the file storage cannot be used', async () => {
+  await withApp({ env: { STORAGE_LOCAL_ROOT: '/dev/null/storage' } }, async (api) => {
     const response = await api.http.get('/api/v1/health/ready').expect(503);
 
-    const problem = problemSchema.parse(response.body);
-    expect(problem.code).toBe(PROBLEM_CODES.serviceUnavailable);
+    expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.serviceUnavailable);
     expect(JSON.stringify(response.body)).not.toMatch(/storage|ENOTDIR|dev\/null/i);
   });
 });

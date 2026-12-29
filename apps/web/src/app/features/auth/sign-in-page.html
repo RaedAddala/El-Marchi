@@ -1,38 +1,27 @@
 @if (step() === 'password') {
   <app-auth-frame [heading]="'signIn.title' | transloco">
     <form method="post" novalidate (submit)="signIn($event)" class="flex flex-col gap-5">
-      @if (problem(); as text) {
-        <app-notice kind="danger">{{ text }}</app-notice>
-      }
+      <app-form-problem [text]="sending.problem()" />
       <app-field [label]="'fields.email' | transloco">
         <input type="email" autocomplete="username" dir="ltr" [formField]="passwordForm.email" />
       </app-field>
-      <app-field [label]="'fields.password' | transloco">
-        <input
-          #secret
-          type="password"
-          autocomplete="current-password"
-          dir="ltr"
-          [formField]="passwordForm.password"
-          class="pe-12"
-        />
-        <app-reveal [field]="secret" />
-      </app-field>
+      <app-password
+        [label]="'fields.password' | transloco"
+        [field]="passwordForm.password"
+        autocomplete="current-password"
+      />
       <button appButton type="submit" [busy]="passwordForm().submitting()">
         {{ 'signIn.submit' | transloco }}
       </button>
     </form>
     <p class="pt-5 text-center">
-      <a
-        appLink
-        [routerLink]="language.home().concat('forgot-password')"
-        class="inline-block py-2"
-        >{{ 'signIn.forgot' | transloco }}</a
-      >
+      <a [routerLink]="language.home().concat('forgot-password')" class="link inline-block py-2">{{
+        'signIn.forgot' | transloco
+      }}</a>
     </p>
     <p class="pt-1 text-center">
       {{ 'signIn.new' | transloco }}
-      <a appLink [routerLink]="language.home().concat('register')" class="inline-block py-2">{{
+      <a [routerLink]="language.home().concat('register')" class="link inline-block py-2">{{
         'register.title' | transloco
       }}</a>
     </p>
@@ -41,9 +30,7 @@
   <app-auth-frame [heading]="'signIn.codeTitle' | transloco">
     <p class="pb-5 text-center">{{ 'signIn.codeText' | transloco }}</p>
     <form method="post" novalidate (submit)="enterCode($event)" class="flex flex-col gap-5">
-      @if (problem(); as text) {
-        <app-notice kind="danger">{{ text }}</app-notice>
-      }
+      <app-form-problem [text]="sending.problem()" />
       <app-field [label]="'fields.code' | transloco">
         <input
           inputmode="numeric"

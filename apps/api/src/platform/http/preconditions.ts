@@ -4,17 +4,16 @@ import type { Request } from 'express';
 import { describeRoute, type Awaitable, type RouteDecorator } from './contract.js';
 import { ProblemException } from './problem.js';
 
-export const IF_MATCH_HEADER = 'If-Match';
+const IF_MATCH_HEADER = 'If-Match';
 
 export function versionTag(version: number): string {
   return `"${version}"`;
 }
 
 const VERSION_TAG = /^"(0|[1-9]\d{0,9})"$/;
-/** The largest `integer` of PostgreSQL, which would fail to compare a larger one. */
+/** The largest `integer` of PostgreSQL. */
 const LARGEST_VERSION = 2_147_483_647;
 
-/** The handler compares it in the statement that writes, and answers 412 when it differs. */
 export const IfMatch = createParamDecorator((_data: unknown, context: ExecutionContext) => {
   const header = context.switchToHttp().getRequest<Request>().get(IF_MATCH_HEADER);
   if (!header) throw new ProblemException(428, PROBLEM_CODES.preconditionRequired);

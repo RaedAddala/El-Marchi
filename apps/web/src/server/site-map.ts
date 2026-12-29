@@ -24,14 +24,14 @@ export function robots(origin: string): string {
 export async function siteMap(
   origin: string,
   name: string | undefined,
-  visitor = '',
+  caller: Record<string, string>,
 ): Promise<string | undefined> {
   const ask = async <Schema extends z.core.$ZodType>(
     path: string,
     schema: Schema,
   ): Promise<z.output<Schema>> => {
     const response = await fetch(new URL(`/api/v1${path}`, API_ADDRESS), {
-      headers: { 'X-Forwarded-For': visitor },
+      headers: caller,
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`${path} answered ${response.status}`);

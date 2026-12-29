@@ -1,5 +1,4 @@
 {
-  "compileOnSave": false,
   "compilerOptions": {
     "target": "ES2022",
     "module": "preserve",
@@ -9,7 +8,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
 
-    "strict": true,
     "exactOptionalPropertyTypes": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,

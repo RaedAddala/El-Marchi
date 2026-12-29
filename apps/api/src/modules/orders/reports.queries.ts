@@ -1,17 +1,16 @@
 import type { SalesQuery } from '@el-marchi/contracts';
 import { and, count, desc, eq, max, ne, sql } from 'drizzle-orm';
 import type { Database } from '../../platform/db/database.js';
-import { isOf } from './orders.queries.js';
+import { isOf, partState } from './orders.queries.js';
 import { orders, sellerOrders } from './orders.schema.js';
 
 export async function countStates(tx: Database, sellerId: string | undefined) {
-  const isAwaiting = sql<boolean>`${sellerOrders.status} = 'pending' and ${orders.paymentStatus} = 'unpaid'`;
   return tx
-    .select({ status: sellerOrders.status, isAwaiting, count: count() })
+    .select({ state: partState, count: count() })
     .from(sellerOrders)
     .innerJoin(orders, eq(orders.id, sellerOrders.orderId))
     .where(isOf(sellerId))
-    .groupBy(sellerOrders.status, isAwaiting);
+    .groupBy(partState);
 }
 
 interface Period extends SalesQuery {
@@ -20,10 +19,11 @@ interface Period extends SalesQuery {
   readonly timeZone: string;
 }
 
-const sold = sql<number>`coalesce(sum(${sellerOrders.subtotalMinor} + ${sellerOrders.shippingMinor}), 0)::float8`;
+const sum = sql`sum(${sellerOrders.subtotalMinor} + ${sellerOrders.shippingMinor})`;
+const sold = sql<number>`coalesce(${sum}, 0)::float8`;
 const orderCount = sql<number>`count(distinct ${sellerOrders.orderId})::integer`;
 
-/** Bounds instead of the day of each row, so that the index is of use. */
+/** Bounds instead of the day of each row, so that the index is used. */
 const within = ({ from, to, sellerId, currency, timeZone }: Period) =>
   and(
     isOf(sellerId),
@@ -44,7 +44,7 @@ export async function sumDays(tx: Database, period: Period) {
 }
 
 export async function sumShops(tx: Database, period: Period) {
-  const paid = sql<number>`coalesce(sum(${sellerOrders.subtotalMinor} + ${sellerOrders.shippingMinor}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float8`;
+  const paid = sql<number>`coalesce(${sum} filter (where ${orders.paymentStatus} = 'paid'), 0)::float8`;
   return tx
     .select({
       sellerId: sellerOrders.sellerId,

@@ -5,7 +5,6 @@ import { TWO_FACTOR_CODE_LENGTH } from '@el-marchi/contracts';
 import type { ClientInfo } from '../../../platform/auth/client.js';
 import { InjectConfig, type Config } from '../../../platform/config/config.js';
 import { Db } from '../../../platform/db/db.js';
-import { defineJob } from '../../../platform/jobs/job.js';
 import { Jobs } from '../../../platform/jobs/jobs.service.js';
 import { NOTICES } from '../../../platform/mail/mail-texts.js';
 import { Mailer } from '../../../platform/mail/mailer.service.js';
@@ -13,7 +12,7 @@ import { setCode } from '../two-factor/challenges.queries.js';
 import {
   countEmailTokens,
   insertEmailToken,
-  takeEmailToken,
+  deleteEmailToken,
   type EmailTokenPurpose,
 } from './email-tokens.queries.js';
 import { hashToken, newToken } from '../../../platform/auth/tokens.js';
@@ -32,9 +31,9 @@ const MAX_LINKS = 3;
 
 type Notice = (typeof NOTICES)[number];
 
-const accountMail = defineJob(
-  'identity_mail',
-  z.discriminatedUnion('kind', [
+const accountMail = {
+  name: 'identity_mail',
+  schema: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('verify_email'), userId: z.uuid() }),
     z.object({ kind: z.literal('account_exists'), email: z.string() }),
     z.object({ kind: z.literal('password_reset'), email: z.string() }),
@@ -59,14 +58,13 @@ const accountMail = defineJob(
       userAgent: z.string().nullable(),
     }),
   ]),
-);
+};
 
 type AccountMail = z.output<typeof accountMail.schema>;
 
-/**
- * Tokens and codes are made when the mail is written: a job is a row in the database, and no
- * secret is ever in one.
- */
+const READER = ['id', 'status', 'name', 'locale'] as const;
+
+/** Secrets are made when the mail is written: a job is a database row and must hold none. */
 @Injectable()
 export class AccountMailService implements OnModuleInit {
   constructor(
@@ -78,7 +76,6 @@ export class AccountMailService implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobs.handle(accountMail, async (mail) => {
-      // Mail may have been switched off while this waited.
       if (this.mailer.isEnabled) await this.write(mail);
     });
   }
@@ -95,7 +92,7 @@ export class AccountMailService implements OnModuleInit {
     await this.queue({ kind: 'account_exists', email }, { key: `exists:${email}`, seconds: 3600 });
   }
 
-  /** Whether the address has an account is found out by the job, so asking takes as long either way. */
+  /** The job looks the account up, so the response time does not reveal it. */
   async sendPasswordReset(email: string): Promise<void> {
     await this.queue({ kind: 'password_reset', email });
   }
@@ -113,8 +110,11 @@ export class AccountMailService implements OnModuleInit {
     await this.queue({ kind: 'two_factor_code', challengeId });
   }
 
-  /** Says all there is to say: when the mail is written, the account is gone. */
-  async sayGoodbye({ email, name, locale }: UserRow): Promise<void> {
+  async sayGoodbye({
+    email,
+    name,
+    locale,
+  }: Pick<UserRow, 'email' | 'name' | 'locale'>): Promise<void> {
     await this.queue({ kind: 'account_deleted', reader: { to: email, name, locale } });
   }
 
@@ -144,18 +144,17 @@ export class AccountMailService implements OnModuleInit {
   private async write(mail: AccountMail): Promise<void> {
     switch (mail.kind) {
       case 'verify_email': {
-        const user = await findUser(this.db.tx, mail.userId);
+        const user = await findUser(this.db.tx, mail.userId, ...READER, 'email', 'emailVerifiedAt');
         if (!user || user.emailVerifiedAt) return;
         await this.sendLink('verify_email', 'verify_email', user, user.email);
         return;
       }
       case 'confirm_new_email': {
-        const user = await findUser(this.db.tx, mail.userId);
-        // A new password takes back what was asked for with the old one.
+        const user = await findUser(this.db.tx, mail.userId, ...READER);
         if (!user || (await passwordChangedSince(this.db.tx, user.id, new Date(mail.askedAt)))) {
           return;
         }
-        if (await findUserByEmail(this.db.tx, mail.newEmail)) {
+        if (await findUserByEmail(this.db.tx, mail.newEmail, 'id')) {
           await this.tellAccountExists(mail.newEmail);
           return;
         }
@@ -163,14 +162,19 @@ export class AccountMailService implements OnModuleInit {
         return;
       }
       case 'password_reset': {
-        const user = await findUserByEmail(this.db.tx, mail.email);
-        if (user) await this.sendLink('password_reset', 'reset_password', user, user.email);
+        const user = await findUserByEmail(this.db.tx, mail.email, ...READER);
+        if (user) await this.sendLink('password_reset', 'reset_password', user, mail.email);
         return;
       }
       case 'account_exists': {
-        const user = await findUserByEmail(this.db.tx, mail.email);
+        const user = await findUserByEmail(this.db.tx, mail.email, 'name', 'locale');
         if (!user) return;
-        await this.mailer.send({ ...readerOf(user), template: 'account_exists', path: '/sign-in' });
+        await this.mailer.send({
+          ...user,
+          to: mail.email,
+          template: 'account_exists',
+          path: '/sign-in',
+        });
         return;
       }
       case 'account_deleted':
@@ -180,10 +184,10 @@ export class AccountMailService implements OnModuleInit {
         await this.sendCodeOf(mail.challengeId);
         return;
       case 'notice': {
-        const user = await findUser(this.db.tx, mail.userId);
+        const user = await findUser(this.db.tx, mail.userId, 'name', 'locale');
         if (!user) return;
         await this.mailer.send({
-          ...readerOf(user),
+          ...user,
           to: mail.to,
           template: mail.notice,
           occasion: { at: new Date(mail.at), address: mail.address, userAgent: mail.userAgent },
@@ -195,16 +199,16 @@ export class AccountMailService implements OnModuleInit {
   private async sendLink(
     template: 'verify_email' | 'confirm_new_email' | 'password_reset',
     purpose: EmailTokenPurpose,
-    user: UserRow,
+    { id: userId, status, name, locale }: Pick<UserRow, (typeof READER)[number]>,
     to: string,
   ): Promise<void> {
-    if (user.status !== 'active') return;
-    if ((await countEmailTokens(this.db.tx, user.id, purpose)) >= MAX_LINKS) return;
+    if (status !== 'active') return;
+    if ((await countEmailTokens(this.db.tx, userId, purpose)) >= MAX_LINKS) return;
 
     const token = newToken();
     const tokenHash = hashToken(token);
     await insertEmailToken(this.db.tx, {
-      userId: user.id,
+      userId,
       purpose,
       email: to,
       tokenHash,
@@ -213,15 +217,16 @@ export class AccountMailService implements OnModuleInit {
     const page = purpose === 'reset_password' ? '/reset-password' : '/confirm-email';
     try {
       await this.mailer.send({
-        ...readerOf(user),
+        name,
+        locale,
         to,
         template,
         values: { minutes: LINK_MINUTES },
-        // After the `#`, a browser sends it to no server, so it is in no log.
+        // After the `#`: never sent to a server, so in no log.
         path: `${page}#token=${token}`,
       });
     } catch (error) {
-      await takeEmailToken(this.db.tx, tokenHash);
+      await deleteEmailToken(this.db.tx, tokenHash);
       throw error;
     }
   }
@@ -232,22 +237,21 @@ export class AccountMailService implements OnModuleInit {
       '0',
     );
     const userId = await setCode(this.db.tx, challengeId, this.hashCode(challengeId, code));
-    const user = userId === undefined ? undefined : await findUser(this.db.tx, userId);
+    const user = userId && (await findUser(this.db.tx, userId, 'email', 'name', 'locale'));
     if (!user) return;
+    const { email: to, name, locale } = user;
     await this.mailer.send({
-      ...readerOf(user),
+      ...{ to, name, locale },
       template: 'two_factor_code',
       values: { minutes: CODE_MINUTES },
       code,
     });
   }
 
-  /** Six digits are found by trying a million; without the key, nobody can try them on a stolen table. */
+  /** Keyed, or six digits could be brute-forced from a stolen table. */
   hashCode(challengeId: string, code: string): string {
     return createHmac('sha256', this.config.appSecret)
       .update(`two-factor:${challengeId}:${code}`)
       .digest('hex');
   }
 }
-
-const readerOf = (user: UserRow) => ({ to: user.email, name: user.name, locale: user.locale });

@@ -1,8 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, snakeCase, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, integer, snakeCase, text, uuid } from 'drizzle-orm/pg-core';
 import { sellers } from '../catalog/catalog.schema.js';
 
-/** A shop without a row here cannot be ordered from yet. */
 export const shippingTerms = snakeCase.table(
   'shipping_terms',
   {
@@ -13,9 +12,7 @@ export const shippingTerms = snakeCase.table(
     city: text().notNull(),
     cityFeeMinor: integer().notNull(),
     regionFeeMinor: integer().notNull(),
-    /** Null: it does not deliver outside of its region. */
     countryFeeMinor: integer(),
-    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check(

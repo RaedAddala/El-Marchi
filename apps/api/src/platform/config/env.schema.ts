@@ -1,4 +1,5 @@
 import { findLocale } from '@el-marchi/i18n';
+import territories from 'cldr-core/supplemental/territoryInfo.json' with { type: 'json' };
 import * as z from 'zod';
 
 function unsetWhenEmpty(value: unknown): unknown {
@@ -30,9 +31,9 @@ function list(text: string): string[] {
 
 const text = z.string().trim();
 const webUrl = z.url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' });
-const days = z.coerce.number().positive().max(365);
 const currencies = new Set(Intl.supportedValuesOf('currency'));
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const countries = new Set(Object.keys(territories.supplemental.territoryInfo));
+countries.delete('ZZ');
 
 function isTimeZone(name: string): boolean {
   try {
@@ -42,10 +43,7 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-/**
- * The URL check alone accepts `postgres:shop`, with which the API would start and no query
- * work.
- */
+/** The URL check alone accepts `postgres:shop`. */
 function namesServer(url: string): boolean {
   const { hostname, searchParams } = new URL(url);
   return hostname !== '' || (searchParams.get('host') ?? '') !== '';
@@ -55,16 +53,6 @@ function isLocal(origin: string): boolean {
   return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
 }
 
-/** `S3_ENDPOINT` is not among them: without it the address is Amazon's own. */
-const S3_REQUIRED = [
-  'S3_REGION',
-  'S3_BUCKET',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-  'S3_PUBLIC_URL',
-] as const;
-
-/** A secret never has a default: the API refuses to start without it. */
 export const envSchema = z
   .object({
     NODE_ENV: required(z.enum(['development', 'test', 'production'])),
@@ -97,7 +85,7 @@ export const envSchema = z
       }),
     ),
     STORE_COUNTRY: required(
-      text.refine((code) => /^[A-Z]{2}$/.test(code) && regionNames.of(code) !== undefined, {
+      text.refine((code) => countries.has(code), {
         error: 'must be an ISO 3166-1 two-letter country code in capitals, such as FR',
       }),
     ),
@@ -119,19 +107,12 @@ export const envSchema = z
     ORDER_UNPAID_EXPIRY_MINUTES: withDefault(z.coerce.number().int().min(5).max(1440), 30),
     ORDER_KEEP_YEARS: withDefault(z.coerce.number().positive().max(100), 10),
 
-    // Any 32 characters nobody can guess. Keys the hashes of short codes, which
-    // could otherwise be found by trying them all.
     APP_SECRET: required(text.min(32, 'must be at least 32 characters long')),
 
     SMTP_URL: optional(
       z.url({ protocol: /^smtps?$/, error: 'must be an smtp:// or smtps:// URL' }),
     ),
     MAIL_FROM: optional(text.min(1)),
-
-    SESSION_IDLE_DAYS: withDefault(days, 30),
-    SESSION_ABSOLUTE_DAYS: withDefault(days, 90),
-    SESSION_STAFF_IDLE_HOURS: withDefault(z.coerce.number().positive().max(8760), 12),
-    SESSION_STAFF_ABSOLUTE_DAYS: withDefault(days, 7),
 
     STORAGE_DRIVER: withDefault(z.enum(['local', 's3']), 'local'),
     STORAGE_LOCAL_ROOT: withDefault(text.min(1), 'var/storage'),
@@ -152,7 +133,6 @@ export const envSchema = z
       ['manual'],
     ),
   })
-  // The session cookie is only safe on an encrypted connection.
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' ||
@@ -160,14 +140,6 @@ export const envSchema = z
       isLocal(env.PUBLIC_ORIGIN),
     { path: ['PUBLIC_ORIGIN'], error: 'must be https in production' },
   )
-  .refine((env) => env.SESSION_IDLE_DAYS <= env.SESSION_ABSOLUTE_DAYS, {
-    path: ['SESSION_IDLE_DAYS'],
-    error: 'must not be longer than SESSION_ABSOLUTE_DAYS',
-  })
-  .refine((env) => env.SESSION_STAFF_IDLE_HOURS <= env.SESSION_STAFF_ABSOLUTE_DAYS * 24, {
-    path: ['SESSION_STAFF_IDLE_HOURS'],
-    error: 'must not be longer than SESSION_STAFF_ABSOLUTE_DAYS',
-  })
   .superRefine((env, context) => {
     if (env.STORE_LOCALES.length > 0 && !env.STORE_LOCALES.includes(env.STORE_DEFAULT_LOCALE)) {
       context.addIssue({
@@ -176,29 +148,10 @@ export const envSchema = z
         message: 'must be one of STORE_LOCALES',
       });
     }
-    if (env.SMTP_URL !== undefined && env.MAIL_FROM === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['MAIL_FROM'],
-        message: 'is required with SMTP_URL',
-      });
-    }
-    if (env.MAIL_FROM !== undefined && env.SMTP_URL === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['SMTP_URL'],
-        message: 'is required with MAIL_FROM',
-      });
-    }
-    if (env.STORAGE_DRIVER === 's3') {
-      for (const name of S3_REQUIRED) {
-        if (env[name] !== undefined) continue;
-        context.addIssue({
-          code: 'custom',
-          path: [name],
-          message: 'is required with STORAGE_DRIVER=s3',
-        });
-      }
+    if ((env.SMTP_URL === undefined) !== (env.MAIL_FROM === undefined)) {
+      const [missing, given] =
+        env.SMTP_URL === undefined ? ['SMTP_URL', 'MAIL_FROM'] : ['MAIL_FROM', 'SMTP_URL'];
+      context.addIssue({ code: 'custom', path: [missing], message: `is required with ${given}` });
     }
   });
 

@@ -17,6 +17,7 @@ export const PROBLEM_CODES = {
   notFound: 'not_found',
   methodNotAllowed: 'method_not_allowed',
   conflict: 'conflict',
+  invalidTransition: 'invalid_transition',
   preconditionFailed: 'precondition_failed',
   payloadTooLarge: 'payload_too_large',
   unsupportedMediaType: 'unsupported_media_type',

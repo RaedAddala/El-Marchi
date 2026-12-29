@@ -7,17 +7,13 @@ import type { StorageDriver } from './storage.driver.js';
 const CONNECT_WITHIN_MS = 5000;
 const ANSWER_WITHIN_MS = 30_000;
 
-/**
- * Who may read an object is set once, on the bucket: R2 has no object permissions and S3
- * switches them off for new buckets.
- */
+/** No ACL per object: R2 has none, and S3 switches them off for new buckets. */
 export function s3Driver(config: Extract<StorageConfig, { driver: 's3' }>): StorageDriver {
   const client = new S3Client({
     region: config.region,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     requestHandler: { connectionTimeout: CONNECT_WITHIN_MS, requestTimeout: ANSWER_WITHIN_MS },
-    // A service other than Amazon's is addressed as `<endpoint>/<bucket>/<key>`.
-    // All of them accept that form; `<bucket>.<endpoint>` needs a DNS entry per bucket.
+    // Other services accept the path style; `<bucket>.<endpoint>` needs DNS per bucket.
     ...(config.endpoint !== undefined && { endpoint: config.endpoint, forcePathStyle: true }),
   });
   return {
@@ -38,10 +34,6 @@ export function s3Driver(config: Extract<StorageConfig, { driver: 's3' }>): Stor
   };
 }
 
-/**
- * The answer has no body, so the client's own error says "Unknown"; the status tells an
- * operator what to fix.
- */
 function describeRefusal(error: unknown): string {
   const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
   switch (status) {

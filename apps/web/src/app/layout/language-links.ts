@@ -1,7 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { findLocale } from '@el-marchi/i18n';
-import { Language } from '../core/i18n/language';
+import { Language, languageName } from '../core/i18n/language';
 import { StoreConfigStore } from '../core/store-config';
 
 @Component({
@@ -39,7 +38,7 @@ export class LanguageLinks {
     const rest = segments.slice(1).map(({ path }) => path);
     return this.config.value().locales.map((code) => ({
       code,
-      name: findLocale(code)?.name ?? code,
+      name: languageName(code),
       link: ['/', code, ...rest],
     }));
   });

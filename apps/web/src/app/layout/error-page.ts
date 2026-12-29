@@ -14,7 +14,6 @@ import { StateMessage } from '../ui/state-message';
       [heading]="'error.title' | transloco"
       [text]="'problems.internal_error' | transloco"
     >
-      <!-- A plain link to the page itself: it loads everything anew, also without scripts. -->
       <a appButton href="">{{ 'common.retry' | transloco }}</a>
     </app-state-message>
   `,

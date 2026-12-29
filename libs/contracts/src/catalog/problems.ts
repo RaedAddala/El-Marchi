@@ -7,7 +7,6 @@ export const CATALOG_PROBLEM_CODES = {
   ownsAnotherShop: 'owns_another_shop',
   categoryInUse: 'category_in_use',
   invalidParent: 'invalid_parent',
-  invalidTransition: 'invalid_transition',
   tooManyImages: 'too_many_images',
   imagesDiffer: 'images_differ',
   categoriesDiffer: 'categories_differ',

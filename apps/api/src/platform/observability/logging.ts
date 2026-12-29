@@ -27,14 +27,13 @@ const SENSITIVE_FIELDS = [
   'ip',
 ] as const;
 
-/** A field as a redaction path names it: one with a dash in its name is written in brackets. */
 const asPathSegment = (field: string): string => (field.includes('-') ? `["${field}"]` : field);
 
 const REDACTED_PATHS = ['', '*.', '*.*.', '*.*.*.'].flatMap((prefix) =>
   SENSITIVE_FIELDS.map((field) => prefix + asPathSegment(field)),
 );
 
-export const REDACTED = '[redacted]';
+const REDACTED = '[redacted]';
 
 function loggerOptions(config: Config): Options {
   return {
@@ -45,7 +44,7 @@ function loggerOptions(config: Config): Options {
       req: (request: { id: unknown; method: string; url: string }) => ({
         id: request.id,
         method: request.method,
-        // The query string is left out: it can carry search text and tokens.
+        // Without the query string: it can hold search text and tokens.
         path: request.url.split('?', 1)[0],
       }),
       res: (response: { statusCode: number }) => ({ status: response.statusCode }),
@@ -54,7 +53,6 @@ function loggerOptions(config: Config): Options {
       if (error || response.statusCode >= 500) return 'error';
       return response.statusCode >= 400 ? 'warn' : 'info';
     },
-    // Health probes arrive every few seconds and say nothing when they succeed.
     autoLogging: {
       ignore: (request) => request.url?.startsWith('/api/v1/health/') ?? false,
     },
@@ -66,10 +64,7 @@ function loggerOptions(config: Config): Options {
 
 export const HTTP_LOGGER = Symbol('HTTP_LOGGER');
 
-/**
- * Mounted in front of everything else, so a request that fails before it reaches a route is
- * logged too.
- */
+/** Mounted first, so that requests that fail before a route are logged too. */
 export function createHttpLogger(config: Config): HttpLogger {
   return pinoHttp(loggerOptions(config));
 }

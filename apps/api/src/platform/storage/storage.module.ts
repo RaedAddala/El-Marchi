@@ -14,8 +14,7 @@ import { StorageService } from './storage.service.js';
       inject: [CONFIG],
       useFactory: async ({ storage }: Config): Promise<StorageDriver> => {
         if (storage.driver === 'local') return localDriver(storage.root);
-        // Loaded only when it is the driver in use: the client for S3 is large,
-        // and a store that keeps its files on disk never needs it.
+        // The S3 client is large, so it is loaded only when used.
         const { s3Driver } = await import('./s3.driver.js');
         return s3Driver(storage);
       },

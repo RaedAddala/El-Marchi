@@ -20,10 +20,6 @@ import { type Observable, tap } from 'rxjs';
 import { API_ADDRESS } from '../../../server/settings';
 import type { VisitContext } from '../visit-context';
 
-/**
- * On behalf of the visitor: with their cookies and their address. Cookies that the API sets go
- * back with the page.
- */
 @Injectable()
 class ServerApi extends FetchBackend {
   private readonly visit = inject(REQUEST);
@@ -35,7 +31,9 @@ class ServerApi extends FetchBackend {
     let headers = request.headers;
     const cookies = this.visit?.headers.get('cookie');
     if (cookies) headers = headers.set('Cookie', cookies);
-    if (this.context?.address) headers = headers.set('X-Forwarded-For', this.context.address);
+    for (const [name, value] of Object.entries(this.context?.caller ?? {})) {
+      headers = headers.set(name, value);
+    }
 
     const url = new URL(pathname + search, API_ADDRESS).href;
     return super.handle(request.clone({ url, headers, timeout: 10_000 })).pipe(
@@ -52,7 +50,6 @@ class ServerApi extends FetchBackend {
     );
   }
 
-  /** Something is missing from the page that may be there a moment later. */
   private keepOutOfCaches(): void {
     const page = this.page?.headers;
     if (page instanceof Headers) page.set('Cache-Control', 'private, no-store');

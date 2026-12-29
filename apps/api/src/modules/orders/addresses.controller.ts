@@ -4,15 +4,18 @@ import {
   pageQuerySchema,
   updateAddressSchema,
   type Address,
+  type Created,
   type CreateAddress,
   type Page,
   type PageQuery,
   type UpdateAddress,
 } from '@el-marchi/contracts';
-import { Controller } from '@nestjs/common';
+import { Controller, Patch } from '@nestjs/common';
 import { Require } from '../../platform/auth/access.js';
 import { CurrentUser } from '../../platform/auth/current-user.js';
 import { resource } from '../../platform/http/resource.js';
+import { ReturnsNothing } from '../../platform/http/response.js';
+import { IdParam, ValidBody } from '../../platform/http/validation.js';
 import { AddressesService } from './addresses.service.js';
 
 const addresses = resource({ path: 'me/addresses', schema: addressSchema });
@@ -29,13 +32,18 @@ export class AddressesController {
 
   @addresses.Create({ body: createAddressSchema })
   @Require('update', 'Account')
-  create(body: CreateAddress, @CurrentUser() user: CurrentUser): Promise<Address> {
+  create(body: CreateAddress, @CurrentUser() user: CurrentUser): Promise<Created> {
     return this.addresses.create(user.id, body);
   }
 
-  @addresses.Update({ body: updateAddressSchema })
+  @Patch(':id')
   @Require('update', 'Account')
-  update(id: string, body: UpdateAddress, @CurrentUser() user: CurrentUser): Promise<Address> {
+  @ReturnsNothing()
+  update(
+    @IdParam() id: string,
+    @ValidBody(updateAddressSchema) body: UpdateAddress,
+    @CurrentUser() user: CurrentUser,
+  ): Promise<void> {
     return this.addresses.update(user.id, id, body);
   }
 

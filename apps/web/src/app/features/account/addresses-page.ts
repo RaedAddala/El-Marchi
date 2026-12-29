@@ -3,21 +3,19 @@ import { addressSchema, MAX_ADDRESSES, pageSchema } from '@el-marchi/contracts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AddressForm } from '../../core/address-form';
 import { AddressText } from '../../core/address-text';
+import { injectActing } from '../../core/act';
 import { Api, apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
-import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
-import { Skeleton } from '../../ui/skeleton';
 import { Toasts } from '../../ui/toast';
 
 @Component({
   selector: 'app-addresses-page',
-  imports: [AddressForm, AddressText, Button, Notice, Skeleton, TranslocoPipe],
+  imports: [AddressForm, AddressText, Button, Notice, TranslocoPipe],
   template: `
     <h2 class="pb-4 text-part">{{ 'address.title' | transloco }}</h2>
-    @if (addresses.error()) {
-      <app-notice kind="danger">{{ 'problems.unknown' | transloco }}</app-notice>
+    @if (addresses.problemText(); as text) {
+      <app-notice kind="danger">{{ text }}</app-notice>
     } @else if (addresses.value(); as list) {
       <ul class="border-t border-line empty:hidden">
         @for (address of list.items; track address.id) {
@@ -43,6 +41,7 @@ import { Toasts } from '../../ui/toast';
                   <button
                     appButton="danger"
                     type="button"
+                    [busy]="acting.isBusy()"
                     [attr.aria-label]="'address.deleteNamed' | transloco: { line: address.line1 }"
                     (click)="remove(address.id)"
                   >
@@ -68,24 +67,22 @@ import { Toasts } from '../../ui/toast';
         }
       </div>
     } @else {
-      <app-skeleton class="h-40" />
+      <div class="skeleton h-40"></div>
     }
   `,
 })
-export class AddressesPage {
+export default class AddressesPage {
   private readonly api = inject(Api);
-  private readonly problems = inject(ProblemTexts);
+  protected readonly acting = injectActing();
   private readonly texts = inject(TranslocoService);
   private readonly toasts = inject(Toasts);
 
   protected readonly most = MAX_ADDRESSES;
-  /** The id of an address, or `new`. */
   protected readonly editing = signal('');
-  protected readonly addresses = apiResource(
-    pageSchema(addressSchema),
-    () => ({ path: '/me/addresses', query: { pageSize: MAX_ADDRESSES } }),
-    { sameWhile: () => true },
-  );
+  protected readonly addresses = apiResource(pageSchema(addressSchema), () => ({
+    path: '/me/addresses',
+    query: { pageSize: MAX_ADDRESSES },
+  }));
 
   protected done(): void {
     this.editing.set('');
@@ -94,11 +91,7 @@ export class AddressesPage {
   }
 
   protected async remove(id: string): Promise<void> {
-    try {
-      await this.api.run('DELETE', `/me/addresses/${id}`);
-    } catch (error) {
-      this.toasts.show('danger', this.problems.of(problemOf(error)));
-    }
+    await this.acting.run(() => this.api.run('DELETE', `/me/addresses/${id}`), null);
     this.addresses.reload();
   }
 }

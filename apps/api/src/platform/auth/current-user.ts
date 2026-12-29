@@ -5,7 +5,6 @@ import type { Request } from 'express';
 export interface CurrentUser {
   readonly id: string;
   readonly roles: readonly Role[];
-  /** Whether they have shown that their email address is theirs. Always true in a store without mail. */
   readonly emailVerified: boolean;
   readonly sessionId: string;
 }
@@ -25,7 +24,6 @@ export const CurrentUser = createParamDecorator((_data: unknown, context: Execut
   return user;
 });
 
-/** For a route that is `@Public({ knowsUser: true })`. */
 export const MaybeUser = createParamDecorator((_data: unknown, context: ExecutionContext) =>
   users.get(context.switchToHttp().getRequest<Request>()),
 );

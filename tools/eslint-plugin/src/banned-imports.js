@@ -1,9 +1,7 @@
 // @ts-check
 
 /**
- * What a rule bans from one package: the whole package, when this is the text
- * that says what to use instead, or some of its exports, when this is a
- * function that returns that text for a banned name and nothing for any other.
+ * What to use instead of a package, or of one of its exports by name.
  * @typedef {string | ((name: string) => string | undefined)} Ban
  */
 
@@ -25,20 +23,10 @@ function nameOf(node) {
 }
 
 /**
- * Builds a rule that reports what a file takes from the packages in `bans`.
- *
- * Where the rule applies is decided in `eslint.config.js`, by the files the
- * rule is switched on for, so that each rule has one scope that can be read in
- * one place.
- *
- * A banned name is found in `import { Name }`, in `export { Name } from`, and
- * behind `import * as all` or a default import wherever `all.Name` is written.
- * A banned package is also found in `export * from` and in `import()`.
- *
  * @param {object} options
  * @param {string} options.description
- * @param {Readonly<Record<string, Ban>>} options.bans Keyed by package; a subpath of the package counts as the package.
- * @param {boolean} [options.allowTypes] Whether `import type` is left alone: a type cannot be called or thrown.
+ * @param {Readonly<Record<string, Ban>>} options.bans Keyed by package; includes its subpaths.
+ * @param {boolean} [options.allowTypes] Whether `import type` is left alone.
  * @returns {import('eslint').Rule.RuleModule}
  */
 export function bannedImports({ description, bans, allowTypes = false }) {
@@ -80,7 +68,6 @@ export function bannedImports({ description, bans, allowTypes = false }) {
       }
 
       /**
-       * `import * as all` or a default import: the names are where `all.Name` is written.
        * @param {import('estree').ImportNamespaceSpecifier | import('estree').ImportDefaultSpecifier} specifier
        * @param {{ source: string, ban: Ban }} match
        */

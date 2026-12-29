@@ -38,11 +38,9 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   const container = await new PostgreSqlContainer(image)
     .withEnvironment({ POSTGRES_INITDB_ARGS: initdbArgs })
-    // In memory and never synced: the data is thrown away with the container.
     .withTmpFs({ '/var/lib/postgresql': 'rw' })
     .withCommand([
       ...['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off'],
-      // Each test file starts an API of its own, with its own connections.
       ...['-c', 'max_connections=300'],
     ])
     .start();

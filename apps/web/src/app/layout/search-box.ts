@@ -21,7 +21,6 @@ import { Language } from '../core/i18n/language';
 import { Icon, type IconName } from '../ui/icon';
 import { Picture } from '../ui/picture';
 
-/** Long enough that a word typed in one go is one question. */
 const PAUSE_MS = 250;
 
 interface Entry {
@@ -43,8 +42,8 @@ export class SearchBox {
   private readonly categories = inject(Categories);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly maxLength = MAX_SEARCH_LENGTH;
 
-  /** The page of results says what was searched for, also after a reload. */
   protected readonly text = linkedSignal((): string => {
     const words: unknown = this.router.lastSuccessfulNavigation()?.finalUrl?.queryParams['q'];
     return typeof words === 'string' ? words.slice(0, MAX_SEARCH_LENGTH) : '';
@@ -91,7 +90,6 @@ export class SearchBox {
       })),
     ];
   });
-  /** By the arrow keys. It stays chosen for as long as it is among the entries. */
   protected readonly chosen = linkedSignal<Entry[], Entry | undefined>({
     source: this.entries,
     computation: (entries, before) => {
@@ -101,7 +99,7 @@ export class SearchBox {
   });
 
   constructor() {
-    // The page of the server can be typed into before the scripts are there.
+    // Typed before hydration.
     const typed = this.host.querySelector('input')?.value;
     if (typed) this.text.set(typed);
   }
@@ -116,7 +114,7 @@ export class SearchBox {
   }
 
   protected move(event: KeyboardEvent): void {
-    // The keys are the input method's while it puts a word together.
+    // While an input method composes a word, the keys are its own.
     if (event.isComposing || !this.isShown()) return;
     const chosen = this.chosen();
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

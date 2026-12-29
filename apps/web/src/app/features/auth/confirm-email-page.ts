@@ -52,7 +52,7 @@ import { takeLinkToken } from './link-token';
     </app-auth-frame>
   `,
 })
-export class ConfirmEmailPage {
+export default class ConfirmEmailPage {
   private readonly api = inject(Api);
   protected readonly language = inject(Language);
   private readonly problems = inject(ProblemTexts);
@@ -63,7 +63,7 @@ export class ConfirmEmailPage {
 
   constructor() {
     inject(Head).setTitle('confirm.title', { isPublic: false });
-    // In the browser only: a page that is merely looked at by a mail scanner confirms nothing.
+    // Browser only: a mail scanner that fetches the page must not confirm.
     afterNextRender(() => void this.confirm());
   }
 

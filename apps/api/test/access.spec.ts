@@ -1,4 +1,4 @@
-import { CSRF_HEADER, problemSchema, ROLES, type Role } from '@el-marchi/contracts';
+import { CSRF_HEADER, ROLES, type Role } from '@el-marchi/contracts';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { addPerson, holding, newAddress, PASSWORD, sessionOf, signedIn } from '.
 import { runSql } from './support/postgres.js';
 import { listRoutes } from './support/routes.js';
 import { SamplesController, UndecidedController } from './support/samples.js';
+import { codeOf } from './support/problems.js';
 
 const EVERYONE: readonly Role[] = ROLES;
 
@@ -50,7 +51,6 @@ const MATRIX: Readonly<Record<string, 'public' | readonly Role[]>> = {
   'GET /api/v1/auth-events': ['admin'],
   'GET /api/v1/settings/security': ['admin'],
   'GET /api/v1/cart': 'public',
-  'DELETE /api/v1/cart': 'public',
   'POST /api/v1/cart/lines': 'public',
   'PATCH /api/v1/cart/lines/:productId': 'public',
   'DELETE /api/v1/cart/lines/:productId': 'public',
@@ -113,7 +113,6 @@ const MATRIX: Readonly<Record<string, 'public' | readonly Role[]>> = {
   'POST /api/v1/seller-orders/:id/ship': ['admin', 'manager', 'seller'],
   'POST /api/v1/seller-orders/:id/deliver': ['admin', 'manager', 'seller'],
   'POST /api/v1/seller-orders/:id/cancel': ['admin', 'manager', 'seller'],
-  // The last: afterwards there is nobody left to ask the others.
   'POST /api/v1/me/delete': EVERYONE,
 };
 
@@ -130,8 +129,6 @@ const NEEDS_THE_PASSWORD_AGAIN = [
   'POST /api/v1/orders/:orderId/refunds',
   'POST /api/v1/refunds/:id/confirm',
 ];
-
-const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
 
 describe('who may call the API', () => {
   let api: TestApp;
@@ -331,7 +328,6 @@ describe('who may call the API', () => {
     }
 
     expect([...statuses].sort((a, b) => a - b)).toEqual([401, 429]);
-    // Refused for the limit, not for where it came from: the limit is asked first.
     const change = await request(api.app.getHttpServer())
       .post('/api/v1/auth/logout')
       .set('X-Forwarded-For', address);

@@ -6,6 +6,5 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/**/*.schema.ts',
   out: './drizzle',
-  // Only `drizzle-kit studio` connects; generating and checking migrations need no database.
   ...(url ? { dbCredentials: { url } } : {}),
 });

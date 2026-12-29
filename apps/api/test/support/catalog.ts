@@ -1,4 +1,4 @@
-import type { Product, UpdateProduct } from '@el-marchi/contracts';
+import type { Created, Product, UpdateProduct } from '@el-marchi/contracts';
 import type TestAgent from 'supertest/lib/agent.js';
 import { sellers } from '../../src/modules/catalog/catalog.schema.js';
 import { Db } from '../../src/platform/db/db.js';
@@ -71,10 +71,9 @@ export async function addProduct(
       ...fields,
     })
     .expect(201);
-  const product = created.body as Product;
-  if (!isPublished) return product;
-  const published = await shop.browser.post(`/api/v1/products/${product.id}/publish`).expect(200);
-  return published.body as Product;
+  const path = `/api/v1/products/${(created.body as Created).id}`;
+  if (isPublished) await shop.browser.post(`${path}/publish`).expect(200);
+  return (await shop.browser.get(path).expect(200)).body as Product;
 }
 
 export const edit = (browser: TestAgent, product: Product, change: UpdateProduct) =>

@@ -3,19 +3,16 @@ import { Router, RouterLink } from '@angular/router';
 import { productDetailSchema, relatedProductsSchema } from '@el-marchi/contracts';
 import { translateSignal, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
 import { CartStore } from '../../core/cart';
 import { Head } from '../../core/head';
 import { Formats } from '../../core/i18n/formats';
 import { Language } from '../../core/i18n/language';
-import { NotFoundPage } from '../../core/not-found-page';
+import NotFoundPage from '../../core/not-found-page';
 import { Breadcrumb, type Crumb } from '../../ui/breadcrumb';
 import { Button } from '../../ui/button';
 import { Gallery } from '../../ui/gallery';
 import { Icon } from '../../ui/icon';
-import { Link } from '../../ui/link';
-import { Price } from '../../ui/price';
-import { Skeleton } from '../../ui/skeleton';
+import { Price } from '../../core/price';
 import { StateMessage } from '../../ui/state-message';
 import { ProductGrid } from './product-grid';
 
@@ -28,18 +25,16 @@ const DESCRIPTION_LENGTH = 160;
     Button,
     Gallery,
     Icon,
-    Link,
     NotFoundPage,
     Price,
     ProductGrid,
     RouterLink,
-    Skeleton,
     StateMessage,
     TranslocoPipe,
   ],
   templateUrl: './product-page.html',
 })
-export class ProductPage {
+export default class ProductPage {
   readonly slug = input.required<string>();
 
   private readonly texts = inject(TranslocoService);
@@ -52,7 +47,7 @@ export class ProductPage {
     () => ({
       path: `/products/by-slug/${encodeURIComponent(this.slug())}`,
     }),
-    { sameWhile: () => this.slug(), isRemembered: true },
+    { isRemembered: true },
   );
   protected readonly related = apiResource(
     relatedProductsSchema,
@@ -62,10 +57,7 @@ export class ProductPage {
     },
     { sameWhile: () => this.slug(), isRemembered: true },
   );
-  protected readonly isMissing = computed(() => {
-    const error = this.product.error();
-    return error !== undefined && problemOf(error).isNotFound;
-  });
+  protected readonly isMissing = computed(() => this.product.problem()?.isNotFound);
 
   private readonly homeText = translateSignal('common.home');
   protected readonly crumbs = computed((): Crumb[] => {
@@ -89,7 +81,7 @@ export class ProductPage {
     const address = (link: readonly string[]): string =>
       head.absolute(router.createUrlTree([...link]).toString());
     effect(() => {
-      if (this.product.error() && !this.isMissing()) head.setStatus(503);
+      if (this.product.problem() && !this.isMissing()) head.setStatus(503);
     });
     effect(() => {
       const product = this.product.value();

@@ -20,7 +20,7 @@ import { StateMessage } from '../ui/state-message';
     </app-state-message>
   `,
 })
-export class NotFoundPage {
+export default class NotFoundPage {
   protected readonly language = inject(Language);
 
   constructor() {

@@ -12,13 +12,13 @@ import { Categories } from '../../core/categories';
 import { Head } from '../../core/head';
 import { Formats } from '../../core/i18n/formats';
 import { Language } from '../../core/i18n/language';
-import { NotFoundPage } from '../../core/not-found-page';
+import NotFoundPage from '../../core/not-found-page';
 import { StoreConfigStore } from '../../core/store-config';
 import { Breadcrumb, type Crumb } from '../../ui/breadcrumb';
 import { Button } from '../../ui/button';
 import { Field } from '../../ui/field';
 import { Icon } from '../../ui/icon';
-import { Pagination } from '../../ui/pagination';
+import { pageNumber, Pagination } from '../../ui/pagination';
 import { StateMessage } from '../../ui/state-message';
 import { ProductGrid } from './product-grid';
 
@@ -34,7 +34,7 @@ const SORTS = {
 
 type Sort = keyof typeof SORTS;
 
-/** A form that the browser sends itself has its empty fields in the address too. */
+/** A form sent natively has its empty fields in the address too. */
 const textOrNothing = (text: string | undefined): string | undefined =>
   text === '' ? undefined : text;
 
@@ -54,7 +54,7 @@ const textOrNothing = (text: string | undefined): string | undefined =>
   ],
   templateUrl: './list-page.html',
 })
-export class ListPage {
+export default class ListPage {
   readonly slug = input<string>();
   readonly q = input<string>();
   readonly seller = input(undefined, { transform: textOrNothing });
@@ -75,10 +75,7 @@ export class ListPage {
     const words = this.q()?.trim().slice(0, MAX_SEARCH_LENGTH);
     return words === '' ? undefined : words;
   });
-  protected readonly number = computed(() => {
-    const page = Number(this.page() ?? 1);
-    return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
-  });
+  protected readonly number = computed(() => pageNumber(this.page()));
   protected readonly isInStock = computed(() => this.inStock() === 'true');
   private readonly standardOrder = computed((): Sort => (this.words() ? 'relevance' : 'newest'));
   protected readonly order = computed((): Sort => {
@@ -87,7 +84,6 @@ export class ListPage {
       ? (wanted as Sort)
       : this.standardOrder();
   });
-  /** Whoever types 500 to 100 means the prices between them. */
   private readonly prices = computed(() => {
     const [from, to] = [this.formats.toMinor(this.from()), this.formats.toMinor(this.to())];
     return from !== undefined && to !== undefined && from > to ? [to, from] : [from, to];
@@ -110,7 +106,6 @@ export class ListPage {
       },
     }),
     {
-      // Other goods never stand under a new title.
       sameWhile: () => [this.slug(), this.words(), this.seller()].join('|'),
       isRemembered: true,
     },
@@ -118,7 +113,7 @@ export class ListPage {
   protected readonly shops = apiResource(
     pageSchema(sellerSummarySchema),
     () => ({ path: '/sellers', query: { pageSize: 100 } }),
-    { sameWhile: () => true, isRemembered: true },
+    { isRemembered: true },
   );
   protected readonly isBeyond = computed(() => {
     const found = this.list.value();
@@ -137,13 +132,16 @@ export class ListPage {
     () => this.slug() !== undefined && this.categories.all().length > 0 && !this.category(),
   );
   protected readonly choices = computed(() => {
+    this.everything();
     const department = this.department();
-    return department ? this.categories.within(department) : this.categories.departments();
+    if (!department) return this.categories.departments();
+    const all = { ...department, name: this.texts.translate('list.all') };
+    return [all, ...this.categories.within(department)];
   });
 
   private readonly everything = translateSignal('list.everything');
   protected readonly heading = computed(() => {
-    // Also read for its own sake: everything below is said again in another language.
+    // Read first, so that the heading follows the language.
     const everything = this.everything();
     const category = this.category();
     if (category) return category.name;
@@ -181,7 +179,7 @@ export class ListPage {
     const head = inject(Head);
     const config = inject(StoreConfigStore);
     effect(() => {
-      if (this.list.error()) head.setStatus(503);
+      if (this.list.problem()) head.setStatus(503);
     });
     effect(() => {
       const name = this.heading();
@@ -191,14 +189,12 @@ export class ListPage {
         title: name,
         description: this.texts.translate('list.description', { name, store }),
         image: this.category()?.image?.variants.at(-1)?.url,
-        // Endless combinations of words and prices are no pages of their own.
         isPublic: !this.words() && !this.isFiltered() && !this.isBeyond(),
         ...(page > 1 && { query: { page } }),
       });
     });
   }
 
-  /** Of this list, for a browser that sends the form itself. */
   protected readonly path = computed(() => {
     const slug = this.slug();
     const rest = slug === undefined ? ['products'] : ['categories', slug];

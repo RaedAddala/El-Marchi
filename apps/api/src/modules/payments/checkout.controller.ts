@@ -1,9 +1,9 @@
 import {
-  orderSchema,
+  placedOrderSchema,
   placeOrderSchema,
   quoteQuerySchema,
   quoteSchema,
-  type Order,
+  type PlacedOrder,
   type PlaceOrder,
   type Quote,
   type QuoteQuery,
@@ -33,20 +33,20 @@ export class QuoteController {
   }
 }
 
-const orders = resource({ path: 'me/orders', schema: orderSchema });
+const orders = resource({ path: 'me/orders', schema: placedOrderSchema });
 
 @Controller(orders.path)
 export class CheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 
-  @orders.Create({ body: placeOrderSchema, idempotent: true })
+  @orders.Create({ body: placeOrderSchema, idempotent: true, answer: placedOrderSchema })
   @Require('update', 'Account')
   place(
     body: PlaceOrder,
     key: string,
     @CurrentUser() user: CurrentUser,
     @RequestLocale() locale: string,
-  ): Promise<Order> {
+  ): Promise<PlacedOrder> {
     return this.checkout.place(user, body, key, locale);
   }
 }

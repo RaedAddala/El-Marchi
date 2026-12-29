@@ -3,9 +3,6 @@ import { resolve } from 'node:path';
 import * as z from 'zod';
 import { envSchema, type Env } from './env.schema.js';
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
-
 export const CONFIG = Symbol('CONFIG');
 
 export const InjectConfig = (): ParameterDecorator => Inject(CONFIG);
@@ -62,21 +59,10 @@ export function loadConfig(environment: Environment) {
     orderKeepYears: env.ORDER_KEEP_YEARS,
     paymentProviders: env.PAYMENT_PROVIDERS,
     storage: storageConfig(env),
-    sessions: {
-      customers: {
-        idle: env.SESSION_IDLE_DAYS * DAY_MS,
-        absolute: env.SESSION_ABSOLUTE_DAYS * DAY_MS,
-      },
-      staff: {
-        idle: env.SESSION_STAFF_IDLE_HOURS * HOUR_MS,
-        absolute: env.SESSION_STAFF_ABSOLUTE_DAYS * DAY_MS,
-      },
-    },
   };
 }
 
 export type Config = Readonly<ReturnType<typeof loadConfig>>;
-export type SessionLifetime = Config['sessions']['staff'];
 export type StorageConfig = Config['storage'];
 
 function storageConfig(env: Env) {
@@ -95,9 +81,11 @@ function storageConfig(env: Env) {
   };
 }
 
-/** The schema has already refused an environment without it; this tells the compiler so. */
+/** Without `S3_ENDPOINT` the address is Amazon's own. */
 function present(value: string | undefined, name: string): string {
-  if (value === undefined) throw new InvalidEnvironmentError([`${name}: is required`]);
+  if (value === undefined) {
+    throw new InvalidEnvironmentError([`${name}: is required with STORAGE_DRIVER=s3`]);
+  }
   return value;
 }
 

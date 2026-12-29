@@ -1,5 +1,4 @@
 export * from './cart/cart.js';
-export * from './cart/problems.js';
 export * from './catalog/category.js';
 export * from './catalog/image.js';
 export * from './catalog/problems.js';
@@ -35,6 +34,4 @@ export * from './orders/problems.js';
 export * from './orders/report.js';
 export * from './orders/shipping.js';
 export * from './payments/payment.js';
-export * from './payments/problems.js';
-export * from './payments/refund.js';
 export * from './privacy/export.js';

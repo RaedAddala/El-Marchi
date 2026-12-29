@@ -1,9 +1,7 @@
 import {
   placesSchema,
-  setShippingTermsSchema,
   shippingTermsSchema,
   type Places,
-  type SetShippingTerms,
   type ShippingTerms,
 } from '@el-marchi/contracts';
 import { Controller, Get, Patch } from '@nestjs/common';
@@ -48,7 +46,7 @@ export class ShippingController {
   @Returns(shippingTermsSchema)
   set(
     @IdParam('sellerId') sellerId: string,
-    @ValidBody(setShippingTermsSchema) body: SetShippingTerms,
+    @ValidBody(shippingTermsSchema) body: ShippingTerms,
     @CurrentUser() worker: CurrentUser,
   ): Promise<ShippingTerms> {
     return this.shipping.set(sellerId, body, worker);

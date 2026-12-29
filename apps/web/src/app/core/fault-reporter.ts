@@ -4,10 +4,8 @@ import { type ClientError, CSRF_HEADER, CSRF_HEADER_VALUE } from '@el-marchi/con
 import { ApiProblem } from './api/problem';
 import { Leaving } from './leaving';
 
-/** A fault that repeats itself says nothing new. */
 const MOST = 5;
 
-/** Tells the store of faults in the browser; nobody else would. */
 @Service()
 export class FaultReporter extends ErrorHandler {
   private readonly document = inject(DOCUMENT);
@@ -18,7 +16,6 @@ export class FaultReporter extends ErrorHandler {
   override handleError(error: unknown): void {
     if (this.leaving.isUnderWay()) return;
     super.handleError(error);
-    // What the API refused, it knows of itself.
     if (!this.isInBrowser || error instanceof ApiProblem || this.reported >= MOST) return;
     this.reported += 1;
     const { message, stack = '' } = error instanceof Error ? error : new Error(String(error));
@@ -29,7 +26,7 @@ export class FaultReporter extends ErrorHandler {
       page: this.document.location.pathname.slice(0, 300),
       version: main?.src.split('/').at(-1)?.slice(0, 100) ?? '',
     };
-    // Not by the client of the app, which may be what failed. Sent also while the page closes.
+    // Not by the client of the app, which may be what failed.
     fetch('/api/v1/client-errors', {
       method: 'POST',
       keepalive: true,

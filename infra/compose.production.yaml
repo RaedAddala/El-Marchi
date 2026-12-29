@@ -1,0 +1,112 @@
+name: el-marchi-production
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 20m, max-file: '5' }
+
+x-app: &app
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 15s
+  read_only: true
+  tmpfs: /tmp
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 60s
+  start_interval: 1s
+
+services:
+  proxy:
+    <<: *app
+    image: ${IMAGE_PREFIX:-el-marchi}-proxy:${VERSION:-local}
+    build: { context: .., dockerfile: infra/Dockerfile, target: proxy }
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - certificates:/data
+      - proxy-config:/config
+      - storage:/srv/media:ro
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: wget -qO /dev/null http://127.0.0.1:2019/config/
+
+  api:
+    <<: *app
+    image: ${IMAGE_PREFIX:-el-marchi}-api:${VERSION:-local}
+    build: { context: .., dockerfile: infra/Dockerfile, target: api }
+    env_file: ../.env
+    environment: &api
+      API_PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      STORAGE_LOCAL_ROOT: /storage
+      TRUST_PROXY: 1
+    volumes: ['storage:/storage']
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: wget -qO /dev/null http://127.0.0.1:3000/api/v1/health/ready
+
+  web:
+    <<: *app
+    image: ${IMAGE_PREFIX:-el-marchi}-web:${VERSION:-local}
+    build: { context: .., dockerfile: infra/Dockerfile, target: web }
+    environment:
+      API_INTERNAL_URL: http://api:3000
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      WEB_PORT: 4000
+      WEB_TRUST_PROXY: 1
+    healthcheck:
+      <<: *health
+      test: wget -qO /dev/null http://127.0.0.1:4000/health/live
+
+  postgres:
+    image: postgres:19.0-alpine
+    restart: unless-stopped
+    stop_grace_period: 1m
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=und
+    command: >-
+      postgres -c shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB} -c effective_cache_size=${POSTGRES_CACHE_SIZE:-2GB}
+      -c shared_preload_libraries=pg_stat_statements -c log_min_duration_statement=500 -c log_parameter_max_length=0
+    shm_size: 256m
+    volumes: ['postgres-data:/var/lib/postgresql']
+    healthcheck:
+      <<: *health
+      test: pg_isready -h localhost -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+
+  seed:
+    profiles: [seed]
+    build: { context: .., dockerfile: infra/Dockerfile, target: seed }
+    env_file: ../.env
+    environment: *api
+    volumes: ['storage:/storage']
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  default:
+    enable_ipv6: true
+
+volumes:
+  certificates:
+  postgres-data:
+  proxy-config:
+  storage:

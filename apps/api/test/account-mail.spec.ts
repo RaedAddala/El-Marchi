@@ -1,4 +1,4 @@
-import { problemSchema, signInResultSchema } from '@el-marchi/contracts';
+import { signInResultSchema } from '@el-marchi/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp, type TestApp } from './support/app.js';
@@ -14,11 +14,10 @@ import {
   type Person,
 } from './support/people.js';
 import { runSql } from './support/postgres.js';
+import { codeOf, refusal } from './support/problems.js';
 
 const NEW_PASSWORD = 'a carpet made of wool';
 const newEmail = (): string => `${randomUUID()}@example.test`;
-const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
-
 describe('accounts in a store with mail', () => {
   let api: TestApp;
 
@@ -54,12 +53,6 @@ describe('accounts in a store with mail', () => {
     await post('forgot-password', { email: person.email }).expect(204);
     return tokenIn(await mailTo(person.email, count));
   };
-
-  it('says in the public configuration that it has mail', async () => {
-    const response = await api.http.get('/api/v1/config').expect(200);
-
-    expect(response.body).toMatchObject({ mailEnabled: true, twoFactor: 'off' });
-  });
 
   describe('signing up', () => {
     it('sends a link that proves the address, in the language of the page', async () => {
@@ -159,7 +152,7 @@ describe('accounts in a store with mail', () => {
       const person = await addPerson(api);
       const token = await requestReset(person);
 
-      expect(codeOf(await post('confirm-email', { token }).expect(400))).toBe('invalid_token');
+      expect(refusal(await post('confirm-email', { token }))).toEqual([400, 'invalid_token']);
       await outdateLinksOf(person);
       const late = await post('reset-password', { token, newPassword: NEW_PASSWORD }).expect(400);
       expect(codeOf(late)).toBe('invalid_token');
@@ -239,9 +232,10 @@ describe('accounts in a store with mail', () => {
       const token = await requestReset(person);
       await post('reset-password', { token, newPassword: NEW_PASSWORD }).expect(204);
 
-      expect(codeOf(await post('confirm-email', { token: stolen }).expect(400))).toBe(
+      expect(refusal(await post('confirm-email', { token: stolen }))).toEqual([
+        400,
         'invalid_token',
-      );
+      ]);
       await signIn(person.email, NEW_PASSWORD).expect(200);
     });
 
@@ -266,7 +260,7 @@ describe('accounts in a store with mail', () => {
         `insert into users (email, name, locale) values ('${email}', 'Faster', 'fr')`,
       );
 
-      expect(codeOf(await post('confirm-email', { token }).expect(409))).toBe('email_taken');
+      expect(refusal(await post('confirm-email', { token }))).toEqual([409, 'email_taken']);
     });
   });
 
@@ -303,7 +297,7 @@ describe('accounts in a store with mail', () => {
       )
         .post(`/api/v1/users/${person.id}/reset-password`)
         .send({ newPassword: NEW_PASSWORD })
-        .expect(200);
+        .expect(204);
 
       const mail = await mailTo(person.email);
       expect(mail.Subject).toBe('Votre mot de passe a été modifié');

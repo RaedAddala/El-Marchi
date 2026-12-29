@@ -5,12 +5,12 @@ import { PinoLogger } from 'nestjs-pino';
 import { describeError, problem, ProblemException, toProblem } from './problem.js';
 import { requestIdOf } from './request-id.js';
 
-/** Not `request.path`: for an unknown path under the prefix, that one has lost the prefix. */
+/** Not `request.path`, which loses the prefix for an unknown path. */
 function pathOf(request: Request): string {
   return request.originalUrl.split('?', 1)[0] ?? '';
 }
 
-export function sendProblem(request: Request, response: Response, body: Problem): void {
+function sendProblem(request: Request, response: Response, body: Problem): void {
   const requestId = requestIdOf(request);
   response
     .status(body.status)
@@ -18,7 +18,7 @@ export function sendProblem(request: Request, response: Response, body: Problem)
     .json({ ...body, instance: pathOf(request), ...(requestId && { requestId }) });
 }
 
-/** Mounted after every route: the framework would answer other paths with an HTML page. */
+/** Mounted last: NestJS would answer unknown paths with an HTML page. */
 export function notFoundFallback(request: Request, response: Response, next: NextFunction): void {
   if (response.headersSent) {
     next();

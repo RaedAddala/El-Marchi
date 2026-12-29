@@ -1,10 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service } from '@angular/core';
 
-/** What starts by leaving can end in a download, and the page stays. */
 const A_WHILE = 10_000;
 
-/** Firefox cancels what a page still loads when it is left, and tells the page that it failed. */
+/** Firefox reports requests that leaving the page cancels as failed. */
 @Service()
 export class Leaving {
   private since = 0;

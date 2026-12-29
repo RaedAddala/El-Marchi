@@ -1,5 +1,3 @@
-// Fails when the tables declared in `src/**/*.schema.ts` differ from what `drizzle/` builds.
-// Needs no database.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +18,6 @@ interface Answer {
 
 let answer: Answer | undefined;
 try {
-  // The answer is the last line: one JSON object.
   answer = JSON.parse(run.stdout.trim().split('\n').at(-1) ?? '') as Answer;
 } catch {
   answer = undefined;

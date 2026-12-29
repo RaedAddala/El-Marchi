@@ -2,8 +2,7 @@ import { and, count, eq, gt, lt } from 'drizzle-orm';
 import type { Database } from '../../../platform/db/database.js';
 import { emailTokens } from '../identity.schema.js';
 
-export type EmailToken = typeof emailTokens.$inferSelect;
-export type EmailTokenPurpose = EmailToken['purpose'];
+export type EmailTokenPurpose = (typeof emailTokens.$inferSelect)['purpose'];
 
 export async function insertEmailToken(
   tx: Database,
@@ -18,17 +17,26 @@ const usable = (tokenHash: string) =>
 export async function findEmailToken(
   tx: Database,
   tokenHash: string,
-): Promise<EmailToken | undefined> {
-  const [found] = await tx.select().from(emailTokens).where(usable(tokenHash));
+): Promise<{ purpose: EmailTokenPurpose; email: string } | undefined> {
+  const [found] = await tx
+    .select({ purpose: emailTokens.purpose, email: emailTokens.email })
+    .from(emailTokens)
+    .where(usable(tokenHash));
   return found;
 }
 
-export async function takeEmailToken(
-  tx: Database,
-  tokenHash: string,
-): Promise<EmailToken | undefined> {
-  const [taken] = await tx.delete(emailTokens).where(usable(tokenHash)).returning();
+const { userId, purpose, email } = emailTokens;
+
+export async function takeEmailToken(tx: Database, tokenHash: string, only?: EmailTokenPurpose) {
+  const [taken] = await tx
+    .delete(emailTokens)
+    .where(and(usable(tokenHash), only === undefined ? undefined : eq(purpose, only)))
+    .returning({ userId, purpose, email });
   return taken;
+}
+
+export async function deleteEmailToken(tx: Database, tokenHash: string): Promise<void> {
+  await tx.delete(emailTokens).where(eq(emailTokens.tokenHash, tokenHash));
 }
 
 export async function countEmailTokens(

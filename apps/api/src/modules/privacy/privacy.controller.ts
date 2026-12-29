@@ -9,7 +9,6 @@ import { CartService } from '../cart/index.js';
 import { AccountService, AuthEventsService, SessionsService } from '../identity/index.js';
 import { AddressesService, OrdersService } from '../orders/index.js';
 
-/** More than a year of one person can be. */
 const EVERYTHING = { page: 1, pageSize: 10_000 };
 
 @Controller('me')
@@ -32,21 +31,21 @@ export class PrivacyController {
     @RequestLocale() locale: string,
   ): Promise<AccountExport> {
     const [account, sessions, activity, cart, addresses, orders] = await Promise.all([
-      this.accounts.read(user.id),
-      this.sessions.list(user, EVERYTHING),
+      this.accounts.export(user.id),
+      this.sessions.export(user),
       this.events.activityOf(user.id, EVERYTHING),
       this.cart.read({ user, cookie, locale }),
       this.addresses.list(user.id, EVERYTHING),
-      this.orders.list(user.id, EVERYTHING),
+      this.orders.export(user.id),
     ]);
     return {
       exportedAt: new Date().toISOString(),
       account,
-      sessions: sessions.items,
+      sessions,
       activity: activity.items,
       cart,
       addresses: addresses.items,
-      orders: orders.items,
+      orders,
     };
   }
 }

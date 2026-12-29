@@ -1,18 +1,18 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { form, FormField, required, validateStandardSchema } from '@angular/forms/signals';
-import { type Address, addressSchema, createAddressSchema } from '@el-marchi/contracts';
+import { type Address, createAddressSchema, createdSchema } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import * as z from 'zod/mini';
 import { Button } from '../ui/button';
 import { Control, Field } from '../ui/field';
 import { newId } from '../ui/new-id';
-import { Notice } from '../ui/notice';
 import { Api } from './api/api';
-import { sendForm } from './forms';
-import { ProblemTexts } from './i18n/problem-texts';
+import { injectSending } from './forms';
 import { barePhone, typedPhoneSchema } from './phone';
 import { Places } from './places';
 import { Session } from './session';
+import { RegionField } from './region-field';
+import { FormProblem } from '../ui/form-problem';
 
 const { name, line1, city } = createAddressSchema.shape;
 const typedSchema = z.object({
@@ -25,15 +25,12 @@ const typedSchema = z.object({
   postalCode: z.string().check(z.maxLength(20)),
 });
 
-/** A new address, or a change to `address`. */
 @Component({
   selector: 'app-address-form',
-  imports: [Button, Control, Field, FormField, Notice, TranslocoPipe],
+  imports: [Button, Control, Field, FormField, FormProblem, RegionField, TranslocoPipe],
   template: `
     <form method="post" novalidate (submit)="save($event)" class="flex max-w-md flex-col gap-5">
-      @if (problem(); as text) {
-        <app-notice kind="danger">{{ text }}</app-notice>
-      }
+      <app-form-problem [text]="sending.problem()" />
       <app-field [label]="'address.name' | transloco">
         <input autocomplete="name" [formField]="form.name" />
       </app-field>
@@ -46,16 +43,11 @@ const typedSchema = z.object({
       <app-field [label]="'address.line2' | transloco" [hint]="'address.optional' | transloco">
         <input autocomplete="address-line2" [formField]="form.line2" />
       </app-field>
-      @if (places.regions().length > 0) {
-        <app-field [label]="'address.region' | transloco">
-          <select autocomplete="address-level1" [formField]="form.region">
-            <option value="">{{ 'address.choose' | transloco }}</option>
-            @for (region of places.regions(); track region.code) {
-              <option [value]="region.code">{{ region.name }}</option>
-            }
-          </select>
-        </app-field>
-      }
+      <app-region-field
+        autocomplete="address-level1"
+        [label]="'address.region' | transloco"
+        [region]="form.region"
+      />
       <div class="grid gap-5 sm:grid-cols-[2fr_1fr]">
         <app-field [label]="'address.city' | transloco">
           <input autocomplete="address-level2" [attr.list]="citiesId" [formField]="form.city" />
@@ -80,15 +72,14 @@ const typedSchema = z.object({
 })
 export class AddressForm {
   readonly address = input<Address>();
-  readonly saved = output<Address>();
+  readonly saved = output<string>();
 
   protected readonly places = inject(Places);
   private readonly api = inject(Api);
   private readonly session = inject(Session);
-  private readonly problems = inject(ProblemTexts);
 
   protected readonly citiesId = newId();
-  protected readonly problem = signal('');
+  protected readonly sending = injectSending();
   protected readonly cities = computed(() => this.places.citiesOf(this.form.region().value()));
   private readonly value = linkedSignal(() => {
     const [known, account] = [this.address(), this.session.account()];
@@ -112,10 +103,8 @@ export class AddressForm {
   );
 
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    this.problem.set('');
     const known = this.address();
-    const problem = await sendForm(this.form, async (value) => {
+    await this.sending.send(event, this.form, async (value) => {
       const address = {
         ...value,
         phone: barePhone(value.phone),
@@ -123,12 +112,13 @@ export class AddressForm {
         region: value.region || null,
         postalCode: value.postalCode.trim() || null,
       };
-      this.saved.emit(
-        known
-          ? await this.api.send('PATCH', `/me/addresses/${known.id}`, address, addressSchema)
-          : await this.api.send('POST', '/me/addresses', address, addressSchema),
-      );
+      if (known) {
+        await this.api.run('PATCH', `/me/addresses/${known.id}`, address);
+        this.saved.emit(known.id);
+        return;
+      }
+      const { id } = await this.api.send('POST', '/me/addresses', address, createdSchema);
+      this.saved.emit(id);
     });
-    if (problem) this.problem.set(this.problems.of(problem));
   }
 }

@@ -11,6 +11,8 @@ function cookieFrom(cookies: string, name: string): string | undefined {
   return pair?.slice(name.length + 1);
 }
 
+export const languageName = (code: string): string => findLocale(code)?.name ?? code;
+
 @Service()
 export class Language {
   private readonly texts = inject(TranslocoService);
@@ -33,7 +35,6 @@ export class Language {
     this.document.documentElement.dir = locale.dir;
   }
 
-  /** The texts of one part of the site, on top of those everybody needs. */
   async add(part: string): Promise<void> {
     await firstValueFrom(this.texts.load(`${part}/${this.code()}`));
   }

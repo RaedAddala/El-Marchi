@@ -1,11 +1,9 @@
-import type { Product, UpdateProduct } from '@el-marchi/contracts';
+import type { Product } from '@el-marchi/contracts';
 import * as z from 'zod/mini';
 import type { Formats } from '../../core/i18n/formats';
 import { amountText } from './amount';
 
-/** A product as it is typed: amounts as text, and a place for each language of the store. */
-export interface ProductDraft {
-  sellerId: string;
+interface ProductDraft {
   categoryId: string;
   name: string;
   description: string;
@@ -22,7 +20,6 @@ const MOST_IN_STOCK = 1_000_000;
 
 export const draftSchema = (formats: Formats) =>
   z.object({
-    sellerId: z.string(),
     categoryId: z.string().check(z.minLength(1)),
     name: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
     description: z.string().check(z.maxLength(10_000)),
@@ -56,7 +53,6 @@ export function draftOf(
   formats: Formats,
 ): ProductDraft {
   return {
-    sellerId: product?.sellerId ?? '',
     categoryId: product?.categoryId ?? '',
     name: product?.name ?? '',
     description: product?.description ?? '',
@@ -73,7 +69,6 @@ export function draftOf(
   };
 }
 
-/** As the API takes them. */
 export function fieldsOf(draft: ProductDraft, formats: Formats) {
   const { categoryId, name, description, sourceLocale, featured } = draft;
   return {
@@ -86,17 +81,4 @@ export function fieldsOf(draft: ProductDraft, formats: Formats) {
       (one) => one.locale !== sourceLocale && one.name.trim() !== '',
     ),
   };
-}
-
-/** Only what is different: the rest may have been changed by somebody else. */
-export function changesOf(
-  before: ReturnType<typeof fieldsOf>,
-  after: ReturnType<typeof fieldsOf>,
-): UpdateProduct {
-  return Object.fromEntries(
-    Object.entries(after).filter(
-      ([key, value]) =>
-        JSON.stringify(value) !== JSON.stringify(before[key as keyof typeof before]),
-    ),
-  );
 }

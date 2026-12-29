@@ -1,4 +1,1 @@
-# Files in .gitignore are skipped as well.
-.local/
 pnpm-lock.yaml
-LICENSE

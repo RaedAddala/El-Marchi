@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
-/**
- * Stands in for Konnect: the two calls of its documentation, and a page to pay on. It sends the
- * customer back through the webhook, as Konnect does.
- */
 const PORT = 4300;
 const ORIGIN = `http://localhost:${PORT}`;
 

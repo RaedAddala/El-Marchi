@@ -13,10 +13,9 @@ import type { SessionCookie } from '../../platform/auth/session-cookie.js';
 import { hashToken, newToken } from '../../platform/auth/tokens.js';
 import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
-import { ProblemException } from '../../platform/http/problem.js';
-import { defineJob } from '../../platform/jobs/job.js';
+import { refused } from '../../platform/http/problem.js';
 import { Jobs } from '../../platform/jobs/jobs.service.js';
-import { ProductsService, type Offer } from '../catalog/index.js';
+import { ProductsService } from '../catalog/index.js';
 import {
   deleteCart,
   deleteExpiredCarts,
@@ -29,18 +28,15 @@ import {
   type CartOwner,
 } from './cart.queries.js';
 
-const cleanup = defineJob('cart_cleanup', z.object({}));
+const cleanup = { name: 'cart_cleanup', schema: z.object({}) };
 
 const GUEST_CART_MS = 30 * 24 * 60 * 60_000;
 
-export interface Shopper {
+interface Shopper {
   readonly user: CurrentUser | undefined;
   readonly cookie: SessionCookie;
   readonly locale: string;
 }
-
-const refused = (code: string, params?: { available: number }): ProblemException =>
-  new ProblemException(409, code, params && { params });
 
 @Injectable()
 export class CartService implements OnModuleInit {
@@ -61,12 +57,11 @@ export class CartService implements OnModuleInit {
     return this.show(owner, locale, user !== undefined && cookie.read() !== undefined);
   }
 
-  async linesOf(userId: string): Promise<CartLineRow[]> {
-    return selectLinesOf(this.db.tx, { userId });
+  async linesOf(userId: string) {
+    return selectLinesOf(this.db.tx, { userId }, 'productId', 'quantity');
   }
 
-  /** The same, and until the transaction ends nobody else orders or changes them. */
-  async holdLinesOf(userId: string): Promise<CartLineRow[]> {
+  async holdLinesOf(userId: string) {
     await holdCart(this.db.tx, { userId }, null);
     return this.linesOf(userId);
   }
@@ -75,7 +70,6 @@ export class CartService implements OnModuleInit {
     await deleteLines(this.db.tx, { userId });
   }
 
-  /** What is there already adds up. */
   async add(shopper: Shopper, { productId, quantity }: AddToCart): Promise<Cart> {
     return this.change(shopper, productId, (before) => before + quantity);
   }
@@ -84,16 +78,12 @@ export class CartService implements OnModuleInit {
     return this.change(shopper, productId, () => quantity);
   }
 
-  async remove(shopper: Shopper, productId?: string): Promise<Cart> {
+  async remove(shopper: Shopper, productId: string): Promise<Cart> {
     const owner = ownerOf(shopper.user, shopper.cookie);
     if (owner) await deleteLines(this.db.tx, owner, productId);
     return this.read(shopper);
   }
 
-  /**
-   * What was gathered before signing in goes to the account, once: the guest's cart is gone with
-   * it, so nothing comes back that was taken out since.
-   */
   async merge(user: CurrentUser, cookie: SessionCookie, locale: string): Promise<Cart> {
     const own = { userId: user.id };
     const guest = ownerOf(undefined, cookie);
@@ -101,15 +91,21 @@ export class CartService implements OnModuleInit {
       await this.db.transaction(async () => {
         const guestCart = await holdCart(this.db.tx, guest, guestCartEnds());
         if (guestCart === undefined) return;
-        const gathered = await selectLinesOf(this.db.tx, guest);
-        const { cart } = await this.hold(user, cookie);
-        const before = new Map(
-          (await selectLinesOf(this.db.tx, own)).map((line) => [line.productId, line.quantity]),
+        const gathered = await selectLinesOf(
+          this.db.tx,
+          guest,
+          'productId',
+          'quantity',
+          'seenPriceMinor',
         );
-        const offers = await this.products.offers(idsOf(gathered), locale);
+        const { cart } = await this.hold(user, cookie);
+        const kept = await selectLinesOf(this.db.tx, own, 'productId', 'quantity');
+        const before = new Map(kept.map((line) => [line.productId, line.quantity]));
+        const shelf = await this.products.onShelf(idsOf(gathered), 'id', 'stock');
+        const stock = new Map(shelf.map((product) => [product.id, product.stock]));
         const merged = gathered.map((line) => {
           const wanted = (before.get(line.productId) ?? 0) + line.quantity;
-          return { ...line, quantity: Math.min(wanted, mostOf(offers.get(line.productId))) };
+          return { ...line, quantity: Math.min(wanted, mostOf(stock.get(line.productId))) };
         });
         const isKnown = ({ productId }: CartLineRow): boolean => before.has(productId);
         const room = Math.max(0, MAX_CART_LINES - before.size);
@@ -127,26 +123,25 @@ export class CartService implements OnModuleInit {
     productId: string,
     quantityAfter: (before: number) => number,
   ): Promise<Cart> {
-    const offer = (await this.products.offers([productId], locale)).get(productId);
-    if (!offer?.isAvailable) throw refused(CART_PROBLEM_CODES.notOnSale);
+    const [offer] = await this.products.onShelf([productId], 'priceMinor', 'stock', 'isOnSale');
+    if (!offer?.isOnSale || offer.stock === 0) throw refused(CART_PROBLEM_CODES.notOnSale);
 
     const { owner, token } = await this.db.transaction(async () => {
       const held = await this.hold(user, cookie);
-      const lines = await selectLinesOf(this.db.tx, held.owner);
+      const lines = await selectLinesOf(this.db.tx, held.owner, 'productId', 'quantity');
       const before = lines.find((line) => line.productId === productId);
       if (!before && lines.length >= MAX_CART_LINES) throw refused(CART_PROBLEM_CODES.cartFull);
       const quantity = quantityAfter(before?.quantity ?? 0);
-      const available = mostOf(offer);
+      const available = mostOf(offer.stock);
       if (quantity > available) throw refused(CART_PROBLEM_CODES.notEnoughStock, { available });
-      const seenPriceMinor = offer.product.price.amount;
-      await putLines(this.db.tx, held.cart, [{ productId, quantity, seenPriceMinor }]);
+      const line = { productId, quantity, seenPriceMinor: offer.priceMinor };
+      await putLines(this.db.tx, held.cart, [line]);
       return held;
     });
     if (token) cookie.write(token, guestCartEnds());
     return this.show(owner, locale, user !== undefined && cookie.read() !== undefined);
   }
 
-  /** The cart, or a new one. `token` is what a guest is to keep. */
   private async hold(
     user: CurrentUser | undefined,
     cookie: SessionCookie,
@@ -159,7 +154,7 @@ export class CartService implements OnModuleInit {
       const owner = { userId: user.id };
       return { cart: await insertCart(this.db.tx, owner, null), owner };
     }
-    // A token that leads nowhere is not taken up: somebody else may have put it there.
+    // An unknown token is not adopted: somebody else may have planted it.
     const token = newToken();
     const owner = { tokenHash: hashToken(token) };
     return { cart: await insertCart(this.db.tx, owner, guestCartEnds()), owner, token };
@@ -170,8 +165,10 @@ export class CartService implements OnModuleInit {
     locale: string,
     hasGuestCart: boolean,
   ): Promise<Cart> {
-    const rows = owner ? await selectLinesOf(this.db.tx, owner) : [];
-    const offers = await this.products.offers(idsOf(rows), locale);
+    const rows = owner
+      ? await selectLinesOf(this.db.tx, owner, 'productId', 'quantity', 'seenPriceMinor')
+      : [];
+    const offers = await this.products.inCart(idsOf(rows), locale);
     const { currency } = this.config.store;
     const lines = rows.flatMap(({ productId, quantity, seenPriceMinor }): CartLine[] => {
       const offer = offers.get(productId);
@@ -186,7 +183,6 @@ export class CartService implements OnModuleInit {
     const counted = lines.filter(({ isAvailable }) => isAvailable);
     return {
       lines,
-      count: counted.reduce((sum, { quantity }) => sum + quantity, 0),
       total: { amount: counted.reduce((sum, { total }) => sum + total.amount, 0), currency },
       hasGuestCart,
     };
@@ -195,11 +191,10 @@ export class CartService implements OnModuleInit {
 
 const guestCartEnds = (): Date => new Date(Date.now() + GUEST_CART_MS);
 
-const idsOf = (lines: readonly CartLineRow[]): string[] => lines.map(({ productId }) => productId);
+const idsOf = (lines: readonly Pick<CartLineRow, 'productId'>[]): string[] =>
+  lines.map(({ productId }) => productId);
 
-/** At least one: a line that is sold out stays, and says so. */
-const mostOf = (offer: Offer | undefined): number =>
-  Math.max(1, Math.min(offer?.product.stock ?? 1, MAX_LINE_QUANTITY));
+const mostOf = (stock = 1): number => Math.max(1, Math.min(stock, MAX_LINE_QUANTITY));
 
 function ownerOf(user: CurrentUser | undefined, cookie: SessionCookie): CartOwner | undefined {
   if (user) return { userId: user.id };

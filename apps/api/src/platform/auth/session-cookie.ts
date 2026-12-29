@@ -8,10 +8,7 @@ import { parseCookie, stringifySetCookie } from 'cookie';
 import type { Request, Response } from 'express';
 import { InjectConfig, type Config } from '../config/config.js';
 
-/**
- * With this prefix a browser takes the cookie only over an encrypted connection and for this
- * exact host, so another subdomain can neither read it nor plant one.
- */
+/** With this prefix, a browser lets no subdomain read or plant the cookie. */
 const SESSION_COOKIE = '__Host-session';
 
 const CHALLENGE_COOKIE = '__Host-challenge';
@@ -31,7 +28,7 @@ export class SessionCookie {
     name = SESSION_COOKIE,
   ) {
     this.secure = config.publicOrigin.startsWith('https:');
-    // On a plain `http://localhost` not every browser takes a secure cookie.
+    // Not every browser takes a secure cookie on `http://localhost`.
     this.name = this.secure ? name : name.slice(SECURE_PREFIX.length);
   }
 
@@ -40,15 +37,11 @@ export class SessionCookie {
     return token === '' ? undefined : token;
   }
 
-  write(token: string, expiresAt: Date): void {
-    this.set(token, expiresAt);
-  }
-
   clear(): void {
-    this.set('', new Date(0));
+    this.write('', new Date(0));
   }
 
-  private set(value: string, expires: Date): void {
+  write(value: string, expires: Date): void {
     const cookie = stringifySetCookie({
       name: this.name,
       value,
@@ -58,7 +51,6 @@ export class SessionCookie {
       secure: this.secure,
       sameSite: 'lax',
     });
-    // Of what one answer says about the same cookie, the last word counts.
     const others = [this.response.getHeader('Set-Cookie') ?? []]
       .flat()
       .map(String)

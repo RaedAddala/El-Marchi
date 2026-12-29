@@ -1,22 +1,27 @@
-import type { FailedJob } from '@el-marchi/contracts';
-import { Injectable, type BeforeApplicationShutdown } from '@nestjs/common';
+import type { FailedJob, Page, PageQuery } from '@el-marchi/contracts';
+import { Injectable, type BeforeApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
 import { fromDrizzle, PgBoss } from 'pg-boss';
 import * as z from 'zod';
 import { InjectConfig, type Config } from '../config/config.js';
 import { Db } from '../db/db.js';
-import { describeError } from '../http/problem.js';
-import type { JobDefinition } from './job.js';
+import { pageWindow, toPage } from '../db/listing.js';
+import { describeError, notFound } from '../http/problem.js';
 
-export const DEAD_LETTERS = 'dead_letters';
+/** Stored in the database: ids only, never a password, a token or a code. */
+export interface JobDefinition<Data extends object> {
+  readonly name: string;
+  readonly schema: z.core.$ZodType<Data>;
+}
+
+const DEAD_LETTERS = 'dead_letters';
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
 
 const START_AGAIN_MS = 5000;
 
-/** Tried again after about 1, 2, 4, 8, 16, 32 and 60 minutes, then given up. */
 const RETRIES = {
   retryLimit: 7,
   retryDelay: 30,
@@ -25,10 +30,9 @@ const RETRIES = {
 } as const;
 
 const KEEP_FAILED = { retentionSeconds: 30 * DAY } as const;
-/** The queue is asked for no more at a time. */
 const MOST_FAILED = 1000;
+const REPORT_FAILED = { name: 'report_failed_jobs', schema: z.object({}) };
 
-/** The polling is for what no notice announces: a job whose next try is due. */
 const WORKERS = { batchSize: 1, localConcurrency: 2, notifyPollingIntervalSeconds: 10 } as const;
 
 interface Worker {
@@ -42,7 +46,7 @@ function reasonIn(output: object | null): string {
 }
 
 @Injectable()
-export class Jobs implements BeforeApplicationShutdown {
+export class Jobs implements OnModuleInit, BeforeApplicationShutdown {
   private readonly boss: PgBoss;
   private readonly workers = new Map<string, Worker>();
   private isStopping = false;
@@ -58,7 +62,6 @@ export class Jobs implements BeforeApplicationShutdown {
       connectionString: config.databaseUrl,
       application_name: 'el-marchi-jobs',
       max: 4,
-      // The tables are made with the migrations; see `platform/db/migrate.ts`.
       migrate: false,
       createSchema: false,
       useListenNotify: true,
@@ -68,9 +71,15 @@ export class Jobs implements BeforeApplicationShutdown {
     });
   }
 
-  /**
-   * The work may be done twice, when the process stops halfway: it must be harmless to repeat.
-   */
+  onModuleInit(): void {
+    const report = async () => {
+      const { length } = await this.failed();
+      if (length > 0) this.logger.error({ failedJobs: length }, 'Jobs wait for somebody to look');
+    };
+    this.handle(REPORT_FAILED, report, { cron: '0 * * * *' });
+  }
+
+  /** The work may run twice, so repeating it must be harmless. */
   handle<Data extends object>(
     job: JobDefinition<Data>,
     work: (data: Data) => Promise<void>,
@@ -83,7 +92,6 @@ export class Jobs implements BeforeApplicationShutdown {
     });
   }
 
-  /** With `once`, a second job of the same key within that many seconds is dropped. */
   async send<Data extends object>(
     job: JobDefinition<Data>,
     data: Data,
@@ -95,10 +103,7 @@ export class Jobs implements BeforeApplicationShutdown {
     });
   }
 
-  /**
-   * Without a database the API starts all the same, to say so in its health check, and this
-   * tries again.
-   */
+  /** The API also starts without a database, so this tries again. */
   async start(): Promise<void> {
     try {
       await this.open();
@@ -124,7 +129,6 @@ export class Jobs implements BeforeApplicationShutdown {
   private async openQueue(name: string, { run, cron }: Worker): Promise<void> {
     const options = { ...RETRIES, notify: true, deleteAfterSeconds: DAY, deadLetter: DEAD_LETTERS };
     await this.boss.createQueue(name, options);
-    // The queue may be from an earlier version, with other numbers.
     await this.boss.updateQueue(name, options);
     await this.boss.work(name, WORKERS, async ([job]) => {
       if (!job) return;
@@ -143,9 +147,8 @@ export class Jobs implements BeforeApplicationShutdown {
     if (cron !== undefined) await this.boss.schedule(name, cron, {}, { tz: 'UTC' });
   }
 
-  /** The newest first. */
-  async failed(): Promise<FailedJob[]> {
-    const found = await this.boss.findJobs(DEAD_LETTERS, { queued: true, limit: MOST_FAILED });
+  private async failed(): Promise<FailedJob[]> {
+    const found = await this.boss.findJobs(DEAD_LETTERS, { queued: true, limit: MOST_FAILED + 1 });
     return found
       .map(({ id, createdOn, sourceName, sourceOutput, sourceRetryCount }) => ({
         id,
@@ -157,17 +160,24 @@ export class Jobs implements BeforeApplicationShutdown {
       .reverse();
   }
 
-  /** Each goes back to where it failed, with all its tries before it. */
-  async retryFailed(ids?: readonly string[]): Promise<number> {
-    return this.boss.redrive(DEAD_LETTERS, ids && { ids: [...ids] });
+  async listFailed(query: PageQuery): Promise<Page<FailedJob>> {
+    const failed = await this.failed();
+    const isTotalCapped = failed.length > MOST_FAILED;
+    const kept = failed.slice(0, MOST_FAILED);
+    const { limit, offset } = pageWindow(query);
+    const count = { total: kept.length, ...(isTotalCapped && { isTotalCapped }) };
+    return toPage(kept.slice(offset, offset + limit), count, query);
   }
 
-  async forgetFailed(id: string): Promise<boolean> {
+  async retryFailed(ids?: readonly string[]): Promise<void> {
+    await this.boss.redrive(DEAD_LETTERS, ids && { ids: [...ids] });
+  }
+
+  async forgetFailed(id: string): Promise<void> {
     const { affected } = await this.boss.deleteJob(DEAD_LETTERS, id);
-    return affected > 0;
+    if (affected === 0) throw notFound();
   }
 
-  /** Lets the jobs under way finish, while there still is a database to finish them in. */
   async beforeApplicationShutdown(): Promise<void> {
     this.isStopping = true;
     clearTimeout(this.nextStart);

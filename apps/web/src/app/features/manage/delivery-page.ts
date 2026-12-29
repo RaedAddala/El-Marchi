@@ -3,7 +3,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { DeliveryForm } from './delivery-form';
 import { OwnShop } from './own-shop';
 
-/** A seller's own shop. Staff find the same form with each shop. */
 @Component({
   selector: 'app-delivery-page',
   imports: [DeliveryForm, TranslocoPipe],
@@ -15,6 +14,6 @@ import { OwnShop } from './own-shop';
     }
   `,
 })
-export class DeliveryPage {
+export default class DeliveryPage {
   protected readonly own = inject(OwnShop);
 }

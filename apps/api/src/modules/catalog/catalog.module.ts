@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { CacheModule } from '../../platform/cache/cache.module.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { IdentityModule } from '../identity/index.js';
 import { CatalogCache } from './catalog.cache.js';
@@ -13,7 +12,7 @@ import { SellersService } from './sellers.service.js';
 import { SuggestionsController } from './suggestions.controller.js';
 
 @Module({
-  imports: [CacheModule, IdentityModule, StorageModule],
+  imports: [IdentityModule, StorageModule],
   controllers: [
     CategoriesController,
     ProductsController,

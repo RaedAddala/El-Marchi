@@ -9,7 +9,7 @@
     {{ 'order.number' | transloco }} <bdi dir="ltr">{{ order.number }}</bdi>
   </h2>
   <p class="pb-8 text-quiet">
-    <time [dateTime]="order.createdAt">{{ formats.dateTime(order.createdAt) }}</time>
+    <app-moment [at]="order.createdAt" />
   </p>
 
   @if (order.paymentInstructions; as details) {
@@ -58,20 +58,18 @@
         <h3 class="text-lg">
           <bdi>{{ parcel.shop.name }}</bdi>
         </h3>
-        <app-order-status [value]="parcel.status" />
+        <app-state-badge texts="order.status" [value]="parcel.state" />
       </div>
-      <ul [class.text-quiet]="parcel.status === 'cancelled'">
+      <ul [class.text-quiet]="parcel.state === 'cancelled'">
         @for (item of parcel.items; track item.productId) {
           <li class="flex items-center gap-4 border-b border-line py-3">
-            <div
-              class="size-16 shrink-0 rounded-control p-1"
-              [class]="plateFor(item.productId)"
-              [class.opacity-60]="parcel.status === 'cancelled'"
-            >
-              @if (item.image; as image) {
-                <app-picture [source]="image" alt="" sizes="4rem" class="on-plate size-full" />
-              }
-            </div>
+            <app-thumb
+              [plate]="item.productId"
+              [image]="item.image"
+              sizes="4rem"
+              class="size-16 shrink-0 p-1"
+              [class.opacity-60]="parcel.state === 'cancelled'"
+            />
             <div class="min-w-0 grow">
               <a
                 [routerLink]="language.home().concat('products', item.slug)"
@@ -81,15 +79,15 @@
               </a>
               <p class="text-sm text-quiet">
                 {{ formats.number(item.quantity) }} ×
-                <app-price [value]="item.price" [locale]="formats.tag()" />
+                <app-price [value]="item.price" />
               </p>
             </div>
-            <app-price [value]="item.total" [locale]="formats.tag()" />
+            <app-price [value]="item.total" />
           </li>
         }
         <li class="flex justify-between gap-4 py-3 text-note text-quiet">
           {{ 'order.shipping' | transloco }}
-          <app-price [value]="parcel.shipping" [locale]="formats.tag()" />
+          <app-price [value]="parcel.shipping" />
         </li>
       </ul>
     </section>
@@ -98,12 +96,12 @@
   <dl class="grid grid-cols-[1fr_auto] items-baseline gap-y-1 border-t-2 border-action pt-4 pb-10">
     <dt>{{ 'cart.total' | transloco }}</dt>
     <dd class="text-end">
-      <app-price [value]="order.total" [locale]="formats.tag()" class="text-part" />
+      <app-price [value]="order.total" class="text-part" />
     </dd>
     @if (order.tax; as tax) {
       <dt class="text-sm text-quiet">{{ 'order.tax' | transloco }}</dt>
       <dd class="text-end text-sm text-quiet">
-        <app-price [value]="tax" [locale]="formats.tag()" />
+        <app-price [value]="tax" />
       </dd>
     }
     @if (order.cancelled.amount > 0) {
@@ -111,19 +109,19 @@
         {{ (isPaid() ? 'order.status.cancelled' : 'order.notCharged') | transloco }}
       </dt>
       <dd class="text-end text-danger">
-        <app-price [value]="order.cancelled" [locale]="formats.tag()" />
+        <app-price [value]="order.cancelled" />
       </dd>
     }
     @if (refundDue(); as due) {
       <dt>{{ 'order.refundDue' | transloco }}</dt>
       <dd class="text-end">
-        <app-price [value]="due" [locale]="formats.tag()" />
+        <app-price [value]="due" />
       </dd>
     }
     @if (order.refunded.amount > 0) {
       <dt>{{ 'order.refunded' | transloco }}</dt>
       <dd class="text-end">
-        <app-price [value]="order.refunded" [locale]="formats.tag()" />
+        <app-price [value]="order.refunded" />
       </dd>
     }
   </dl>
@@ -159,18 +157,18 @@
           {{ 'order.cancelPaidText' | transloco }}
         }
       </p>
-      <button appButton="danger" type="button" [busy]="isCancelling()" (click)="cancel()">
+      <button appButton="danger" type="button" [busy]="acting.isBusy()" (click)="cancel()">
         {{ 'order.cancel' | transloco }}
       </button>
     </app-dialog>
   }
   <p class="pt-6">
-    <a appLink [routerLink]="language.home().concat('account', 'orders')">{{
+    <a class="link" [routerLink]="language.home().concat('account', 'orders')">{{
       'orders.all' | transloco
     }}</a>
   </p>
-} @else if (problem()) {
-  <app-notice kind="danger">{{ problem() }}</app-notice>
+} @else if (answer.problemText(); as text) {
+  <app-notice kind="danger">{{ text }}</app-notice>
 } @else {
-  <app-skeleton class="h-96" />
+  <div class="skeleton h-96"></div>
 }

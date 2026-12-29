@@ -9,7 +9,7 @@ import {
 } from './platform/config/config.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
-/** Longer than any proxy keeps one: it would send a request into a connection just closed. */
+/** Longer than the proxy keeps one, or it would reuse a closed connection. */
 const KEEP_ALIVE_MS = 65_000;
 
 try {
@@ -18,8 +18,6 @@ try {
 
   const app = await createApp();
 
-  // On a stop signal the framework finishes the requests in flight, then closes
-  // the database pool. This timer only matters if that hangs.
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {
       setTimeout(() => {

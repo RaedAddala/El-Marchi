@@ -1,12 +1,12 @@
 <p class="pb-2">
-  <a appLink [routerLink]="list()">{{ 'manage.pages.users' | transloco }}</a>
+  <a class="link" [routerLink]="list()">{{ 'manage.pages.users' | transloco }}</a>
 </p>
 @if (user(); as person) {
   <div class="flex flex-wrap items-center gap-4">
     <h1 class="text-section">
       <bdi>{{ person.name }}</bdi>
     </h1>
-    <app-state-badge of="accountStates" [value]="person.status" />
+    <app-state-badge texts="manage.accountStates" [value]="person.status" />
   </div>
   <p class="pb-8 text-quiet">
     <bdi>{{ person.email }}</bdi>
@@ -44,23 +44,12 @@
             (submit)="resetPassword($event)"
             class="flex flex-col gap-4"
           >
-            @if (passwordProblem(); as text) {
-              <app-notice kind="danger">{{ text }}</app-notice>
-            }
-            <app-field
+            <app-form-problem [text]="sending.problem()" />
+            <app-password
               [label]="'fields.newPassword' | transloco"
-              [hint]="'fields.passwordHint' | transloco"
-            >
-              <input
-                #secret
-                type="password"
-                autocomplete="off"
-                dir="ltr"
-                [formField]="passwordForm.newPassword"
-                class="pe-12"
-              />
-              <app-reveal [field]="secret" />
-            </app-field>
+              [field]="passwordForm.newPassword"
+              autocomplete="off"
+            />
             <button
               appButton="secondary"
               type="submit"
@@ -98,7 +87,7 @@
     </div>
     <h2 class="pb-3 text-2xl">{{ 'activity.title' | transloco }}</h2>
     <app-list-frame [list]="events" [label]="'activity.title' | transloco">
-      <app-events-table [events]="events.value()?.items" />
+      <app-events-table [events]="events.value()?.items" hasPeople />
     </app-list-frame>
   } @else {
     <h2 class="pb-3 text-2xl">{{ 'manage.people.roles' | transloco }}</h2>
@@ -108,8 +97,8 @@
       }
     </ul>
   }
-} @else if (loadProblem()) {
-  <app-notice kind="danger">{{ loadProblem() }}</app-notice>
+} @else if (answer.problemText(); as text) {
+  <app-notice kind="danger">{{ text }}</app-notice>
 } @else {
-  <app-skeleton class="h-96" />
+  <div class="skeleton h-96"></div>
 }

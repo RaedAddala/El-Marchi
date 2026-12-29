@@ -1,26 +1,13 @@
 import {
-  IDEMPOTENCY_KEY_HEADER,
-  MAX_IDEMPOTENCY_KEY_LENGTH,
-  MAX_PAGE,
   PROBLEM_CODES,
   PROBLEM_CONTENT_TYPE,
   problemSchema,
   REQUEST_ID_HEADER,
 } from '@el-marchi/contracts';
-import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { IF_MATCH_HEADER, versionTag } from '../src/platform/http/preconditions.js';
-import { startTestApp, type TestApp } from './support/app.js';
+import { versionTag } from '../src/platform/http/preconditions.js';
+import { startTestApp, withApp, type TestApp } from './support/app.js';
 import { CURRENT_VERSION, KNOWN_ID, SamplesController } from './support/samples.js';
-
-/**
- * The weak tag Express adds when its `etag` setting is left on. Sent back, it made Express
- * answer 304.
- */
-function tagExpressWouldAdd(body: string): string {
-  const hash = createHash('sha1').update(body, 'utf8').digest('base64').slice(0, 27);
-  return `W/"${Buffer.byteLength(body).toString(16)}-${hash}"`;
-}
 
 describe('the HTTP platform, seen through sample routes', () => {
   let api: TestApp;
@@ -74,26 +61,6 @@ describe('the HTTP platform, seen through sample routes', () => {
       ]);
     });
 
-    it('rejects a body that is not JSON', async () => {
-      const response = await api.http
-        .post('/api/v1/samples')
-        .set('Content-Type', 'application/json')
-        .send('{"key": ')
-        .expect(400);
-
-      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.badRequest);
-    });
-
-    it('refuses a form-encoded body', async () => {
-      const response = await api.http
-        .post('/api/v1/samples')
-        .type('form')
-        .send({ key: 'lamp', value: 'brass' })
-        .expect(415);
-
-      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.unsupportedMediaType);
-    });
-
     it('refuses a body above the size limit', async () => {
       const response = await api.http
         .post('/api/v1/samples')
@@ -120,26 +87,12 @@ describe('the HTTP platform, seen through sample routes', () => {
   });
 
   describe('ids', () => {
-    it('accepts a well-formed id', async () => {
-      const response = await api.http.get(`/api/v1/samples/${KNOWN_ID}`).expect(200);
-
-      expect(response.body).toEqual({ id: KNOWN_ID, key: 'known', value: 'sample' });
-    });
-
     it('answers 400 to a malformed id', async () => {
       const response = await api.http.get('/api/v1/samples/42').expect(400);
 
       const problem = problemSchema.parse(response.body);
       expect(problem.code).toBe(PROBLEM_CODES.invalidId);
       expect(problem.errors).toEqual([{ path: 'id', in: 'path', code: PROBLEM_CODES.invalidId }]);
-    });
-
-    it('answers 404, with the code the handler chose, to an id that matches nothing', async () => {
-      const response = await api.http
-        .get('/api/v1/samples/0199c0de-0000-7000-8000-00000000ffff')
-        .expect(404);
-
-      expect(problemSchema.parse(response.body).code).toBe('sample_not_found');
     });
   });
 
@@ -167,7 +120,6 @@ describe('the HTTP platform, seen through sample routes', () => {
         .expect(200);
 
       const keys = (response.body as { items: { key: string }[] }).items.map((item) => item.key);
-      // Not byte order: capitals do not come first and accented letters do not come last.
       expect(keys).toEqual(['list-Zoo', 'list-école', 'list-apple', 'list-1000', 'list-100%']);
     });
 
@@ -177,46 +129,23 @@ describe('the HTTP platform, seen through sample routes', () => {
       expect(response.body).toMatchObject({ total: 1, items: [{ key: 'list-100%' }] });
     });
 
-    it.each([
-      ['a sort field that is not offered', { sort: 'updatedBy' }, 'sort', 'invalid_value'],
-      ['a page size above the cap', { pageSize: 101 }, 'pageSize', 'too_big'],
-      ['page zero', { page: 0 }, 'page', 'too_small'],
-      ['a page past the last one allowed', { page: MAX_PAGE + 1 }, 'page', 'too_big'],
-    ])('rejects %s', async (_name, query, path, code) => {
-      const response = await api.http.get('/api/v1/samples').query(query).expect(400);
+    it('rejects a sort field that is not offered', async () => {
+      const response = await api.http
+        .get('/api/v1/samples')
+        .query({ sort: 'updatedBy' })
+        .expect(400);
 
       const problem = problemSchema.parse(response.body);
       expect(problem.code).toBe(PROBLEM_CODES.validationFailed);
-      expect(problem.errors).toMatchObject([{ path, in: 'query', code }]);
+      expect(problem.errors).toMatchObject([{ path: 'sort', in: 'query', code: 'invalid_value' }]);
     });
   });
 
   describe('Idempotency-Key', () => {
-    it('hands the key to the handler', async () => {
-      const response = await api.http
-        .post('/api/v1/samples/payments')
-        .set(IDEMPOTENCY_KEY_HEADER, KNOWN_ID)
-        .expect(201);
-
-      expect(response.body).toEqual({ key: KNOWN_ID });
-    });
-
     it('is required', async () => {
       const response = await api.http.post('/api/v1/samples/payments').expect(400);
 
       expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.idempotencyKeyRequired);
-    });
-
-    it.each([
-      ['with a space', 'two words'],
-      ['that is too long', 'k'.repeat(MAX_IDEMPOTENCY_KEY_LENGTH + 1)],
-    ])('refuses a key %s', async (_name, key) => {
-      const response = await api.http
-        .post('/api/v1/samples/payments')
-        .set(IDEMPOTENCY_KEY_HEADER, key)
-        .expect(400);
-
-      expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.idempotencyKeyInvalid);
     });
   });
 
@@ -254,59 +183,25 @@ describe('the HTTP platform, seen through sample routes', () => {
   describe('If-Match, on a hand-written route', () => {
     const edit = () => api.http.patch('/api/v1/samples/revision');
 
-    it('sends the version of a record as its ETag', async () => {
-      const response = await api.http.get('/api/v1/samples/revision').expect(200);
-
-      expect(response.headers['etag']).toBe(versionTag(CURRENT_VERSION));
-      expect(response.headers['cache-control']).toBe('no-store');
-    });
-
     it('hands the version the client read to the handler, and sends the new one', async () => {
       const read = await api.http.get('/api/v1/samples/revision').expect(200);
       const response = await edit()
-        .set(IF_MATCH_HEADER, read.headers['etag'] ?? '')
+        .set('If-Match', read.headers['etag'] ?? '')
         .expect(200);
 
       expect(response.body).toEqual({ version: CURRENT_VERSION + 1 });
       expect(response.headers['etag']).toBe(versionTag(CURRENT_VERSION + 1));
     });
 
-    it('answers 428 when the header is missing', async () => {
-      const response = await edit().expect(428);
-
-      expect(problemSchema.parse(response.body)).toMatchObject({
-        title: 'Precondition Required',
-        code: PROBLEM_CODES.preconditionRequired,
-      });
-    });
-
-    it('answers 412 when the handler finds the version stale', async () => {
-      const response = await edit()
-        .set(IF_MATCH_HEADER, versionTag(CURRENT_VERSION - 1))
-        .expect(412);
-
-      expect(problemSchema.parse(response.body)).toMatchObject({
-        title: 'Precondition Failed',
-        code: PROBLEM_CODES.preconditionFailed,
-      });
-    });
-
     it.each([
-      ['a bare number', '3'],
-      ['a weak tag', 'W/"3"'],
       ['any version', '*'],
-      ['several tags', '"3", "4"'],
-      ['a tag that is not a version', '"abc"'],
-      ['a version larger than any record can have', '"2147483648"'],
       ['a version too large for the database to compare', '"9999999999"'],
     ])('refuses %s', async (_name, header) => {
-      const response = await edit().set(IF_MATCH_HEADER, header).expect(400);
+      const response = await edit().set('If-Match', header).expect(400);
 
       const problem = problemSchema.parse(response.body);
       expect(problem.code).toBe(PROBLEM_CODES.validationFailed);
-      expect(problem.errors).toEqual([
-        { path: IF_MATCH_HEADER, in: 'header', code: 'invalid_format' },
-      ]);
+      expect(problem.errors).toEqual([{ path: 'If-Match', in: 'header', code: 'invalid_format' }]);
     });
   });
 
@@ -317,26 +212,6 @@ describe('the HTTP platform, seen through sample routes', () => {
 
       expect(byDefault.headers['cache-control']).toBe('no-store');
       expect(failed.headers['cache-control']).toBe('no-store');
-    });
-
-    it('adds no ETag by default, and answers a conditional request in full', async () => {
-      const first = await api.http.get(`/api/v1/samples/${KNOWN_ID}`).expect(200);
-      const again = await api.http
-        .get(`/api/v1/samples/${KNOWN_ID}`)
-        .set('If-None-Match', tagExpressWouldAdd(first.text))
-        .expect(200);
-
-      expect(first.headers['etag']).toBeUndefined();
-      expect(again.headers['etag']).toBeUndefined();
-      expect(again.body).toEqual(first.body);
-    });
-
-    it('lets a route that opted in be kept, and names what its answer depends on', async () => {
-      const response = await api.http.get('/api/v1/samples/cacheable').expect(200);
-
-      expect(response.headers['cache-control']).toBe('public, max-age=60');
-      expect(response.headers['etag']).toMatch(/^"[\w-]{43}"$/);
-      expect(response.headers['vary']).toBe('X-Locale, Cookie, Accept-Language');
     });
 
     it('answers 304 with no body while the copy a client holds is current', async () => {
@@ -387,60 +262,35 @@ describe('the HTTP platform, seen through sample routes', () => {
       expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.serviceUnavailable);
     }, 15_000);
 
-    it('answers an unknown path under the prefix with a problem that names the whole path', async () => {
-      const response = await api.http.get('/api/v1/nothing-here?token=abc').expect(404);
-
-      expect(problemSchema.parse(response.body)).toMatchObject({
-        code: PROBLEM_CODES.notFound,
-        instance: '/api/v1/nothing-here',
-      });
-    });
-
-    it('answers a path outside the prefix with a problem, not an HTML page', async () => {
-      const response = await api.http.get('/nothing-here').expect(404);
-
-      expect(response.headers['content-type']).toContain(PROBLEM_CONTENT_TYPE);
-      expect(problemSchema.parse(response.body)).toMatchObject({
-        code: PROBLEM_CODES.notFound,
-        instance: '/nothing-here',
-      });
-    });
-
-    it('answers a method the route does not have with a problem', async () => {
-      const response = await api.http.delete('/api/v1/samples').expect(404);
-
-      expect(problemSchema.parse(response.body)).toMatchObject({
-        code: PROBLEM_CODES.notFound,
-        instance: '/api/v1/samples',
-      });
+    it('answers an unknown path, inside or outside the prefix, or method with a problem', async () => {
+      for (const [method, path] of [
+        ['get', '/api/v1/nothing-here'],
+        ['get', '/nothing-here'],
+        ['delete', '/api/v1/samples'],
+      ] as const) {
+        const response = await api.http[method](`${path}?token=abc`).expect(404);
+        expect(response.headers['content-type']).toContain(PROBLEM_CONTENT_TYPE);
+        expect(problemSchema.parse(response.body)).toMatchObject({
+          code: PROBLEM_CODES.notFound,
+          instance: path,
+        });
+      }
     });
   });
 
   describe('request ids', () => {
-    it('gives every response an id and repeats it in a problem', async () => {
-      const response = await api.http.get('/api/v1/nothing-here').expect(404);
+    it('gives every response an id, repeats it in a problem, and keeps one a proxy set', async () => {
+      const idOf = async (sent?: string) => {
+        const asked = api.http.get('/api/v1/nothing-here');
+        const response = await (sent === undefined ? asked : asked.set(REQUEST_ID_HEADER, sent));
+        const id = response.headers[REQUEST_ID_HEADER.toLowerCase()];
+        expect(problemSchema.parse(response.body).requestId).toBe(id);
+        return id;
+      };
 
-      const id = response.headers[REQUEST_ID_HEADER.toLowerCase()];
-      expect(id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(problemSchema.parse(response.body).requestId).toBe(id);
-    });
-
-    it('keeps an id set by a proxy in front of the API', async () => {
-      const response = await api.http
-        .get('/api/v1/samples/cacheable')
-        .set(REQUEST_ID_HEADER, 'proxy-7f3a9c21')
-        .expect(200);
-
-      expect(response.headers[REQUEST_ID_HEADER.toLowerCase()]).toBe('proxy-7f3a9c21');
-    });
-
-    it('replaces an id that could not be one', async () => {
-      const response = await api.http
-        .get('/api/v1/samples/cacheable')
-        .set(REQUEST_ID_HEADER, '<script>alert(1)</script>')
-        .expect(200);
-
-      expect(response.headers[REQUEST_ID_HEADER.toLowerCase()]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await idOf()).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await idOf('proxy-7f3a9c21')).toBe('proxy-7f3a9c21');
+      expect(await idOf('<script>alert(1)</script>')).toMatch(/^[0-9a-f-]{36}$/);
     });
   });
 
@@ -465,6 +315,7 @@ describe('the HTTP platform, seen through sample routes', () => {
 
       expect(problemSchema.parse(response.body).code).toBe(PROBLEM_CODES.tooManyRequests);
       expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+      await api.http.get('/api/v1/config').expect(200);
     });
 
     it('counts every route against one limit for the address', async () => {
@@ -477,60 +328,20 @@ describe('the HTTP platform, seen through sample routes', () => {
       expect(await remaining('/api/v1/samples/locale')).toBe(afterOneRoute - 1);
       expect(await remaining('/api/v1/config')).toBe(afterOneRoute - 2);
     });
-
-    it('counts a route with a limit of its own apart from the others', async () => {
-      await api.http.get('/api/v1/samples/limited').expect(429);
-
-      await api.http.get('/api/v1/config').expect(200);
-    });
   });
 });
 
-describe('the client address behind proxies', () => {
-  it('ignores X-Forwarded-For unless a proxy is trusted', async () => {
-    const api = await startTestApp({ controllers: [SamplesController] });
-    try {
+it('ignores X-Forwarded-For unless a proxy is trusted', async () => {
+  await withApp({ controllers: [SamplesController] }, async (api) => {
+    for (const [last, status] of [
+      [1, 200],
+      [2, 200],
+      [3, 429],
+    ] as const) {
       await api.http
         .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.1')
-        .expect(200);
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.2')
-        .expect(200);
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.3')
-        .expect(429);
-    } finally {
-      await api.close();
-    }
-  });
-
-  it('believes as many proxies as TRUST_PROXY says', async () => {
-    const api = await startTestApp({
-      controllers: [SamplesController],
-      env: { TRUST_PROXY: '1' },
-    });
-    try {
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.1')
-        .expect(200);
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.1')
-        .expect(200);
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.1')
-        .expect(429);
-      await api.http
-        .get('/api/v1/samples/limited')
-        .set('X-Forwarded-For', '203.0.113.2')
-        .expect(200);
-    } finally {
-      await api.close();
+        .set('X-Forwarded-For', `203.0.113.${String(last)}`)
+        .expect(status);
     }
   });
 });

@@ -11,7 +11,7 @@ import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../../../platform/auth/client.js';
 import type { CurrentUser } from '../../../platform/auth/current-user.js';
 import { Db } from '../../../platform/db/db.js';
-import { ProblemException } from '../../../platform/http/problem.js';
+import { notFound, ProblemException, refused } from '../../../platform/http/problem.js';
 import { AccountService } from '../users/account.service.js';
 import { AccountMailService } from './account-mail.service.js';
 import { hasSignedInFrom, isNewAddress } from '../events/auth-events.queries.js';
@@ -22,13 +22,14 @@ import { SessionsService, type NewSession } from '../sessions/sessions.service.j
 import { SignInThrottle, type Attempt } from './sign-in-throttle.js';
 import { TwoFactorService } from '../two-factor/two-factor.service.js';
 import {
+  ACCOUNT,
   findCredentials,
   findUser,
   holdPasswordHash,
   insertUser,
   renewPasswordHash,
   replacePassword,
-  type UserRow,
+  type AccountRow,
 } from '../users/users.queries.js';
 
 export type SignInOutcome =
@@ -54,7 +55,7 @@ export class AuthService {
     private readonly twoFactor: TwoFactorService,
   ) {}
 
-  /** With mail the answer is the same whether or not the address has an account. */
+  /** With mail, the answer never tells whether the address has an account. */
   async signUp(
     body: SignUp,
     locale: string,
@@ -80,9 +81,8 @@ export class AuthService {
         return { next: 'confirm_email' };
       }
       if (id === undefined) {
-        // Says that the address has an account. Without mail there is no other
-        // way to tell the person who typed it; the route is limited for it.
-        throw new ProblemException(409, IDENTITY_PROBLEM_CODES.emailTaken);
+        // Reveals the account; without mail there is no other way, so the route is throttled.
+        throw refused(IDENTITY_PROBLEM_CODES.emailTaken);
       }
       if (presentedToken !== undefined) await this.sessions.endPresented(presentedToken);
       await this.events.record({ type: 'signed_up', userId: id, client });
@@ -92,9 +92,8 @@ export class AuthService {
   }
 
   /**
-   * A wrong password and an unknown address get the same answer after the same work. The
-   * session the device already had ends: a token from before signing in never becomes one from
-   * after it.
+   * An unknown address gets the same answer after the same work as a wrong password. The session
+   * the device already had ends, against session fixation.
    */
   async signIn(
     body: SignIn,
@@ -102,7 +101,7 @@ export class AuthService {
     presentedToken: string | undefined,
   ): Promise<SignInOutcome> {
     const attempt = await this.startAttempt(body.email, client);
-    const found = await findCredentials(this.db.tx, body);
+    const found = await findCredentials(this.db.tx, body, 'userId', 'status', 'passwordHash');
     const isRight = await this.passwords.verify(body.password, found?.passwordHash);
     if (!found || !isRight) {
       await this.events.record({ type: 'sign_in_failed', userId: found?.userId ?? null, client });
@@ -118,15 +117,14 @@ export class AuthService {
       ? await this.passwords.hash(body.password)
       : undefined;
     return this.db.transaction(async () => {
-      // Checking took a moment. A password changed or reset meanwhile must
-      // neither be written over nor be followed by a session of the old one.
+      // The password may have changed while this one was checked.
       if (!(await holdPasswordHash(this.db.tx, found.userId, found.passwordHash))) {
         throw invalidCredentials(401);
       }
       if (renewedHash !== undefined) {
         await renewPasswordHash(this.db.tx, found.userId, renewedHash);
       }
-      const user = await findUser(this.db.tx, found.userId);
+      const user = await findUser(this.db.tx, found.userId, ...ACCOUNT, 'twoFactorEnabled');
       if (!user) throw invalidCredentials(401);
       if (await this.twoFactor.isAskedOf(user)) {
         return { next: 'enter_code', challenge: await this.twoFactor.challenge(user.id) };
@@ -146,7 +144,7 @@ export class AuthService {
   }
 
   private async complete(
-    user: UserRow,
+    user: AccountRow,
     twoFactorEnabled: boolean,
     client: ClientInfo,
     presentedToken: string | undefined,
@@ -179,8 +177,8 @@ export class AuthService {
     body: ConfirmPassword,
     client: ClientInfo,
   ): Promise<void> {
-    const found = await findCredentials(this.db.tx, user);
-    // 403, not 401: the person is signed in, and stays so.
+    const found = await findCredentials(this.db.tx, user, 'email', 'passwordHash');
+    // 403, not 401: the person stays signed in.
     if (!found) throw invalidCredentials(403);
     const attempt = await this.startAttempt(found.email, client);
     if (!(await this.passwords.verify(body.password, found.passwordHash))) {
@@ -191,8 +189,8 @@ export class AuthService {
   }
 
   async changePassword(user: CurrentUser, body: ChangePassword, client: ClientInfo): Promise<void> {
-    const found = await findCredentials(this.db.tx, user);
-    if (!found) throw new ProblemException(404, PROBLEM_CODES.notFound);
+    const found = await findCredentials(this.db.tx, user, 'email');
+    if (!found) throw notFound();
     const { email } = found;
     refuseEmailInPassword(body.newPassword, email, 'newPassword');
     const passwordHash = await this.passwords.hash(body.newPassword);

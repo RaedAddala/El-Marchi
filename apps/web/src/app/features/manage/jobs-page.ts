@@ -2,15 +2,15 @@ import { Component, inject, input } from '@angular/core';
 import { failedJobSchema, pageSchema } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Api, apiResource } from '../../core/api/api';
-import { Formats } from '../../core/i18n/formats';
 import { Button } from '../../ui/button';
-import { injectActing } from './act';
-import { pageNumber } from './filters';
-import { ListFrame } from './list-frame';
+import { injectActing } from '../../core/act';
+import { pageNumber } from '../../ui/pagination';
+import { ListFrame } from '../../core/list-frame';
+import { Moment } from '../../core/moment';
 
 @Component({
   selector: 'app-jobs-page',
-  imports: [Button, ListFrame, TranslocoPipe],
+  imports: [Button, ListFrame, Moment, TranslocoPipe],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3 pb-2">
       <h1 class="text-section">{{ 'manage.pages.jobs' | transloco }}</h1>
@@ -27,14 +27,14 @@ import { ListFrame } from './list-frame';
           <tr>
             <th scope="col">{{ 'manage.jobs.job' | transloco }}</th>
             <th scope="col">{{ 'manage.jobs.reason' | transloco }}</th>
-            <th scope="col">{{ 'manage.when' | transloco }}</th>
+            <th scope="col">{{ 'activity.when' | transloco }}</th>
             <td></td>
           </tr>
         </thead>
         <tbody>
           @for (job of jobs.value()?.items; track job.id) {
             <tr>
-              <th scope="row" class="text-base! text-ink!">
+              <th scope="row">
                 <bdi dir="ltr">{{ job.job }}</bdi>
               </th>
               <td class="max-w-md">
@@ -44,7 +44,7 @@ import { ListFrame } from './list-frame';
                 }}</span>
               </td>
               <td class="whitespace-nowrap">
-                <time [dateTime]="job.failedAt">{{ formats.dateTime(job.failedAt) }}</time>
+                <app-moment [at]="job.failedAt" />
               </td>
               <td>
                 <div class="flex gap-1">
@@ -73,16 +73,14 @@ import { ListFrame } from './list-frame';
     </app-list-frame>
   `,
 })
-export class JobsPage {
+export default class JobsPage {
   readonly page = input<string>();
   private readonly api = inject(Api);
-  protected readonly formats = inject(Formats);
   protected readonly acting = injectActing();
-  protected readonly jobs = apiResource(
-    pageSchema(failedJobSchema),
-    () => ({ path: '/jobs/failed', query: { page: pageNumber(this.page()) } }),
-    { sameWhile: () => true },
-  );
+  protected readonly jobs = apiResource(pageSchema(failedJobSchema), () => ({
+    path: '/jobs/failed',
+    query: { page: pageNumber(this.page()) },
+  }));
 
   protected async retry(ids?: string[]): Promise<void> {
     await this.acting.run(

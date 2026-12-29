@@ -1,20 +1,14 @@
-import {
-  ORDER_PROBLEM_CODES,
-  PAYMENT_PROBLEM_CODES,
-  PROBLEM_CODES,
-  type PaymentPage,
-} from '@el-marchi/contracts';
+import { ORDER_PROBLEM_CODES, type PaymentPage } from '@el-marchi/contracts';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import * as z from 'zod';
 import { InjectConfig, type Config } from '../../platform/config/config.js';
 import { Db } from '../../platform/db/db.js';
-import { describeError, ProblemException } from '../../platform/http/problem.js';
-import { defineJob } from '../../platform/jobs/job.js';
+import { describeError, notFound, refused } from '../../platform/http/problem.js';
 import { Jobs } from '../../platform/jobs/jobs.service.js';
 import { OrdersService } from '../orders/index.js';
 import { PaymentMethods } from './payment-methods.js';
-import type { WebhookMessage } from './payment-provider.js';
+import { unavailable, type WebhookMessage } from './payment-provider.js';
 import {
   findPayment,
   findPaymentByRef,
@@ -24,11 +18,10 @@ import {
   type PaymentRow,
 } from './payments.queries.js';
 
-const reconciliation = defineJob('payment_reconciliation', z.object({}));
+const reconciliation = { name: 'payment_reconciliation', schema: z.object({}) };
 
-/** Stripe opens no page for less than 30. */
+/** Stripe's minimum is 30. */
 const SHORTEST_PAGE_MS = 31 * 60_000;
-/** A payment can be made in the last second, and the provider be out of reach just then. */
 const STILL_ASKED_MS = 24 * 60 * 60_000;
 
 @Injectable()
@@ -48,15 +41,14 @@ export class PaymentsService implements OnModuleInit {
     this.jobs.handle(reconciliation, () => this.reconcile(), { cron: '*/5 * * * *' });
   }
 
-  /** The page to pay on: the same one until it is paid or the time is over. */
   async start(userId: string, orderId: string): Promise<PaymentPage> {
     const order = await this.orders.readPayable(userId, orderId);
-    const known = await findPayment(this.db.tx, orderId);
+    const known = await findPayment(this.db.tx, orderId, 'url');
     if (known) return { url: known.url };
 
     const { paymentMethod, totalMinor: amountMinor, currency } = order;
     const provider = this.methods.findOnline(paymentMethod);
-    if (!provider) throw new ProblemException(409, ORDER_PROBLEM_CODES.paymentUnavailable);
+    if (!provider) throw refused(ORDER_PROBLEM_CODES.paymentUnavailable);
     const { publicOrigin } = this.config;
     const page = this.pageOf(order);
     const expiresAt = new Date(Math.max(order.payBy.getTime(), Date.now() + SHORTEST_PAGE_MS));
@@ -71,28 +63,24 @@ export class PaymentsService implements OnModuleInit {
         cancelUrl: page,
         webhookUrl: `${publicOrigin}/api/v1/payments/webhooks/${provider.id}`,
       })
-      .catch((cause: unknown) => {
-        throw new ProblemException(503, PAYMENT_PROBLEM_CODES.providerUnavailable, { cause });
-      });
+      .catch(unavailable);
     await this.db.transaction(async () => {
       const payment = { orderId, provider: provider.id, ...started, amountMinor, currency };
       if (await insertPayment(this.db.tx, { ...payment, expiresAt })) {
         await this.orders.waitUntil(orderId, expiresAt);
       }
     });
-    // A second click may have been faster; its page is the one the store knows.
-    return { url: (await findPayment(this.db.tx, orderId))?.url ?? started.url };
+    return { url: (await findPayment(this.db.tx, orderId, 'url'))?.url ?? started.url };
   }
 
-  /** Answers with the payment it was about, if it is one of ours. */
   async hear(providerId: string, message: WebhookMessage): Promise<PaymentRow | undefined> {
     const provider = this.methods.findOnline(providerId);
-    if (!provider) throw new ProblemException(404, PROBLEM_CODES.notFound);
+    if (!provider) throw notFound();
     const ref = provider.readWebhook(message);
     return ref === undefined ? undefined : findPaymentByRef(this.db.tx, providerId, ref);
   }
 
-  /** The one place where an order becomes paid online: the provider itself was asked. */
+  /** The only place where an order becomes paid online. */
   async refresh(payment: PaymentRow): Promise<void> {
     const provider = this.methods.findOnline(payment.provider);
     if (payment.paidAt || !provider) return;
@@ -109,7 +97,6 @@ export class PaymentsService implements OnModuleInit {
     });
   }
 
-  /** For whoever can do nothing about a provider that is out of reach. It is asked again later. */
   async refreshQuietly(payment: PaymentRow): Promise<void> {
     try {
       await this.refresh(payment);
@@ -119,11 +106,10 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  /** Where to send a customer whose browser brings the message. */
   async pageAfter(payment: PaymentRow | undefined): Promise<string> {
-    const orders = payment && (await this.orders.readFacts([payment.orderId]));
-    const order = orders?.get(payment?.orderId ?? '');
-    return order ? `${this.pageOf(order)}?returned=true` : this.config.publicOrigin;
+    const id = payment?.orderId;
+    const locale = id && (await this.orders.localeOf(id));
+    return locale ? `${this.pageOf({ id, locale })}?returned=true` : this.config.publicOrigin;
   }
 
   private pageOf({ id, locale }: { readonly id: string; readonly locale: string }): string {

@@ -5,16 +5,14 @@ import {
   addressSchema,
   IDEMPOTENCY_KEY_HEADER,
   MAX_ADDRESSES,
-  ORDER_PROBLEM_CODES,
-  orderSchema,
   pageSchema,
+  placedOrderSchema,
   quoteSchema,
 } from '@el-marchi/contracts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AddressForm } from '../../core/address-form';
 import { AddressText } from '../../core/address-text';
 import { Api, apiResource } from '../../core/api/api';
-import { problemOf } from '../../core/api/problem';
 import { CartStore } from '../../core/cart';
 import { Head } from '../../core/head';
 import { Formats } from '../../core/i18n/formats';
@@ -22,10 +20,8 @@ import { Language } from '../../core/i18n/language';
 import { ProblemTexts } from '../../core/i18n/problem-texts';
 import { OnlinePayment } from '../../core/online-payment';
 import { Button } from '../../ui/button';
-import { Link } from '../../ui/link';
 import { Notice } from '../../ui/notice';
-import { Price } from '../../ui/price';
-import { Skeleton } from '../../ui/skeleton';
+import { Price } from '../../core/price';
 import { StateMessage } from '../../ui/state-message';
 
 @Component({
@@ -34,17 +30,15 @@ import { StateMessage } from '../../ui/state-message';
     AddressForm,
     AddressText,
     Button,
-    Link,
     Notice,
     Price,
     RouterLink,
-    Skeleton,
     StateMessage,
     TranslocoPipe,
   ],
   templateUrl: './checkout-page.html',
 })
-export class CheckoutPage {
+export default class CheckoutPage {
   protected readonly language = inject(Language);
   protected readonly formats = inject(Formats);
   protected readonly cart = inject(CartStore);
@@ -53,18 +47,15 @@ export class CheckoutPage {
   private readonly problems = inject(ProblemTexts);
 
   protected readonly most = MAX_ADDRESSES;
-  protected readonly codes = ORDER_PROBLEM_CODES;
-  /** The same for each try, so that a second one after a lost answer orders nothing twice. */
+  /** The same for each try, so that a retry orders nothing twice. */
   private readonly key = crypto.randomUUID();
 
-  protected readonly addresses = apiResource(
-    pageSchema(addressSchema),
-    () => ({ path: '/me/addresses', query: { pageSize: MAX_ADDRESSES } }),
-    { sameWhile: () => true },
-  );
+  protected readonly addresses = apiResource(pageSchema(addressSchema), () => ({
+    path: '/me/addresses',
+    query: { pageSize: MAX_ADDRESSES },
+  }));
   protected readonly isAdding = signal(false);
   private readonly added = signal<string | undefined>(undefined);
-  /** The newest, until another one is chosen. */
   protected readonly addressId = linkedSignal<Address[] | undefined, string | undefined>({
     source: () => this.addresses.value()?.items,
     computation: (items, before) =>
@@ -101,7 +92,7 @@ export class CheckoutPage {
     inject(Head).setTitle('checkout.title', { isPublic: false });
   }
 
-  protected use({ id }: Address): void {
+  protected use(id: string): void {
     this.added.set(id);
     this.isAdding.set(false);
     this.addresses.reload();
@@ -120,18 +111,16 @@ export class CheckoutPage {
     try {
       const wanted = { addressId, paymentMethod, total: quote.total.amount };
       const headers = { [IDEMPOTENCY_KEY_HEADER]: this.key };
-      const order = await this.api.send('POST', '/me/orders', wanted, orderSchema, headers);
+      const order = await this.api.send('POST', '/me/orders', wanted, placedOrderSchema, headers);
       this.cart.load();
       await this.router.navigate(this.language.home().concat('account', 'orders', order.id), {
         queryParams: order.canBePaid ? {} : { placed: true },
         replaceUrl: true,
       });
-      // From there, so that the order is what one comes back to.
       if (order.canBePaid) await this.payment.open(order.id);
     } catch (error) {
-      this.problem.set(this.problems.of(problemOf(error)));
+      this.problem.set(this.problems.of(error));
       this.isPlacing.set(false);
-      // What it was refused for is in the new answer.
       this.cart.load();
     }
   }

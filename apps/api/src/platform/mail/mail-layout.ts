@@ -47,10 +47,7 @@ const tableOf = (rows: readonly MailRow[]): string =>
     })
     .join('')}</table>`;
 
-/**
- * A table and inline styles, because that is what mail programs agree on. Nothing is loaded
- * from anywhere, so opening it tells nobody.
- */
+/** Tables and inline styles, for mail programs. Nothing remote: opening a mail tells nobody. */
 export function toHtml(mail: MailContent): string {
   const dir = findLocale(mail.locale)?.dir ?? 'ltr';
   const paragraph = (content: string, style = ''): string =>

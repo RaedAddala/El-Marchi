@@ -52,6 +52,8 @@ export type ConfirmEmail = z.infer<typeof confirmEmailSchema>;
 
 export const TWO_FACTOR_CODE_LENGTH = 6;
 
-export const verifyCodeSchema = z.object({ code: z.string().check(z.regex(/^\d{6}$/)) });
+export const verifyCodeSchema = z.object({
+  code: z.string().check(z.regex(new RegExp(`^\\d{${TWO_FACTOR_CODE_LENGTH}}$`))),
+});
 
 export type VerifyCode = z.infer<typeof verifyCodeSchema>;

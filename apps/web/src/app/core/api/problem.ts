@@ -14,7 +14,6 @@ export class ApiProblem extends Error {
     status: number,
     problem?: Problem,
     options?: ErrorOptions,
-    /** Seconds, when the API says how long to wait. */
     readonly retryAfter?: number,
   ) {
     super(problem?.code ?? UNREACHABLE, options);
@@ -31,7 +30,7 @@ export class ApiProblem extends Error {
 
 export function problemOf(error: unknown): ApiProblem {
   if (error instanceof ApiProblem) return error;
-  // A resource wraps what is not an `Error`, as the errors of HttpClient.
+  // A resource wraps what is not an `Error`, such as those of HttpClient.
   const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
   if (cause instanceof HttpErrorResponse) {
     const problem = problemSchema.safeParse(cause.error);

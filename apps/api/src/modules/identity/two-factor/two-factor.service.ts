@@ -11,7 +11,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { ClientInfo } from '../../../platform/auth/client.js';
 import type { CurrentUser } from '../../../platform/auth/current-user.js';
 import { Db } from '../../../platform/db/db.js';
-import { ProblemException } from '../../../platform/http/problem.js';
+import { notFound, ProblemException, refused } from '../../../platform/http/problem.js';
 import { TwoFactorSetting } from './two-factor.setting.js';
 import { AccountMailService, CODE_MINUTES } from '../auth/account-mail.service.js';
 import { AuthEventsService } from '../events/auth-events.service.js';
@@ -28,7 +28,14 @@ import { mailDisabled } from '../auth/email.service.js';
 import { hashToken, newToken } from '../../../platform/auth/tokens.js';
 import type { NewSession } from '../sessions/sessions.service.js';
 import { SignInThrottle } from '../auth/sign-in-throttle.js';
-import { findUser, markEmailVerified, updateUser, type UserRow } from '../users/users.queries.js';
+import {
+  ACCOUNT,
+  findUser,
+  markEmailVerified,
+  updateUser,
+  type AccountRow,
+  type UserRow,
+} from '../users/users.queries.js';
 
 const MAX_ATTEMPTS = 5;
 const MAX_CODES = 4;
@@ -75,17 +82,14 @@ export class TwoFactorService {
     return { token, expiresAt };
   }
 
-  /**
-   * Wrong codes are counted for this sign-in and for the person, so that someone with the
-   * password cannot go on guessing in new sign-ins.
-   */
+  /** Also counted for the person, so that a new sign-in brings no new guesses. */
   async verify<Result>(
     { token, code }: { readonly token: string | undefined; readonly code: string },
     client: ClientInfo,
-    complete: (user: UserRow) => Promise<Result>,
+    complete: (user: AccountRow) => Promise<Result>,
   ): Promise<Result> {
     const tokenHash = hashToken(token ?? '');
-    const waiting = await findChallenge(this.db.tx, tokenHash);
+    const waiting = await findChallenge(this.db.tx, tokenHash, 'userId');
     if (!waiting) throw challengeExpired();
     const attempt = await this.throttle.start(`code:${waiting.userId}`, client.address, () =>
       Promise.resolve(false),
@@ -110,11 +114,10 @@ export class TwoFactorService {
     }
 
     const result = await this.db.transaction(async () => {
-      // Taken first: whoever ends this person's sign-ins meanwhile has then either done so or waits.
+      // First: whoever ends this person's sign-ins meanwhile is then done, or waits.
       if (!(await takeChallenge(this.db.tx, challenge.id))) throw challengeExpired();
-      // The code came by mail, so whoever entered it reads that address.
       await markEmailVerified(this.db.tx, challenge.userId);
-      const user = await findUser(this.db.tx, challenge.userId);
+      const user = await findUser(this.db.tx, challenge.userId, ...ACCOUNT, 'status');
       if (user?.status !== 'active') throw challengeExpired();
       return complete(user);
     });
@@ -123,7 +126,14 @@ export class TwoFactorService {
   }
 
   async resend(token: string | undefined): Promise<void> {
-    const challenge = await findChallenge(this.db.tx, hashToken(token ?? ''));
+    const challenge = await findChallenge(
+      this.db.tx,
+      hashToken(token ?? ''),
+      'id',
+      'codesSent',
+      'lastSentAt',
+      'expiresAt',
+    );
     if (!challenge) throw challengeExpired();
     await this.db.transaction(async () => {
       const now = Date.now();
@@ -149,15 +159,23 @@ export class TwoFactorService {
   ): Promise<void> {
     const mode = await this.setting.mode();
     if (mode === 'off') {
-      throw new ProblemException(409, IDENTITY_PROBLEM_CODES.twoFactorUnavailable);
+      throw refused(IDENTITY_PROBLEM_CODES.twoFactorUnavailable);
     }
     await this.db.transaction(async () => {
-      const user = await findUser(this.db.tx, id);
-      if (!user) throw new ProblemException(404, PROBLEM_CODES.notFound);
+      const user = await findUser(
+        this.db.tx,
+        id,
+        'id',
+        'email',
+        'emailVerifiedAt',
+        'roles',
+        'twoFactorEnabled',
+      );
+      if (!user) throw notFound();
       if (!enabled && mode === 'required' && isStaff(user.roles)) {
-        throw new ProblemException(409, IDENTITY_PROBLEM_CODES.twoFactorRequired);
+        throw refused(IDENTITY_PROBLEM_CODES.twoFactorRequired);
       }
-      // A code sent to an address with a typing error would lock its owner out.
+      // A mistyped address would lock its owner out.
       if (enabled) this.requireVerified(user);
       if (user.twoFactorEnabled === enabled) return;
       await updateUser(this.db.tx, id, { twoFactorEnabled: enabled });
@@ -179,10 +197,10 @@ export class TwoFactorService {
     if (!this.setting.isAvailable) throw mailDisabled();
     return this.db.transaction(async () => {
       if (twoFactor === 'required') {
-        const user = await findUser(this.db.tx, actor.id);
+        const user = await findUser(this.db.tx, actor.id, 'emailVerifiedAt');
         if (user) this.requireVerified(user);
       }
-      await this.setting.change(twoFactor, actor.id);
+      await this.setting.change(twoFactor);
       await this.events.record({
         type: 'security_settings_changed',
         userId: actor.id,
@@ -193,8 +211,8 @@ export class TwoFactorService {
     });
   }
 
-  private requireVerified(user: UserRow): void {
+  private requireVerified(user: Pick<UserRow, 'emailVerifiedAt'>): void {
     if (user.emailVerifiedAt) return;
-    throw new ProblemException(409, IDENTITY_PROBLEM_CODES.emailNotVerified);
+    throw refused(IDENTITY_PROBLEM_CODES.emailNotVerified);
   }
 }

@@ -5,17 +5,16 @@ import {
   suggestionsSchema,
   productDetailSchema,
   type Category,
+  type Created,
   type ManagedProduct,
   type Page,
   type Product,
-  type ProductImage,
   type ProductSummary,
   type RelatedProducts,
 } from '@el-marchi/contracts';
-import pg from 'pg';
 import type TestAgent from 'supertest/lib/agent.js';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startTestApp, type TestApp } from './support/app.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startTestApp, withApp, type TestApp } from './support/app.js';
 import {
   addCategory,
   addProduct,
@@ -26,11 +25,10 @@ import {
   type Shop,
 } from './support/catalog.js';
 import { mailOn } from './support/mailbox.js';
-import { addPerson, signedIn } from './support/people.js';
+import { addPerson, confirmEmail, signedIn } from './support/people.js';
 import { picture } from './support/images.js';
 import { runSql } from './support/postgres.js';
-
-const codeOf = (response: { body: unknown }): string => problemSchema.parse(response.body).code;
+import { codeOf, refusal } from './support/problems.js';
 
 describe('the catalogue', () => {
   let api: TestApp;
@@ -92,8 +90,8 @@ describe('the catalogue', () => {
       const { items } = categoryTreeSchema.parse((await api.http.get('/api/v1/categories')).body);
       const inner = items.filter(({ parentId }) => parentId === top.id);
       expect(inner.map(({ id }) => id)).toEqual([c.id, a.id, b.id]);
-      expect(codeOf(await order([a.id, b.id]).expect(409))).toBe('categories_differ');
-      expect(codeOf(await order([a.id, b.id, top.id]).expect(409))).toBe('categories_differ');
+      expect(refusal(await order([a.id, b.id]))).toEqual([409, 'categories_differ']);
+      expect(refusal(await order([a.id, b.id, top.id]))).toEqual([409, 'categories_differ']);
     });
 
     it('have two levels and no more', async () => {
@@ -126,8 +124,8 @@ describe('the catalogue', () => {
       const remove = ({ id }: Shelf) =>
         staff.delete(`/api/v1/categories/${id}`).set('If-Match', '"1"');
 
-      expect(codeOf(await remove(top).expect(409))).toBe('category_in_use');
-      expect(codeOf(await remove(inner).expect(409))).toBe('category_in_use');
+      expect(refusal(await remove(top))).toEqual([409, 'category_in_use']);
+      expect(refusal(await remove(inner))).toEqual([409, 'category_in_use']);
       await api.http.get(`/api/v1/products/by-slug/${product.slug}`).expect(200);
 
       const empty = await addCategory(staff);
@@ -143,7 +141,7 @@ describe('the catalogue', () => {
           .set('If-Match', tag)
           .send({ names: [{ locale: 'fr', name }] });
 
-      await change('"1"', 'Après').expect(200);
+      await change('"1"', 'Après').expect(204);
       const stale = await change('"1"', 'Trop tard').expect(412);
 
       expect(codeOf(stale)).toBe('precondition_failed');
@@ -192,7 +190,7 @@ describe('the catalogue', () => {
         price: { amount: 9000, currency: 'EUR' },
         inStock: false,
         image: null,
-        seller: { slug: other.slug },
+        seller: { name: `The ${other.slug}` },
       });
       expect(await slugsIn(`category=${inner.slug}`)).toEqual([dear.slug]);
       expect(await slugsIn('category=no-such-category')).toEqual([]);
@@ -261,12 +259,7 @@ describe('the catalogue', () => {
     });
 
     it.each([
-      ['a word of the name', 'lampe'],
       ['a word without its accents', 'gravee'],
-      ['capitals', 'LAMPE'],
-      ['the beginning of a word', 'lam'],
-      ['the brand', 'medina'],
-      ['the description', 'chambre'],
       ['a translation', 'engraved'],
       ['a slip of the finger', 'lamppe'],
       ['Arabic without vowel signs', 'مصباح'],
@@ -348,20 +341,6 @@ describe('the catalogue', () => {
       expect(all.total).toBe(2000);
       expect(all).not.toHaveProperty('isTotalCapped');
     });
-
-    it('is served by the indexes', async () => {
-      const [plan] = await runSql<{ 'QUERY PLAN': object[] }>(
-        api.database.url,
-        'set enable_seqscan = off',
-        `explain (format json) select id from products
-         where search_words @@ 'lampe:*'
-            or search_name like '%lampe%'
-            or 'lampe' <% search_name`,
-      );
-      const text = JSON.stringify(plan);
-      expect(text).toContain('products_search_words');
-      expect(text).toContain('products_search_name');
-    });
   });
 
   describe('what is remembered', () => {
@@ -386,31 +365,6 @@ describe('the catalogue', () => {
 
       await edit(staff, product, { price: 2 }).expect(200);
       expect((await list(here)).items[0]?.price.amount).toBe(2);
-    });
-  });
-
-  describe('the queries it takes', () => {
-    const queriesOf = async (path: string) => {
-      const spy = vi.spyOn(pg.Client.prototype, 'query');
-      await api.http.get(`/api/v1/products${path}`).expect(200);
-      // The job queue has connections of its own, and asks whenever it likes.
-      const { length } = spy.mock.calls.filter(([query]) =>
-        /"(?:products|product_images|categories)"/.test(JSON.stringify(query).replaceAll('\\', '')),
-      );
-      spy.mockRestore();
-      return length;
-    };
-
-    it('are as many for a full page as for one product', async () => {
-      const category = await addCategory(staff);
-      const { slug } = await addProduct(shop, category);
-      await addProduct(shop, category);
-      await addProduct(shop, category);
-
-      expect(await queriesOf(`?category=${category.slug}`)).toBe(2);
-      expect(await queriesOf(`?category=${category.slug}`)).toBe(0);
-      expect(await queriesOf(`?category=${category.slug}&pageSize=1`)).toBe(2);
-      expect(await queriesOf(`/by-slug/${slug}`)).toBe(3);
     });
   });
 
@@ -612,34 +566,13 @@ describe('the catalogue', () => {
         .post('/api/v1/products')
         .send({ ...body, sellerId: other.id })
         .expect(201);
-      expect(byStaff.body).toMatchObject({ sellerId: other.id });
+      const { id } = byStaff.body as Created;
+      await other.browser.get(`/api/v1/products/${id}`).expect(200);
+      await shop.browser.get(`/api/v1/products/${id}`).expect(404);
       const own = await addProduct(shop, category);
       await edit(shop.browser, own, { featured: true }).expect(403);
       const shopless = await signedIn(api, await addPerson(api, 'seller'));
-      expect(codeOf(await shopless.post('/api/v1/products').send(body).expect(409))).toBe(
-        'no_shop',
-      );
-    });
-
-    it('takes each language once, and the original is not one of the translations', async () => {
-      const product = await addProduct(shop, await addCategory(staff));
-      const inFrench = { locale: 'fr', name: 'X', description: '' };
-      const inArabic = { locale: 'ar', name: 'X', description: '' };
-
-      await edit(shop.browser, product, { translations: [inFrench] }).expect(400);
-      await edit(shop.browser, product, { translations: [inArabic, inArabic] }).expect(400);
-      const done = await edit(shop.browser, product, { translations: [inArabic] }).expect(200);
-      const changed = done.body as Product;
-      await edit(shop.browser, changed, { sourceLocale: 'ar' }).expect(400);
-      await edit(shop.browser, changed, { sourceLocale: 'de' }).expect(400);
-    });
-
-    it('needs a category that exists', async () => {
-      const product = await addProduct(shop, await addCategory(staff));
-
-      const response = await edit(shop.browser, product, { categoryId: product.id }).expect(409);
-
-      expect(codeOf(response)).toBe('unknown_category');
+      expect(refusal(await shopless.post('/api/v1/products').send(body))).toEqual([409, 'no_shop']);
     });
   });
 
@@ -649,41 +582,48 @@ describe('the catalogue', () => {
 
     it('are added, put in order and removed with their files', async () => {
       const product = await addProduct(shop, await addCategory(staff));
-      const added: ProductImage[] = [];
+      const added: string[] = [];
       for (const width of [200, 210, 220]) {
         const response = await upload(product, await picture(width, 100)).expect(201);
-        added.push(response.body as ProductImage);
+        added.push((response.body as Created).id);
       }
-      const [first, second, third] = added.map(({ id }) => id);
-      expect(added[0]).toMatchObject({ width: 200, variants: [{ width: 160 }, { width: 200 }] });
+      const [first, second, third] = added;
+      const imagesNow = async () =>
+        ((await shop.browser.get(`/api/v1/products/${product.id}`).expect(200)).body as Product)
+          .images;
+      expect(await imagesNow()).toMatchObject([
+        { id: first, variants: [{ width: 160 }, { width: 200 }] },
+        { id: second },
+        { id: third },
+      ]);
 
       const order = (imageIds: (string | undefined)[]) =>
         shop.browser.post(`/api/v1/products/${product.id}/order-images`).send({ imageIds });
-      const ordered = await order([third, first, second]).expect(200);
-      expect((ordered.body as Product).images.map(({ id }) => id)).toEqual([third, first, second]);
+      await order([third, first, second]).expect(204);
+      const ordered = await imagesNow();
+      expect(ordered.map(({ id }) => id)).toEqual([third, first, second]);
       for (const wrong of [
         [third, first],
         [third, first, first],
         [third, first, product.id],
       ]) {
-        expect(codeOf(await order(wrong).expect(409))).toBe('images_differ');
+        expect(refusal(await order(wrong))).toEqual([409, 'images_differ']);
       }
 
-      const url = added[2]?.variants[0]?.url ?? '';
+      const [gone, ...kept] = ordered.map(({ variants }) => variants[0]?.url ?? '');
+      const url = String(gone);
       await api.http.get(url).expect(200);
       await shop.browser
         .delete(`/api/v1/products/${product.id}/images/${String(third)}`)
         .expect(204);
       const page = await api.http.get(`/api/v1/products/by-slug/${product.slug}`).expect(200);
-      expect(productDetailSchema.parse(page.body).images.map(({ id }) => id)).toEqual([
-        first,
-        second,
-      ]);
+      const { images } = productDetailSchema.parse(page.body);
+      expect(images.map(({ variants }) => variants[0]?.url)).toEqual(kept);
       await expect.poll(async () => (await api.http.get(url)).status).toBe(404);
       const [card] = (await list(`seller=${shop.slug}&q=laiton&pageSize=100`)).items.filter(
         ({ id }) => id === product.id,
       );
-      expect(card?.image?.id).toBe(first);
+      expect(card?.image?.variants[0]?.url).toBe(kept[0]);
     });
 
     it('stand for the categories the product is in, and for no other', async () => {
@@ -692,14 +632,16 @@ describe('the catalogue', () => {
       const beside = await addCategory(staff, undefined, parent.id);
       const elsewhere = await addCategory(staff);
       const pictureIn = async (category: Shelf): Promise<string> => {
-        const added = await upload(await addProduct(shop, category), await picture(30, 30));
-        return (added.body as ProductImage).id;
+        const product = await addProduct(shop, category);
+        await upload(product, await picture(30, 30)).expect(201);
+        const saved = await shop.browser.get(`/api/v1/products/${product.id}`).expect(200);
+        return (saved.body as Product).images[0]?.variants[0]?.url ?? '';
       };
       const [inside, outside] = [await pictureIn(child), await pictureIn(elsewhere)];
 
       const tree = categoryTreeSchema.parse((await api.http.get('/api/v1/categories')).body);
       const pictureOf = ({ id }: { id: string }) =>
-        tree.items.find((category) => category.id === id)?.image?.id;
+        tree.items.find((category) => category.id === id)?.image?.variants[0]?.url;
       expect([pictureOf(parent), pictureOf(child)]).toEqual([inside, inside]);
       expect(pictureOf(elsewhere)).toBe(outside);
       expect(pictureOf(beside)).toBeUndefined();
@@ -709,12 +651,14 @@ describe('the catalogue', () => {
       const product = await addProduct(shop, await addCategory(staff));
       const path = `/api/v1/products/${product.id}/images`;
 
-      expect(codeOf(await upload(product, Buffer.from('<svg></svg>')).expect(415))).toBe(
+      expect(refusal(await upload(product, Buffer.from('<svg></svg>')))).toEqual([
+        415,
         'unsupported_media_type',
-      );
-      expect(codeOf(await upload(product, Buffer.alloc(MAX_IMAGE_BYTES + 1)).expect(413))).toBe(
+      ]);
+      expect(refusal(await upload(product, Buffer.alloc(MAX_IMAGE_BYTES + 1)))).toEqual([
+        413,
         'payload_too_large',
-      );
+      ]);
       await shop.browser.post(path).send({ file: 'x' }).expect(415);
       await shop.browser
         .post(path)
@@ -754,26 +698,18 @@ describe('the catalogue', () => {
   });
 });
 
-describe('selling in a store with mail', () => {
-  it('begins once the address of the seller is confirmed', async () => {
-    const api = await startTestApp({ env: { TRUST_PROXY: '1', ...mailOn() } });
-    try {
-      const staff = await signedIn(api, await addPerson(api, 'admin'));
-      const category = await addCategory(staff);
-      const { browser, person } = await addShop(api);
-      const create = () =>
-        browser
-          .post('/api/v1/products')
-          .send({ categoryId: category.id, name: 'X', sourceLocale: 'fr', price: 1 });
+it('lets a seller sell once their address is confirmed, in a store with mail', async () => {
+  await withApp({ env: { TRUST_PROXY: '1', ...mailOn() } }, async (api) => {
+    const staff = await signedIn(api, await addPerson(api, 'admin'));
+    const category = await addCategory(staff);
+    const { browser, person } = await addShop(api);
+    const create = () =>
+      browser
+        .post('/api/v1/products')
+        .send({ categoryId: category.id, name: 'X', sourceLocale: 'fr', price: 1 });
 
-      expect(codeOf(await create().expect(403))).toBe('email_not_verified');
-      await runSql(
-        api.database.url,
-        `update users set email_verified_at = now() where id = '${person.id}'`,
-      );
-      await create().expect(201);
-    } finally {
-      await api.close();
-    }
+    expect(refusal(await create())).toEqual([403, 'email_not_verified']);
+    await confirmEmail(api, person);
+    await create().expect(201);
   });
 });

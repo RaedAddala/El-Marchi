@@ -29,7 +29,7 @@ function createProvider(apiUrl: string, apiKey: string, walletId: string): Onlin
   return {
     id: 'konnect',
     kind: 'online',
-    supports: ({ currency }) => CURRENCIES.includes(currency),
+    supports: (currency) => CURRENCIES.includes(currency),
 
     async start({ orderId, orderNumber, amountMinor, currency, expiresAt, webhookUrl }) {
       const { paymentRef, payUrl } = await call(startedSchema, 'init-payment', {
@@ -42,13 +42,11 @@ function createProvider(apiUrl: string, apiKey: string, walletId: string): Onlin
         lifespan: Math.ceil((expiresAt.getTime() - Date.now()) / MINUTE_MS),
         checkoutForm: true,
         addPaymentFeesToAmount: false,
-        // The customer comes back through it too.
         webhook: webhookUrl,
       });
       return { ref: paymentRef, url: payUrl };
     },
 
-    // It carries no signature, and need not: it only makes the store ask.
     readWebhook: ({ query }) => query.get('payment_ref') ?? undefined,
 
     async check(ref) {

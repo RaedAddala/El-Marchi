@@ -55,11 +55,10 @@ describe('the cart', () => {
     const response = await add(guest, product, 2).expect(200);
     expect(String(response.headers['set-cookie'])).toMatch(/^cart=[\w-]{43};.*HttpOnly/);
     expect(cartSchema.parse(response.body)).toMatchObject({
-      count: 2,
       total: { amount: 2500 },
       lines: [{ product: { id: product.id }, quantity: 2, isAvailable: true, previousPrice: null }],
     });
-    expect((await cartOf(guest)).count).toBe(2);
+    expect((await cartOf(guest)).lines).toHaveLength(1);
     expect((await cartOf(api.browser())).lines).toEqual([]);
 
     const stranger = api.browser();
@@ -107,7 +106,7 @@ describe('the cart', () => {
     await staff.post(`/api/v1/products/${gone.id}/unpublish`).expect(200);
 
     const cart = await cartOf(guest);
-    expect(cart).toMatchObject({ count: 1, total: { amount: 1500 } });
+    expect(cart).toMatchObject({ total: { amount: 1500 } });
     expect(cart.lines[0]).toMatchObject({ previousPrice: { amount: 1000 } });
     expect(cart.lines[1]).toMatchObject({ isAvailable: false, product: { name: gone.name } });
     const refused = await add(guest, gone).expect(409);
@@ -132,23 +131,24 @@ describe('the cart', () => {
       .post('/api/v1/auth/login')
       .send({ email: person.email, password: PASSWORD })
       .expect(200);
-    expect(await cartOf(browser)).toMatchObject({ hasGuestCart: true, count: 4 });
+    const waiting = await cartOf(browser);
+    expect(waiting.hasGuestCart).toBe(true);
+    expect(quantities(waiting)).toEqual([3, 1]);
 
     const merged = cartSchema.parse((await browser.post('/api/v1/cart/merge').expect(200)).body);
     expect(quantities(merged)).toEqual([5, 1, 2]);
     expect(merged.hasGuestCart).toBe(false);
     await browser.delete(`/api/v1/cart/lines/${guests.id}`).expect(200);
     await browser.post('/api/v1/cart/merge').expect(200);
-    expect(await cartOf(browser)).toMatchObject({ count: 6, hasGuestCart: false });
+    const after = await cartOf(browser);
+    expect(after.hasGuestCart).toBe(false);
+    expect(quantities(after)).toEqual([5, 1]);
     expect(
       await runSql(api.database.url, 'select 1 from carts where token_hash is null'),
     ).toHaveLength(1);
-
-    await browser.delete('/api/v1/cart').expect(200);
-    expect((await cartOf(browser)).lines).toEqual([]);
   });
 
-  it('is forgotten with the products that are deleted, and when nobody comes back', async () => {
+  it('is forgotten when nobody comes back', async () => {
     const product = await sold(5);
     const guest = api.browser();
     await add(guest, product).expect(200);

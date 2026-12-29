@@ -1,32 +1,29 @@
-import type { ListManagedSellersQuery, PageQuery, SellerStatus } from '@el-marchi/contracts';
-import { and, asc, count, eq } from 'drizzle-orm';
+import type {
+  Created,
+  ListManagedSellersQuery,
+  PageQuery,
+  SellerStatus,
+} from '@el-marchi/contracts';
+import { and, asc, count, eq, getColumns } from 'drizzle-orm';
+import { only, type Fields } from '../../platform/db/columns.js';
 import type { Changes, Database } from '../../platform/db/database.js';
-import { containsText, pageWindow, sortOrder } from '../../platform/db/listing.js';
+import { containsText, pageOf } from '../../platform/db/listing.js';
 import { products, sellers } from './catalog.schema.js';
 import { isOnSale } from './products.queries.js';
 
-export type SellerRow = typeof sellers.$inferSelect;
+const shop = getColumns(sellers);
+
+type SellerRow = typeof sellers.$inferSelect;
 
 export async function selectShops(tx: Database, query: PageQuery) {
-  const { limit, offset } = pageWindow(query);
   const shops = tx
     .select({ slug: sellers.slug, name: sellers.name, products: count() })
     .from(sellers)
     .innerJoin(products, eq(products.sellerId, sellers.id))
     .where(isOnSale)
     .groupBy(sellers.id);
-  const [rows, total] = await Promise.all([
-    shops.orderBy(asc(sellers.name), asc(sellers.id)).limit(limit).offset(offset),
-    tx.$count(
-      tx
-        .selectDistinct({ id: sellers.id })
-        .from(sellers)
-        .innerJoin(products, eq(products.sellerId, sellers.id))
-        .where(isOnSale)
-        .as('shops'),
-    ),
-  ]);
-  return { rows, total };
+  const byName = shops.orderBy(asc(sellers.name), asc(sellers.id));
+  return pageOf(query, byName, tx.$count(shops.as('shops')));
 }
 
 export async function selectManagedSellers(tx: Database, query: ListManagedSellersQuery) {
@@ -34,40 +31,40 @@ export async function selectManagedSellers(tx: Database, query: ListManagedSelle
     containsText(query.q, [sellers.name, sellers.slug]),
     query.status === undefined ? undefined : eq(sellers.status, query.status),
   );
-  const { limit, offset } = pageWindow(query);
-  const columns = { name: sellers.name, created_at: sellers.createdAt };
-  const [rows, total] = await Promise.all([
-    tx
-      .select()
-      .from(sellers)
-      .where(wanted)
-      .orderBy(...sortOrder(query, columns, sellers.id))
-      .limit(limit)
-      .offset(offset),
-    tx.$count(sellers, wanted),
-  ]);
-  return { rows, total };
+  const byName = tx
+    .select(only(shop, ['id', 'ownerId', 'name', 'status']))
+    .from(sellers)
+    .where(wanted)
+    .orderBy(asc(sellers.name), asc(sellers.id));
+  return pageOf(query, byName, tx.$count(sellers, wanted));
 }
 
-export async function findSeller(tx: Database, id: string): Promise<SellerRow | undefined> {
-  const [row] = await tx.select().from(sellers).where(eq(sellers.id, id));
+export async function findSeller<Named extends Fields<typeof shop>>(
+  tx: Database,
+  id: string,
+  ...names: Named
+) {
+  const [row] = await tx.select(only(shop, names)).from(sellers).where(eq(sellers.id, id));
   return row;
 }
 
-export async function findSellerOf(tx: Database, ownerId: string): Promise<SellerRow | undefined> {
-  const [row] = await tx.select().from(sellers).where(eq(sellers.ownerId, ownerId));
-  return row;
+export async function findSellerIdOf(tx: Database, ownerId: string): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: sellers.id })
+    .from(sellers)
+    .where(eq(sellers.ownerId, ownerId));
+  return row?.id;
 }
 
 export async function insertSeller(
   tx: Database,
   seller: typeof sellers.$inferInsert,
-): Promise<SellerRow | undefined> {
+): Promise<Created | undefined> {
   const [created] = await tx
     .insert(sellers)
     .values(seller)
     .onConflictDoNothing({ target: sellers.slug })
-    .returning();
+    .returning({ id: sellers.id });
   return created;
 }
 
@@ -78,9 +75,10 @@ export async function updateSeller(
 ): Promise<SellerRow | undefined> {
   const [changed] = await tx
     .update(sellers)
-    .set({ ...change, updatedAt: new Date() })
+    // The id, because Drizzle refuses an empty `set`.
+    .set({ ...change, id })
     .where(eq(sellers.id, id))
-    .returning();
+    .returning(shop);
   return changed;
 }
 
@@ -92,8 +90,8 @@ export async function moveSeller(
 ): Promise<SellerRow | undefined> {
   const [moved] = await tx
     .update(sellers)
-    .set({ status: to, updatedAt: new Date() })
+    .set({ status: to })
     .where(and(eq(sellers.id, id), eq(sellers.status, from)))
-    .returning();
+    .returning(shop);
   return moved;
 }

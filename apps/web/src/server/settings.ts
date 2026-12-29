@@ -8,5 +8,4 @@ export const TRUSTED_PROXIES = Number(process.env['WEB_TRUST_PROXY'] ?? 0);
 
 export const PORT = Number(process.env['WEB_PORT'] ?? 4000);
 
-/** The hosts pages are rendered for. Angular adds those of `NG_ALLOWED_HOSTS`. */
 export const HOSTS = PUBLIC_ORIGIN === undefined ? [] : [new URL(PUBLIC_ORIGIN).hostname];

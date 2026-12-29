@@ -1,10 +1,15 @@
-import { PROBLEM_CODES, type Account, type UpdateAccount } from '@el-marchi/contracts';
+import {
+  PROBLEM_CODES,
+  type Account,
+  type AccountExport,
+  type UpdateAccount,
+} from '@el-marchi/contracts';
 import { Injectable } from '@nestjs/common';
 import { InjectConfig, type Config } from '../../../platform/config/config.js';
 import { Db } from '../../../platform/db/db.js';
-import { ProblemException } from '../../../platform/http/problem.js';
+import { notFound, ProblemException } from '../../../platform/http/problem.js';
 import { TwoFactorService } from '../two-factor/two-factor.service.js';
-import { findUser, updateUser, type UserRow } from './users.queries.js';
+import { ACCOUNT, findUser, updateUser, type AccountRow, type UserRow } from './users.queries.js';
 
 @Injectable()
 export class AccountService {
@@ -15,14 +20,25 @@ export class AccountService {
   ) {}
 
   async read(id: string): Promise<Account> {
-    return this.answer(await findUser(this.db.tx, id));
+    return this.answer(await findUser(this.db.tx, id, ...ACCOUNT, 'twoFactorEnabled'));
   }
 
-  describe(user: UserRow, twoFactorEnabled: boolean): Account {
+  async addresseeOf(id: string): Promise<{ email: string; name: string }> {
+    const user = await findUser(this.db.tx, id, 'email', 'name');
+    if (!user) throw notFound();
+    return user;
+  }
+
+  async export(id: string): Promise<AccountExport['account']> {
+    const user = await findUser(this.db.tx, id, ...ACCOUNT, 'twoFactorEnabled', 'createdAt');
+    if (!user) throw notFound();
+    return { ...(await this.answer(user)), createdAt: user.createdAt.toISOString() };
+  }
+
+  describe(user: AccountRow, twoFactorEnabled: boolean): Account {
     return {
       id: user.id,
       email: user.email,
-      // Without mail nobody can show it, and nothing depends on it.
       emailVerified: this.config.mail === undefined || user.emailVerifiedAt !== null,
       twoFactorEnabled,
       name: user.name,
@@ -30,8 +46,6 @@ export class AccountService {
       birthDate: user.birthDate,
       locale: user.locale,
       roles: user.roles,
-      createdAt: user.createdAt.toISOString(),
-      updatedAt: user.updatedAt.toISOString(),
     };
   }
 
@@ -41,11 +55,14 @@ export class AccountService {
         errors: [{ path: 'locale', in: 'body', code: 'invalid_value' }],
       });
     }
-    return this.answer(await updateUser(this.db.tx, id, change));
+    await updateUser(this.db.tx, id, change);
+    return this.read(id);
   }
 
-  private async answer(user: UserRow | undefined): Promise<Account> {
-    if (!user) throw new ProblemException(404, PROBLEM_CODES.notFound);
+  private async answer(
+    user: (AccountRow & Pick<UserRow, 'twoFactorEnabled'>) | undefined,
+  ): Promise<Account> {
+    if (!user) throw notFound();
     return this.describe(user, await this.twoFactor.isAskedOf(user));
   }
 }

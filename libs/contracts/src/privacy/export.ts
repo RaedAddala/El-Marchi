@@ -6,11 +6,12 @@ import { sessionSchema } from '../identity/session.js';
 import { addressSchema } from '../orders/address.js';
 import { orderSchema } from '../orders/order.js';
 
-/** Everything the store knows of a person, for them to keep or to take elsewhere. */
+const since = { createdAt: z.iso.datetime() };
+
 export const accountExportSchema = z.object({
   exportedAt: z.iso.datetime(),
-  account: accountSchema,
-  sessions: z.array(sessionSchema),
+  account: z.extend(accountSchema, since),
+  sessions: z.array(z.extend(sessionSchema, since)),
   activity: z.array(activitySchema),
   cart: cartSchema,
   addresses: z.array(addressSchema),

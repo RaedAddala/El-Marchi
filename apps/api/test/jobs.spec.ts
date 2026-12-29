@@ -3,13 +3,12 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import { Db } from '../src/platform/db/db.js';
-import { defineJob } from '../src/platform/jobs/job.js';
-import { DEAD_LETTERS, Jobs } from '../src/platform/jobs/jobs.service.js';
+import { Jobs } from '../src/platform/jobs/jobs.service.js';
 import { startTestApp, type TestApp } from './support/app.js';
 import { addPerson, signedIn, type Person } from './support/people.js';
 import { createTestDatabase, runSql } from './support/postgres.js';
 
-const cleanup = defineJob('identity_cleanup', z.object({}));
+const cleanup = { name: 'identity_cleanup', schema: z.object({}) };
 
 interface JobRow {
   readonly name: string;
@@ -196,7 +195,7 @@ describe('a mail the server does not take', () => {
     await tryAgain();
 
     await expect
-      .poll(async () => (await jobsOf(api, DEAD_LETTERS)).length, { timeout: 25_000 })
+      .poll(async () => (await jobsOf(api, 'dead_letters')).length, { timeout: 25_000 })
       .toBe(1);
     expect((await mailOf(person))?.state).toBe('failed');
 
@@ -212,8 +211,7 @@ describe('a mail the server does not take', () => {
     expect(JSON.stringify(items)).not.toContain('@');
 
     isAccepting = true;
-    const retried = await admin.post('/api/v1/jobs/failed/retry').send({}).expect(200);
-    expect(retried.body).toEqual({ retried: 1 });
+    await admin.post('/api/v1/jobs/failed/retry').send({}).expect(204);
     await expect.poll(() => taken.some((mail) => mail.includes(person.email))).toBe(true);
     expect((await failed()).total).toBe(0);
     await admin.delete(`/api/v1/jobs/failed/${String(items[0]?.id)}`).expect(404);

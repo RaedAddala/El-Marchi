@@ -1,0 +1,15 @@
+services:
+  proxy:
+    environment:
+      TRUSTED_PROXIES: private_ranges
+  api:
+    environment:
+      SMTP_URL: ${E2E_SMTP_URL-smtp://mailpit:1025}
+      MAIL_FROM: ${E2E_MAIL_FROM-shop@localhost}
+      PAYMENT_PROVIDERS: manual,konnect
+      KONNECT_API_KEY: key
+      KONNECT_WALLET_ID: wallet
+      KONNECT_API_URL: http://host.docker.internal:4300
+    extra_hosts: ['host.docker.internal:host-gateway']
+  mailpit:
+    extends: { file: compose.yaml, service: mailpit }

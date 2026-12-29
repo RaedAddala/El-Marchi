@@ -1,4 +1,5 @@
-import { eq, and, asc, inArray, isNull, or, sql } from 'drizzle-orm';
+import { eq, and, asc, getColumns, inArray, isNull, or, sql } from 'drizzle-orm';
+import { only, type Fields } from '../../platform/db/columns.js';
 import type { Changes, Database } from '../../platform/db/database.js';
 import { escaped } from '../../platform/db/listing.js';
 import { media } from '../../platform/storage/media.schema.js';
@@ -10,12 +11,11 @@ import {
   sellers,
 } from './catalog.schema.js';
 
-export type PictureRow = Pick<
-  typeof media.$inferSelect,
-  'key' | 'width' | 'height' | 'variants' | 'hasAvif'
-> & { readonly id: string };
+export type PictureRow = Pick<typeof media.$inferSelect, 'key' | 'widths' | 'hasAvif'>;
 
-export type CategoryRow = typeof categories.$inferSelect;
+type CategoryRow = typeof categories.$inferSelect;
+
+const columns = getColumns(categories);
 
 interface CategoryName {
   readonly locale: string;
@@ -35,8 +35,7 @@ const nameIn = ({ requested, fallback }: Languages) => sql<string>`(
 )`;
 
 export async function selectCategoryNodes(tx: Database, languages: Languages) {
-  // Drizzle leaves the table out of a column's name when a query has only one table. Within the
-  // subquery that name would mean the inner table's column.
+  // Drizzle omits the table name here, and the subquery would take the inner table's column.
   const id = sql`${categories}.${sql.identifier(categories.id.name)}`;
   return tx
     .select({
@@ -45,10 +44,7 @@ export async function selectCategoryNodes(tx: Database, languages: Languages) {
       slug: categories.slug,
       name: nameIn(languages),
       picture: sql<PictureRow | null>`(
-        select json_build_object(
-          'id', i.id, 'key', m.key, 'width', m.width, 'height', m.height, 'variants', m.variants,
-          'hasAvif', m.has_avif
-        )
+        select json_build_object('key', m.key, 'widths', m.widths, 'hasAvif', m.has_avif)
         from ${products} p
         join ${sellers} s on s.id = p.seller_id and s.status = 'active'
         join ${productImages} i on i.product_id = p.id
@@ -72,7 +68,6 @@ export async function selectCategoriesNamed(
   limit: number,
   languages: Languages,
 ): Promise<{ slug: string; name: string }[]> {
-  // In front of a word: two letters are inside of nearly every name.
   const part = sql`' ' || search_text(${escaped(q)}) || '%'`;
   return tx
     .select({ slug: categories.slug, name: nameIn(languages) })
@@ -104,8 +99,15 @@ export async function selectCategoryPath(
     .orderBy(sql`${categories.parentId} is not null`);
 }
 
-export async function findCategory(tx: Database, id: string): Promise<CategoryRow | undefined> {
-  const [found] = await tx.select().from(categories).where(eq(categories.id, id));
+export async function findCategory<Named extends Fields<typeof columns>>(
+  tx: Database,
+  id: string,
+  ...names: Named
+) {
+  const [found] = await tx
+    .select(only(columns, names))
+    .from(categories)
+    .where(eq(categories.id, id));
   return found;
 }
 
@@ -123,12 +125,13 @@ export async function selectNames(tx: Database, id: string): Promise<CategoryNam
 
 export async function insertCategory(
   tx: Database,
-  category: Pick<CategoryRow, 'parentId' | 'slug' | 'position'>,
+  category: Pick<CategoryRow, 'parentId' | 'slug'>,
   names: readonly CategoryName[],
 ): Promise<string | undefined> {
+  const last = sql<number>`(select coalesce(max(c.position), 0) + 1 from ${categories} c)`;
   const [created] = await tx
     .insert(categories)
-    .values(category)
+    .values({ ...category, position: last })
     .onConflictDoNothing({ target: categories.slug })
     .returning({ id: categories.id });
   if (!created) return undefined;
@@ -150,11 +153,11 @@ export async function updateCategoryAt(
   tx: Database,
   id: string,
   version: number,
-  change: Changes<Pick<CategoryRow, 'parentId' | 'slug' | 'position'>>,
+  change: Changes<Pick<CategoryRow, 'parentId' | 'slug'>>,
 ): Promise<boolean> {
   const changed = await tx
     .update(categories)
-    .set({ ...change, version: version + 1, updatedAt: new Date() })
+    .set({ ...change, version: version + 1 })
     .where(and(eq(categories.id, id), eq(categories.version, version)))
     .returning({ id: categories.id });
   return changed.length > 0;
@@ -177,7 +180,6 @@ export async function selectChildren(tx: Database, parentId: string | null): Pro
   return rows.map(({ id }) => id);
 }
 
-/** No new version: an open editor has not lost anything by it. */
 export async function orderCategories(tx: Database, ids: readonly string[]): Promise<void> {
   await tx
     .update(categories)

@@ -35,7 +35,6 @@ export class Head {
   private readonly request = inject(REQUEST, { optional: true });
   private readonly response = inject(RESPONSE_INIT, { optional: true });
 
-  /** Call it where `inject` works. */
   setTitle(key: string, page: Omit<PageHead, 'title'> = {}): void {
     const title = translateSignal(key);
     effect(() => {
@@ -69,7 +68,6 @@ export class Head {
   }
 
   setStatus(status: number): void {
-    // An address without a language is answered with a redirect, which has a status of its own.
     const [, first] = new URL(this.request?.url ?? this.absolute('/')).pathname.split('/');
     if (this.response && first === this.language.code()) this.response.status = status;
   }
@@ -102,15 +100,14 @@ export class Head {
   private addData(data: object): void {
     const script = this.document.createElement('script');
     script.setAttribute('type', 'application/ld+json');
-    // `<` could end the script early: a product's name is written by its seller.
+    // `<` in a product's name could end the script early.
     script.textContent = JSON.stringify(data).replaceAll('<', String.raw`\u003c`);
     this.append(script);
   }
 
   private append(element: HTMLElement): void {
-    // Not `dataset`: the document of the server does not have it.
+    // Not `dataset`, which the document of the server lacks.
     element.setAttribute('data-page', '');
-    // Not `append`, for the same reason.
     this.document.head.appendChild(element);
   }
 }

@@ -38,8 +38,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideClientHydration(
       withEventReplay(),
-      // What the server read goes to the browser with the page, also what must
-      // not be cached: a page made for somebody signed in is never cached itself.
+      // Safe: a page made for somebody signed in is never cached itself.
       withHttpTransferCacheOptions({ includeNonCacheableRequests: true }),
     ),
     provideTexts(),

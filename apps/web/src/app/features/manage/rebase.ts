@@ -1,11 +1,10 @@
+import { linkedSignal, type Signal, type WritableSignal } from '@angular/core';
+
 type Fields = Readonly<Record<string, unknown>>;
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
 
-/**
- * What somebody typed on top of `base`, on top of what somebody else has saved since. Where both
- * changed the same field, what was typed stays and the field is named.
- */
+/** Three-way merge. Where both changed a field, what was typed stays and the field is named. */
 export function rebase<Draft>(
   base: Draft,
   typed: Draft,
@@ -23,4 +22,19 @@ export function rebase<Draft>(
   }
   if (typed === base) return { draft: saved, clashes: [] };
   return { draft: typed, clashes: saved === base || saved === typed ? [] : [path] };
+}
+
+export function draftOn<Row extends { readonly id: string }, Draft>(
+  saved: Signal<Row | undefined>,
+  draftOf: (row: Row | undefined) => Draft,
+): WritableSignal<Draft> {
+  return linkedSignal<Row | undefined, Draft>({
+    source: saved,
+    computation: (row, before) => {
+      const [base, next] = [before?.source, draftOf(row)];
+      return before && base?.id === row?.id
+        ? rebase(draftOf(base), before.value, next).draft
+        : next;
+    },
+  });
 }

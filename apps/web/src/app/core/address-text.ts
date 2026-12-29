@@ -6,7 +6,6 @@ import { Places } from './places';
   selector: 'app-address-text',
   template: `
     <address class="not-italic">
-      <!-- Each within a line of the page: on its own, a Latin name would start on the other side. -->
       <span class="block font-medium"
         ><bdi>{{ value().name }}</bdi></span
       >
@@ -27,7 +26,6 @@ export class AddressText {
     const { line1, line2, postalCode, city, region } = this.value();
     const town = [postalCode, city].filter(Boolean).join(' ');
     const name = this.places.regionName(region);
-    // The capital of a region often has its name.
     return [line1, line2, town, name === city ? null : name].filter(Boolean);
   });
 }

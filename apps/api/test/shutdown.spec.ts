@@ -16,13 +16,12 @@ describe('stopping the application', () => {
     const { port } = api.app.getHttpServer().address() as AddressInfo;
     const origin = `http://127.0.0.1:${port}`;
 
-    // The request cannot end before the test lets it: its query waits for this lock.
+    // Keeps the request open until the test releases the lock.
     const holder = new pg.Client({ connectionString: api.database.url });
     await holder.connect();
     await holder.query('select pg_advisory_lock($1)', [SLOW_SAMPLE_LOCK]);
 
     const inFlight = fetch(`${origin}/api/v1/samples/slow`);
-    // Ask the application to stop only once the request is being served: its query is waiting.
     await expect
       .poll(
         async () => {
@@ -37,8 +36,7 @@ describe('stopping the application', () => {
       )
       .toBe(1);
     const stopped = api.app.close();
-    // Only once the server has stopped accepting: an earlier answer would say nothing about
-    // what stopping waits for.
+    // Only once the server has stopped accepting.
     await expect
       .poll(() => api.app.getHttpServer().listening, { timeout: 30_000, interval: 20 })
       .toBe(false);
@@ -59,7 +57,6 @@ describe('stopping the application', () => {
     );
     expect(connections).toEqual([{ open: 0 }]);
 
-    // `api.close()` would stop the application a second time.
     await api.database.drop();
     await rm(api.storageRoot, { recursive: true, force: true });
   });

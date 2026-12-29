@@ -33,7 +33,6 @@ import { ValidBody } from '../../../platform/http/validation.js';
 import { RequestLocale } from '../../../platform/i18n/request-locale.js';
 import { AuthService, type SignInOutcome } from './auth.service.js';
 import { EmailService } from './email.service.js';
-import { PasswordResetService } from './password-reset.service.js';
 import { MAIL_REQUESTS, SIGN_UPS } from './request-limits.js';
 import { TwoFactorService } from '../two-factor/two-factor.service.js';
 
@@ -56,7 +55,6 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly twoFactor: TwoFactorService,
-    private readonly passwordReset: PasswordResetService,
     private readonly email: EmailService,
   ) {}
 
@@ -114,7 +112,7 @@ export class AuthController {
   async requestPasswordReset(
     @ValidBody(requestPasswordResetSchema) body: RequestPasswordReset,
   ): Promise<void> {
-    await this.passwordReset.ask(body);
+    await this.email.askPasswordReset(body);
   }
 
   @Post('reset-password')
@@ -124,7 +122,7 @@ export class AuthController {
     @ValidBody(resetPasswordSchema) body: ResetPassword,
     @Client() client: ClientInfo,
   ): Promise<void> {
-    await this.passwordReset.reset(body, client);
+    await this.email.resetPassword(body, client);
   }
 
   @Post('confirm-email')
