@@ -5,7 +5,7 @@
 | `compose.yaml`            | Development: PostgreSQL and Mailpit                                       |
 | `compose.production.yaml` | The whole store on one server                                             |
 | `compose.test.yaml`       | Added to it by the [end-to-end tests](../apps/web-e2e/README.md)          |
-| `Dockerfile`              | The images `proxy`, `api` and `web`, and `seed`, which is never published |
+| `Dockerfile`              | The images `proxy`, `api` and `web`, and `seed`, which loads example data |
 | `caddy/`                  | The proxy, and the page shown while the store is down                     |
 
 A store is four containers: Caddy, the web server, the API and PostgreSQL. Only Caddy can be reached from outside, and it gets the certificate by itself.
@@ -60,13 +60,7 @@ docker compose up --build --detach --wait
 
 The API applies new migrations as it starts. Visitors see a "closed for a moment" page for a few seconds.
 
-**Without building on the server:** pushing the tag `v1.2.3` makes the [release workflow](../.github/workflows/release.yml) publish the images as `1.2.3`. Make the three packages public on GitHub, or run `docker login ghcr.io` on the server. Then set `IMAGE_PREFIX=ghcr.io/<owner>/<repository>` (lower case) and `VERSION=1.2.3` in `.env`, and run:
-
-```sh
-docker compose pull && docker compose up --no-build --detach --wait
-```
-
-To go back, name the older version. Migrations are not undone, so it may not fit the newer database.
+To go back, check out the older version's tag and run the second command again. Migrations are not undone, so it may not fit the newer database.
 
 Do not raise the major version of the `postgres` image on its own: a new PostgreSQL cannot read the files of the old one.
 

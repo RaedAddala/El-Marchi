@@ -24,7 +24,7 @@ x-health: &health
 services:
   proxy:
     <<: *app
-    image: ${IMAGE_PREFIX:-el-marchi}-proxy:${VERSION:-local}
+    image: el-marchi-proxy:local
     build: { context: .., dockerfile: infra/Dockerfile, target: proxy }
     cap_add: [NET_BIND_SERVICE]
     environment:
@@ -44,7 +44,7 @@ services:
 
   api:
     <<: *app
-    image: ${IMAGE_PREFIX:-el-marchi}-api:${VERSION:-local}
+    image: el-marchi-api:local
     build: { context: .., dockerfile: infra/Dockerfile, target: api }
     env_file: ../.env
     environment: &api
@@ -62,7 +62,7 @@ services:
 
   web:
     <<: *app
-    image: ${IMAGE_PREFIX:-el-marchi}-web:${VERSION:-local}
+    image: el-marchi-web:local
     build: { context: .., dockerfile: infra/Dockerfile, target: web }
     environment:
       API_INTERNAL_URL: http://api:3000
