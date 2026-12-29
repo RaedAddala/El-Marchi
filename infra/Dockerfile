@@ -4,7 +4,7 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install --global "$(node --print 'require("./package.json").packageManager')" && pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile --offline
+RUN pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm nx run-many --target=build --projects=api,web
 RUN pnpm --filter @el-marchi/api deploy --prod --legacy /out/api
 

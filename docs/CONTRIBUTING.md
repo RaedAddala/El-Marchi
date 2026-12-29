@@ -27,3 +27,4 @@ A later block of `eslint.config.js` replaces a rule's options instead of adding 
 - A version must be public for a day before it installs.
 - Install scripts run only for packages set to `true` under `allowBuilds`. The others work without theirs; a new one fails the install until somebody has looked at it.
 - TypeScript stays below 6.1 until Angular, typescript-eslint and Nx accept a newer one.
+- The `minimatch` override replaces a vulnerable version that Nx pins. Remove it once Nx has a newer one.
